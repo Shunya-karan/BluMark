@@ -13,6 +13,7 @@ export default function PeoplePage({ type, service }) {
   const [rows, setRows] = useState([]),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(""),
+    [optionsError, setOptionsError] = useState(""),
     [successMsg, setSuccessMsg] = useState(""),
     [search, setSearch] = useState(""),
     [filterClassId, setFilterClassId] = useState(""),
@@ -28,17 +29,28 @@ export default function PeoplePage({ type, service }) {
 
   // Load auxiliary data (classes for students, departments for teachers)
   useEffect(() => {
-    if (isStudent) {
-      adminService.classes
-        .list({ limit: 100, isActive: "true" })
-        .then((r) => setClasses(r.data?.classes || r.data?.items || []))
-        .catch(() => {});
-    } else {
-      adminService.departments
-        .list({ limit: 100, isActive: "true" })
-        .then((r) => setDepartments(r.data?.departments || r.data?.items || []))
-        .catch(() => {});
-    }
+    let cancelled = false;
+    const fetchOptions = async () => {
+      const api = isStudent ? adminService.classes : adminService.departments;
+      const key = isStudent ? "classes" : "departments";
+      const all = [];
+      let page = 1;
+      let totalPages = 1;
+      do {
+        const response = await api.list({ page, limit: 50, isActive: "true" });
+        const data = response.data;
+        const items = data?.[key] ?? data?.items;
+        if (!Array.isArray(items)) throw new Error(`Unexpected ${key} response`);
+        all.push(...items);
+        totalPages = data.pagination?.totalPages ?? 1;
+        page += 1;
+      } while (page <= totalPages);
+      if (!cancelled) (isStudent ? setClasses : setDepartments)(all);
+    };
+    fetchOptions().catch((err) => {
+      if (!cancelled) setOptionsError(`Could not load ${isStudent ? "classes" : "departments"}: ${errorMessage(err)}`);
+    });
+    return () => { cancelled = true; };
   }, [isStudent]);
 
   const load = async () => {
@@ -246,6 +258,7 @@ export default function PeoplePage({ type, service }) {
           <ErrorState message={error} />
         </div>
       )}
+      {optionsError && <div className="mb-4"><ErrorState message={optionsError} /></div>}
       {successMsg && (
         <div className="mb-4 rounded-xl bg-emerald-50 p-3 text-sm font-medium text-emerald-800 border border-emerald-200">
           {successMsg}
