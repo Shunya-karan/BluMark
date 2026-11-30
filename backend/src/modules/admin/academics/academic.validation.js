@@ -46,6 +46,7 @@ export const departmentListQuerySchema = z.object({
 
 export const createClassSchema = z.object({
   name: z.string().trim().min(2).max(120),
+  code: z.string().trim().min(1).max(5).transform(v => v.toUpperCase()),
   division: z.string().trim().max(30).nullable().optional(),
   academicYear: z.string().trim().min(4).max(20),
   semester: z.coerce.number().int().min(1).max(20).nullable().optional(),
@@ -54,6 +55,7 @@ export const createClassSchema = z.object({
 
 export const updateClassSchema = z.object({
   name: z.string().trim().min(2).max(120).optional(),
+  code: z.string().trim().min(1).max(5).transform(v => v.toUpperCase()).optional(),
   division: z.string().trim().max(30).nullable().optional(),
   academicYear: z.string().trim().min(4).max(20).optional(),
   semester: z.coerce.number().int().min(1).max(20).nullable().optional(),

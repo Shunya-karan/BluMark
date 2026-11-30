@@ -7,4 +7,5 @@ export const studentService = {
   assignEnrollment: (id, classId) => api.put(`/admin/students/${id}/enrollment`, { classId }),
   setStatus: (id, isActive) => api.patch(`/admin/${id}/status`, { isActive }),
   provision: (payload) => api.post("/auth/provision-user", payload),
+  provisionBulk: (users) => api.post("/auth/provision-users", { users }),
 };

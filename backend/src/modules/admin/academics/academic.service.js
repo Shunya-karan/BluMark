@@ -204,6 +204,7 @@ export async function createClass(user, data) {
       {
         institutionId,
         name: data.name,
+        code: data.code,
         division: data.division ?? null,
         academicYear: data.academicYear,
         semester: data.semester ?? null,

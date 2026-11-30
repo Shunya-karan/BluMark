@@ -5,7 +5,7 @@ class AppConfig {
   AppConfig._();
 
   static const String _productionBaseUrl =
-      'https://blumark.onrender.com';
+      'https://blumark-9uma.onrender.com';
 
   static const String _override =
   String.fromEnvironment('API_BASE_URL');
@@ -23,16 +23,16 @@ class AppConfig {
     }
 
     if (kIsWeb) {
-      return 'https://blumark.onrender.com';
+      return _productionBaseUrl;
       // return 'http://localhost:5000';
     }
 
     if (_usePhysicalDevice) {
-      return 'https://blumark.onrender.com';
+      return _productionBaseUrl;
       // return 'http://10.116.233.243:5000';
     }
 
-    return 'https://blumark.onrender.com';
+    return _productionBaseUrl;
 
     // return 'http://10.0.2.2:5000';
   }

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Plus, Search, ToggleLeft, ToggleRight, Pencil, Filter } from "lucide-react";
 import PageHeader from "./PageHeader";
 import Modal from "./Modal";
+import BulkProvisionModal from "./BulkProvisionModal";
 import SimpleTable from "../tables/SimpleTable";
 import { Loading, ErrorState } from "./DataState";
 import { errorMessage } from "../../services/api";
@@ -21,6 +22,7 @@ export default function PeoplePage({ type, service }) {
     [classes, setClasses] = useState([]),
     [departments, setDepartments] = useState([]),
     [showAdd, setShowAdd] = useState(false),
+    [showBulk, setShowBulk] = useState(false),
     [showEdit, setShowEdit] = useState(false),
     [editingItem, setEditingItem] = useState(null),
     [form, setForm] = useState({ role: isStudent ? "STUDENT" : "TEACHER" }),
@@ -48,14 +50,18 @@ export default function PeoplePage({ type, service }) {
       if (!cancelled) (isStudent ? setClasses : setDepartments)(all);
     };
     fetchOptions().catch((err) => {
-      if (!cancelled) setOptionsError(`Could not load ${isStudent ? "classes" : "departments"}: ${errorMessage(err)}`);
+      if (!cancelled)
+        setOptionsError(
+          `Could not load ${isStudent ? "classes" : "departments"}: ${errorMessage(err)}`
+        );
     });
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [isStudent]);
 
   const load = async () => {
     setLoading(true);
-    setError("");
     try {
       const params = {
         page: 1,
@@ -116,8 +122,12 @@ export default function PeoplePage({ type, service }) {
 
       setShowAdd(false);
       setForm({ role: isStudent ? "STUDENT" : "TEACHER" });
-      setSuccessMsg(`${isStudent ? "Student" : "Teacher"} created successfully.`);
-      setTimeout(() => setSuccessMsg(""), 4000);
+      if (res.data?.emailDelivery === "sent") {
+        setSuccessMsg(`${isStudent ? "Student" : "Teacher"} created; the email provider accepted the credentials message.`);
+        setTimeout(() => setSuccessMsg(""), 4000);
+      } else {
+        setError(`${isStudent ? "Student" : "Teacher"} account was created, but credential email delivery failed or could not be confirmed. Do not create the account again.`);
+      }
       load();
     } catch (e) {
       setError(errorMessage(e));
@@ -247,10 +257,15 @@ export default function PeoplePage({ type, service }) {
         title={label}
         description={`Manage institution ${label.toLowerCase()} with live backend records.`}
         action={
-          <button className="btn-primary" onClick={() => setShowAdd(true)}>
-            <Plus size={17} />
-            Add {isStudent ? "student" : "teacher"}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button className="btn-secondary" onClick={() => setShowBulk(true)}>
+              Bulk add
+            </button>
+            <button className="btn-primary" onClick={() => setShowAdd(true)}>
+              <Plus size={17} />
+              Add {isStudent ? "student" : "teacher"}
+            </button>
+          </div>
         }
       />
       {error && (
@@ -258,7 +273,11 @@ export default function PeoplePage({ type, service }) {
           <ErrorState message={error} />
         </div>
       )}
-      {optionsError && <div className="mb-4"><ErrorState message={optionsError} /></div>}
+      {optionsError && (
+        <div className="mb-4">
+          <ErrorState message={optionsError} />
+        </div>
+      )}
       {successMsg && (
         <div className="mb-4 rounded-xl bg-emerald-50 p-3 text-sm font-medium text-emerald-800 border border-emerald-200">
           {successMsg}
@@ -311,6 +330,14 @@ export default function PeoplePage({ type, service }) {
         {loading ? <Loading /> : <SimpleTable rows={rows} columns={cols} />}
       </div>
 
+      {showBulk && (
+        <BulkProvisionModal
+          isStudent={isStudent}
+          service={service}
+          onClose={() => setShowBulk(false)}
+          onComplete={load}
+        />
+      )}
       {/* ADD MODAL */}
       {showAdd && (
         <Modal title={`Add ${isStudent ? "student" : "teacher"}`} onClose={() => setShowAdd(false)}>

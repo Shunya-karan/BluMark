@@ -25,6 +25,7 @@ const classSelect = {
   institutionId: true,
   departmentId: true,
   name: true,
+  code: true,
   division: true,
   academicYear: true,
   semester: true,
