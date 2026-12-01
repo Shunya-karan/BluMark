@@ -38,21 +38,18 @@ class BleAdvertiser(private val adapter: BluetoothAdapter?, private val events: 
         }
         val settings = AdvertiseSettings.Builder().setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY)
             .setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_MEDIUM).setConnectable(true).build()
-        // Keep the primary advertisement small: the 128-bit service UUID is
-        // discoverable immediately, while the 12-byte session code is placed
-        // in the scan response (the practical Android BLE payload limit).
+        // A six-digit code and the service UUID fit together in the primary packet.
+        // This makes the code available without a separate scan response.
         val data = AdvertiseData.Builder().setIncludeDeviceName(false)
-            .addServiceUuid(ParcelUuid(BleConstants.SERVICE_UUID)).build()
-        val scanResponse = AdvertiseData.Builder().setIncludeDeviceName(false)
             .addServiceData(ParcelUuid(BleConstants.SERVICE_UUID), sessionCode.toByteArray(Charsets.UTF_8)).build()
         Log.i(
             BleConstants.LOG_TAG,
             "[TEACHER][ADVERTISER] Configuration: mode=LOW_LATENCY " +
                 "txPower=MEDIUM connectable=true serviceUuid=${BleConstants.SERVICE_UUID} " +
-                "sessionCodeLength=${sessionCode.length} (in scan response)",
+                "sessionCodeLength=${sessionCode.length} (in primary advertisement)",
         )
         try {
-            advertiser?.startAdvertising(settings, data, scanResponse, callback)
+            advertiser?.startAdvertising(settings, data, callback)
             Log.d(
                 BleConstants.LOG_TAG,
                 "[TEACHER][ADVERTISER] startAdvertising submitted; awaiting platform callback",

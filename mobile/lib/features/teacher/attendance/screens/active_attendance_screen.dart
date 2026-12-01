@@ -1,5 +1,6 @@
 import 'package:blumark/core/widgets/phone_layout.dart';
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,7 +9,9 @@ import '../../../../core/ble/ble_attendance_channel.dart';
 import '../../providers/teacher_providers.dart';
 
 class ActiveAttendanceScreen extends ConsumerStatefulWidget {
-  const ActiveAttendanceScreen({super.key});
+  const ActiveAttendanceScreen({super.key, this.fromHistory = false});
+
+  final bool fromHistory;
 
   @override
   ConsumerState<ActiveAttendanceScreen> createState() =>
@@ -27,6 +30,7 @@ class _ActiveAttendanceScreenState
   bool _hasLoadedInitial = false;
   bool _loggedRosterError = false;
   bool _bleStarting = false;
+  bool _bleAttempted = false;
   bool _bleStarted = false;
   bool _loggedInactiveBleSkip = false;
   DateTime? _sessionExpiresAt;
@@ -55,7 +59,8 @@ class _ActiveAttendanceScreenState
     print("Session code: ${session['sessionCode']}");
     final code = session['sessionCode'] as String?;
     final extra = GoRouterState.of(context).extra;
-    final enableBle = !(extra is Map && extra['enableBle'] == false);
+    final enableBle =
+        !widget.fromHistory && !(extra is Map && extra['enableBle'] == false);
     BleAttendanceChannel.log(
       'TEACHER',
       'Active Attendance BLE initialization requested '
@@ -72,6 +77,17 @@ class _ActiveAttendanceScreenState
         'TEACHER',
         'BLE initialization skipped sessionCode=${code ?? '<missing>'} '
             'alreadyStarting=$_bleStarting alreadyStarted=$_bleStarted',
+      );
+      return;
+    }
+
+    if (_bleAttempted) return;
+    _bleAttempted = true;
+
+    if (utf8.encode(code).length > 13) {
+      setState(
+        () => _bleState =
+            'This older session code is too long for Bluetooth. End this session and create a new one.',
       );
       return;
     }
@@ -273,8 +289,8 @@ class _ActiveAttendanceScreenState
       backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text(
-          'Active Attendance',
-          style: TextStyle(fontWeight: FontWeight.w700),
+          'Attendance',
+          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
         ),
         actions: [
           if (rosterAsync.valueOrNull?['session']?['status'] == 'ACTIVE')
@@ -449,31 +465,26 @@ class _ActiveAttendanceScreenState
                                 ],
                               ),
                               const Divider(height: 24),
-                              Row(
+                              ResponsiveTiles(
+                                minWidth: 95,
                                 children: [
-                                  Expanded(
-                                    child: _SessionDetail(
-                                      label: 'Started',
-                                      value: _formatSessionTime(
-                                        session['startsAt'],
-                                      ),
+                                  _SessionDetail(
+                                    label: 'Started',
+                                    value: _formatSessionTime(
+                                      session['startsAt'],
                                     ),
                                   ),
-                                  Expanded(
-                                    child: _SessionDetail(
-                                      label: 'Ends',
-                                      value: _formatSessionTime(
-                                        session['expiresAt'],
-                                      ),
+                                  _SessionDetail(
+                                    label: 'Ends',
+                                    value: _formatSessionTime(
+                                      session['expiresAt'],
                                     ),
                                   ),
-                                  Expanded(
-                                    child: _SessionDetail(
-                                      label: 'Session code',
-                                      value:
-                                          session['sessionCode']?.toString() ??
-                                          '—',
-                                    ),
+                                  _SessionDetail(
+                                    label: 'Session code',
+                                    value:
+                                        session['sessionCode']?.toString() ??
+                                        '—',
                                   ),
                                 ],
                               ),
@@ -511,24 +522,34 @@ class _ActiveAttendanceScreenState
                       Card(
                         color: AppColors.lightBlue,
                         elevation: 0,
-                        child: ListTile(
-                          leading: const Icon(
-                            Icons.bluetooth_connected,
-                            color: AppColors.primary,
-                          ),
-                          title: const Text(
-                            'BLE attendance',
-                            style: TextStyle(fontWeight: FontWeight.bold),
-                          ),
-                          subtitle: Text(
-                            '$_bleState${_bleMarkedCount > 0 ? ' • $_bleMarkedCount received' : ''}',
-                          ),
-                          trailing: Text(
-                            session['sessionCode']?.toString() ?? '—',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 1.2,
-                            ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Icon(
+                                Icons.bluetooth_connected,
+                                color: AppColors.primary,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'BLE attendance',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      '$_bleState${_bleMarkedCount > 0 ? ' • $_bleMarkedCount received' : ''}',
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
@@ -642,7 +663,7 @@ class _ActiveAttendanceScreenState
                           padding: EdgeInsets.all(32),
                           child: Center(
                             child: Text(
-                              'No students match current filter.',
+                              'No students found. Check that students are enrolled in this class.',
                               style: TextStyle(color: AppColors.textSecondary),
                             ),
                           ),
@@ -862,6 +883,8 @@ class _ActiveAttendanceScreenState
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 8,
                                 ),
+                                backgroundColor: AppColors.error,
+                                foregroundColor: Colors.white,
                                 side: const BorderSide(color: AppColors.error),
                                 minimumSize: const Size(double.infinity, 50),
                                 shape: RoundedRectangleBorder(
@@ -880,7 +903,7 @@ class _ActiveAttendanceScreenState
                                   : const Text(
                                       'End Session',
                                       style: TextStyle(
-                                        color: AppColors.error,
+                                        color: Colors.white,
                                         fontWeight: FontWeight.bold,
                                         fontSize: 13,
                                       ),
@@ -963,9 +986,24 @@ class _ActiveAttendanceScreenState
               );
             }
             return Center(
-              child: Text(
-                'Error loading live session: $error',
-                style: const TextStyle(color: AppColors.error),
+              child: Padding(
+                padding: pageInsets(context),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Unable to load the session: $error',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton(
+                      onPressed: () => ref.invalidate(
+                        teacherSessionRosterProvider(sessionId),
+                      ),
+                      child: const Text('Retry'),
+                    ),
+                  ],
+                ),
               ),
             );
           },
@@ -1035,12 +1073,9 @@ class _ActiveAttendanceScreenState
     );
   }
 
-  Future<void> _saveAttendance(String sessionId) async {
+  Future<bool> _saveAttendance(String sessionId) async {
     if (_localSelections.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please mark at least one student')),
-      );
-      return;
+      return true;
     }
 
     setState(() => _isSaving = true);
@@ -1097,6 +1132,7 @@ class _ActiveAttendanceScreenState
           const SnackBar(content: Text('Attendance saved successfully!')),
         );
       }
+      return true;
     } catch (e) {
       if (mounted) {
         final msg = e.toString().replaceFirst('ApiException: ', '');
@@ -1104,6 +1140,7 @@ class _ActiveAttendanceScreenState
           SnackBar(content: Text(msg), backgroundColor: AppColors.error),
         );
       }
+      return false;
     } finally {
       if (mounted) {
         setState(() => _isSaving = false);
@@ -1116,9 +1153,7 @@ class _ActiveAttendanceScreenState
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('End session?'),
-        content: const Text(
-          'Save attendance before ending. Unsaved selections will not be saved automatically.',
-        ),
+        content: const Text('Save attendance and end this session?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -1126,12 +1161,15 @@ class _ActiveAttendanceScreenState
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('End session'),
+            child: const Text('Save and end'),
           ),
         ],
       ),
     );
-    if (confirmed == true && mounted) await _endSession(sessionId);
+    if (confirmed == true && mounted) {
+      final saved = await _saveAttendance(sessionId);
+      if (saved && mounted) await _endSession(sessionId);
+    }
   }
 
   Future<void> _endSession(String sessionId) async {
@@ -1233,8 +1271,6 @@ class _SessionDetail extends StatelessWidget {
       const SizedBox(height: 3),
       Text(
         value,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
         style: const TextStyle(
           color: AppColors.textPrimary,
           fontWeight: FontWeight.w700,

@@ -34,8 +34,11 @@ class AuthUser {
       institutionId: json['institutionId'] as String? ?? '',
       institutionName: institution?['name'] as String?,
       mustChangePassword: json['mustChangePassword'] == true,
-      studentNumber: studentDetails?['studentNumber'] as String?,
-      employeeId: teacherDetails?['employeeId'] as String?,
+      studentNumber:
+          (studentDetails?['studentNumber'] ?? json['studentNumber'])
+              as String?,
+      employeeId:
+          (teacherDetails?['employeeId'] ?? json['employeeId']) as String?,
     );
   }
 

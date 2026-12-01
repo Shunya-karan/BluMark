@@ -13,7 +13,6 @@ import '../features/teacher/attendance/screens/teacher_attendance_screen.dart';
 import '../features/teacher/attendance/screens/create_attendance_session_screen.dart';
 import '../features/teacher/attendance/screens/active_attendance_screen.dart';
 import '../features/teacher/attendance/screens/attendance_history_screen.dart';
-import '../features/teacher/attendance/screens/attendance_session_details_screen.dart';
 import '../features/teacher/timetable/screens/teacher_timetable_screen.dart';
 import '../features/teacher/study_materials/screens/teacher_materials_screen.dart';
 import '../features/teacher/study_materials/screens/upload_material_screen.dart';
@@ -137,14 +136,14 @@ final routerProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: 'sessions/:sessionId',
                     builder: (context, state) =>
-                        const AttendanceSessionDetailsScreen(),
+                        const ActiveAttendanceScreen(fromHistory: true),
                   ),
                 ],
               ),
               GoRoute(
                 path: 'sessions/:sessionId',
                 builder: (context, state) =>
-                    const AttendanceSessionDetailsScreen(),
+                    const ActiveAttendanceScreen(fromHistory: true),
               ),
             ],
           ),

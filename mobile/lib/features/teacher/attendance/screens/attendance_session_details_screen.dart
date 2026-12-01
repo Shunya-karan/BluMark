@@ -17,6 +17,116 @@ class _AttendanceSessionDetailsScreenState
     extends ConsumerState<AttendanceSessionDetailsScreen> {
   String _searchQuery = '';
   String? _statusFilter;
+  final Map<String, String> _pending = {};
+  bool _saving = false;
+  bool _ending = false;
+
+  Future<bool> _saveAttendance(String sessionId) async {
+    if (_pending.isEmpty) return true;
+    final roster =
+        ref.read(teacherSessionRosterProvider(sessionId)).valueOrNull?['roster']
+            as List? ??
+        [];
+    final existing = <String, String>{};
+    for (final item in roster) {
+      final student = item['student'] as Map?;
+      final attendance = item['attendance'] as Map?;
+      if (student?['id'] != null && attendance?['id'] != null) {
+        existing[student!['id'].toString()] = attendance!['id'].toString();
+      }
+    }
+    final additions = <Map<String, dynamic>>[];
+    final updates = <Map<String, dynamic>>[];
+    for (final entry in _pending.entries) {
+      final recordId = existing[entry.key];
+      if (recordId == null) {
+        additions.add({'studentId': entry.key, 'status': entry.value});
+      } else {
+        updates.add({'recordId': recordId, 'status': entry.value});
+      }
+    }
+    setState(() => _saving = true);
+    try {
+      final repository = ref.read(teacherRepositoryProvider);
+      if (updates.isNotEmpty) {
+        await repository.bulkUpdateAttendance(
+          sessionId: sessionId,
+          records: updates,
+        );
+        for (final entry in existing.entries) {
+          if (updates.any((record) => record['recordId'] == entry.value))
+            _pending.remove(entry.key);
+        }
+      }
+      if (additions.isNotEmpty) {
+        await repository.bulkMarkAttendance(
+          sessionId: sessionId,
+          records: additions,
+        );
+        for (final record in additions) {
+          _pending.remove(record['studentId']);
+        }
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Attendance saved')));
+      }
+      return true;
+    } catch (error) {
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(error.toString()),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      return false;
+    } finally {
+      ref.invalidate(teacherSessionRosterProvider(sessionId));
+      ref.invalidate(teacherAttendanceHistoryProvider);
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _endSession(String sessionId) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('End session?'),
+        content: Text(
+          _pending.isEmpty
+              ? 'End this attendance session?'
+              : 'Save the attendance changes before ending this session?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(_pending.isEmpty ? 'End session' : 'Save and end'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    if (!await _saveAttendance(sessionId) || !mounted) return;
+    setState(() => _ending = true);
+    try {
+      await ref.read(teacherRepositoryProvider).endAttendanceSession(sessionId);
+      ref.invalidate(teacherSessionRosterProvider(sessionId));
+      ref.invalidate(teacherAttendanceHistoryProvider);
+    } catch (error) {
+      if (mounted)
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error.toString())));
+    } finally {
+      if (mounted) setState(() => _ending = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -66,7 +176,9 @@ class _AttendanceSessionDetailsScreenState
               final studentNo = (student?['studentNumber'] as String? ?? '')
                   .toLowerCase();
               final currentStatus =
-                  (attendance?['status'] as String? ?? 'UNMARKED')
+                  (_pending[student?['id']?.toString()] ??
+                          attendance?['status'] as String? ??
+                          'UNMARKED')
                       .toUpperCase();
 
               final matchesSearch =
@@ -176,8 +288,31 @@ class _AttendanceSessionDetailsScreenState
                     ),
                   ),
                 ),
+                if (status == 'ACTIVE')
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: OutlinedButton.icon(
+                      onPressed: _ending || _saving
+                          ? null
+                          : () => _endSession(sessionId),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        backgroundColor: AppColors.error,
+                        side: const BorderSide(color: AppColors.error),
+                      ),
+                      icon: const Icon(Icons.stop_circle_outlined),
+                      label: Text(_ending ? 'Ending...' : 'End session'),
+                    ),
+                  ),
                 const SizedBox(height: 20),
 
+                ElevatedButton(
+                  onPressed: _saving || _ending || _pending.isEmpty
+                      ? null
+                      : () => _saveAttendance(sessionId),
+                  child: Text(_saving ? 'Saving...' : 'Save attendance'),
+                ),
+                const SizedBox(height: 16),
                 // Search & Filters
                 TextField(
                   onChanged: (val) => setState(() => _searchQuery = val),
@@ -259,7 +394,9 @@ class _AttendanceSessionDetailsScreenState
 
                     final recordId = attendance?['id'] as String?;
                     final currentStatus =
-                        (attendance?['status'] as String? ?? 'UNMARKED')
+                        (_pending[student?['id']?.toString()] ??
+                                attendance?['status'] as String? ??
+                                'UNMARKED')
                             .toUpperCase();
 
                     return Card(
@@ -269,44 +406,75 @@ class _AttendanceSessionDetailsScreenState
                         borderRadius: BorderRadius.circular(12),
                         side: const BorderSide(color: AppColors.border),
                       ),
-                      child: ListTile(
-                        title: Text(
-                          fullName,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
-                          ),
-                        ),
-                        subtitle: Column(
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
+                              fullName,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 15,
+                              ),
+                            ),
+                            Text(
                               'ID: $studentNo',
                               style: const TextStyle(
-                                fontSize: 13,
                                 color: AppColors.textSecondary,
                               ),
                             ),
-                            _StatusBadge(status: currentStatus),
-                          ],
-                        ),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.edit_outlined,
-                              size: 18,
-                              color: AppColors.textSecondary,
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 8,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                _StatusBadge(status: currentStatus),
+                                for (final entry in const [
+                                  ('P', 'PRESENT'),
+                                  ('A', 'ABSENT'),
+                                ])
+                                  ChoiceChip(
+                                    label: Text(entry.$1),
+                                    tooltip: entry.$2,
+                                    selected: currentStatus == entry.$2,
+                                    onSelected:
+                                        _saving || _ending || studentId.isEmpty
+                                        ? null
+                                        : (_) => setState(() {
+                                            final saved =
+                                                (attendance?['status']
+                                                            as String? ??
+                                                        'UNMARKED')
+                                                    .toUpperCase();
+                                            if (entry.$2 == saved) {
+                                              _pending.remove(studentId);
+                                            } else {
+                                              _pending[studentId] = entry.$2;
+                                            }
+                                          }),
+                                  ),
+                                IconButton(
+                                  tooltip: 'Edit attendance',
+                                  onPressed:
+                                      _saving ||
+                                          _ending ||
+                                          studentId.isEmpty ||
+                                          _pending.containsKey(studentId)
+                                      ? null
+                                      : () => _openEditRecordDialog(
+                                          context,
+                                          sessionId: sessionId,
+                                          studentId: studentId,
+                                          studentName: fullName,
+                                          recordId: recordId,
+                                          currentStatus: currentStatus,
+                                        ),
+                                  icon: const Icon(Icons.edit_outlined),
+                                ),
+                              ],
                             ),
                           ],
-                        ),
-                        onTap: () => _openEditRecordDialog(
-                          context,
-                          sessionId: sessionId,
-                          studentId: studentId,
-                          studentName: fullName,
-                          recordId: recordId,
-                          currentStatus: currentStatus,
                         ),
                       ),
                     );

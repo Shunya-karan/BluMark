@@ -1642,37 +1642,7 @@ export async function manuallyMarkStudentAttendance({
       return { notFound: true };
     }
 
-    if (session.status !== "ACTIVE") {
-      return {
-        conflict: true,
-        reason: "SESSION_NOT_ACTIVE",
-        status: session.status,
-      };
-    }
-
     const now = new Date();
-
-    if (session.expiresAt <= now) {
-      await tx.attendanceSession.updateMany({
-        where: {
-          id: sessionId,
-          teacherId,
-          institutionId,
-          status: "ACTIVE",
-          expiresAt: { lte: now },
-        },
-        data: {
-          status: "EXPIRED",
-          endedAt: now,
-        },
-      });
-
-      return {
-        conflict: true,
-        reason: "SESSION_EXPIRED",
-        status: "EXPIRED",
-      };
-    }
 
     const enrollment = await tx.enrollment.findFirst({
       where: {
@@ -1891,26 +1861,7 @@ export async function bulkMarkStudentsAttendance({
 
     if (!session) return { notFound: true };
 
-    if (session.status !== "ACTIVE") {
-      return { conflict: true, reason: "SESSION_NOT_ACTIVE" };
-    }
-
     const now = new Date();
-
-    if (session.expiresAt <= now) {
-      await tx.attendanceSession.updateMany({
-        where: {
-          id: sessionId,
-          teacherId,
-          institutionId,
-          status: "ACTIVE",
-          expiresAt: { lte: now },
-        },
-        data: { status: "EXPIRED", endedAt: now },
-      });
-
-      return { conflict: true, reason: "SESSION_EXPIRED" };
-    }
 
     const studentIds = records.map((record) => record.studentId);
 

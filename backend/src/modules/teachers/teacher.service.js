@@ -1,7 +1,7 @@
 
 import * as repository from "./teacher.repository.js";
 import AppError from "../../utils/AppError.js";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
 
 import {
   uploadStudyMaterial,
@@ -707,35 +707,28 @@ export async function createAttendanceSession(user, data) {
     startsAt.getTime() + durationMinutes * 60 * 1000,
   );
 
-  const dayOfYear = Math.floor(
-    (Date.UTC(startsAt.getUTCFullYear(), startsAt.getUTCMonth(), startsAt.getUTCDate()) -
-      Date.UTC(startsAt.getUTCFullYear(), 0, 1)) / 86400000,
-  ) + 1;
-  const endMinutes = expiresAt.getUTCMinutes();
-  const endSeconds = expiresAt.getUTCSeconds();
-  const endTime = `${String(endMinutes).padStart(2, "0")}${String(endSeconds).padStart(2, "0")}`;
-  const classCode = (assignment.schoolClass.code || assignment.schoolClass.name || "CLASS").replace(/\s+/g, "").toUpperCase();
-  const subjectCode = assignment.subject.code.replace(/\s+/g, "").toUpperCase();
-  const sessionCode = `${classCode}-${subjectCode}-${dayOfYear}-${endTime}`;
-
-  // 5. Create session with  concurrency protection.
+  // The database enforces uniqueness for all historical codes in an institution.
+  // Retry random collisions without exposing the internal session identifier.
   let result;
-  try {
-    result = await repository.createTeacherAttendanceSession({
-      teacherId,
-      institutionId,
-      classSubjectId,
-      timetableSlotId: timetableSlotId ?? null,
-      sessionCode,
-      bleTokenSeed,
-      startsAt,
-      expiresAt,
-    });
-  } catch (error) {
-    if (error?.code === "P2002") {
-      throw new AppError("This visible session code already exists. Retry with a different duration or wait for the active session to end.", 409);
+  for (let attempt = 0; attempt < 10; attempt++) {
+    try {
+      result = await repository.createTeacherAttendanceSession({
+        teacherId,
+        institutionId,
+        classSubjectId,
+        timetableSlotId: timetableSlotId ?? null,
+        sessionCode: String(randomInt(100000, 1000000)),
+        bleTokenSeed,
+        startsAt,
+        expiresAt,
+      });
+      break;
+    } catch (error) {
+      if (error?.code !== "P2002") throw error;
+      if (attempt === 9) {
+        throw new AppError("Could not generate a unique session code. Please retry.", 409);
+      }
     }
-    throw error;
   }
 
   if (result.assignmentNotFound) {

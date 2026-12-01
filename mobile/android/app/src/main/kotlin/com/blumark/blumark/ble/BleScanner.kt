@@ -33,7 +33,7 @@ class BleScanner(private val context: Context, private val events: BleEventEmitt
         }
         val filters = listOf(
             ScanFilter.Builder()
-                .setServiceUuid(ParcelUuid(BleConstants.SERVICE_UUID))
+                .setServiceData(ParcelUuid(BleConstants.SERVICE_UUID), byteArrayOf())
                 .build(),
         )
         val settings = ScanSettings.Builder()
