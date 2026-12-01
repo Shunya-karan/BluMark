@@ -27,7 +27,11 @@ class TodayClassesCard extends StatelessWidget {
         ),
         child: const Column(
           children: [
-            Icon(Icons.event_busy_rounded, size: 48, color: AppColors.textMuted),
+            Icon(
+              Icons.event_busy_rounded,
+              size: 48,
+              color: AppColors.textMuted,
+            ),
             SizedBox(height: 16),
             Text(
               'No classes scheduled for today',
@@ -59,8 +63,13 @@ class _ClassScheduleItem extends StatelessWidget {
 
     final subjectName = subjectObj?['name'] as String? ?? 'Subject';
     final className = schoolClassObj?['name'] as String? ?? '';
-    final division = schoolClassObj?['division'] as String? ?? schoolClassObj?['section'] as String? ?? '';
-    final fullClassName = division.isNotEmpty ? '$className $division' : className;
+    final division =
+        schoolClassObj?['division'] as String? ??
+        schoolClassObj?['section'] as String? ??
+        '';
+    final fullClassName = division.isNotEmpty
+        ? '$className $division'
+        : className;
 
     final startTime = _formatTime(item['startTime'] as String?);
     final endTime = _formatTime(item['endTime'] as String?);
@@ -95,9 +104,15 @@ class _ClassScheduleItem extends StatelessWidget {
               Text(fullClassName),
             ],
             const SizedBox(height: 4),
-            Row(
+            if (room != null && room.isNotEmpty) Text(room),
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                const Icon(Icons.access_time_rounded, size: 14, color: AppColors.textSecondary),
+                const Icon(
+                  Icons.access_time_rounded,
+                  size: 14,
+                  color: AppColors.textSecondary,
+                ),
                 const SizedBox(width: 4),
                 Text(
                   '$startTime - $endTime',
@@ -107,23 +122,6 @@ class _ClassScheduleItem extends StatelessWidget {
             ),
           ],
         ),
-        trailing: room != null && room.isNotEmpty
-            ? Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: AppColors.lightBlue,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  room,
-                  style: const TextStyle(
-                    color: AppColors.primary,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 12,
-                  ),
-                ),
-              )
-            : null,
       ),
     );
   }

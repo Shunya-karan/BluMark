@@ -1,3 +1,4 @@
+import 'package:blumark/core/widgets/phone_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -15,7 +16,10 @@ class ClassStudentsScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Enrolled Students', style: TextStyle(fontWeight: FontWeight.w700)),
+        title: const Text(
+          'Enrolled Students',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
       ),
       body: studentsAsync.when(
         data: (data) {
@@ -38,48 +42,74 @@ class ClassStudentsScreen extends ConsumerWidget {
           }
 
           return ListView.separated(
-            padding: const EdgeInsets.all(24),
+            padding: pageInsets(context),
             itemCount: students.length,
             separatorBuilder: (context, index) => const Divider(height: 1),
             itemBuilder: (context, index) {
               final student = students[index] as Map<String, dynamic>;
-              final fullName = student['fullName'] as String? ??
-                  '${student['firstName'] ?? ''} ${student['lastName'] ?? ''}'.trim();
+              final fullName =
+                  student['fullName'] as String? ??
+                  '${student['firstName'] ?? ''} ${student['lastName'] ?? ''}'
+                      .trim();
               final displayName = fullName.isEmpty ? 'Student' : fullName;
 
               final studentDetails = student['studentDetails'] as Map?;
-              final studentNo = studentDetails?['studentNumber'] as String? ??
+              final studentNo =
+                  studentDetails?['studentNumber'] as String? ??
                   student['studentNumber'] as String? ??
                   student['rollNumber'] as String? ??
                   'N/A';
 
               final email = student['email'] as String? ?? '';
-              final initial = displayName.isNotEmpty ? displayName[0].toUpperCase() : 'S';
+              final initial = displayName.isNotEmpty
+                  ? displayName[0].toUpperCase()
+                  : 'S';
 
               return ListTile(
-                contentPadding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                contentPadding: const EdgeInsets.symmetric(
+                  vertical: 8,
+                  horizontal: 4,
+                ),
                 leading: CircleAvatar(
                   radius: 22,
                   backgroundColor: AppColors.lightBlue,
                   child: Text(
                     initial,
-                    style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold, fontSize: 18),
+                    style: const TextStyle(
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 18,
+                    ),
                   ),
                 ),
                 title: Text(
                   displayName,
-                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16, color: AppColors.textPrimary),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 16,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
                 subtitle: Text(
                   'Student ID: $studentNo${email.isNotEmpty ? ' • $email' : ''}',
-                  style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
               );
             },
           );
         },
-        loading: () => const Center(child: CircularProgressIndicator(color: AppColors.primary)),
-        error: (error, _) => Center(child: Text('Failed to load students: $error', style: const TextStyle(color: AppColors.error))),
+        loading: () => const Center(
+          child: CircularProgressIndicator(color: AppColors.primary),
+        ),
+        error: (error, _) => Center(
+          child: Text(
+            'Failed to load students: $error',
+            style: const TextStyle(color: AppColors.error),
+          ),
+        ),
       ),
     );
   }

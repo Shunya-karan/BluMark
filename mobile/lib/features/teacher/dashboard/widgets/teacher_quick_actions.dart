@@ -1,3 +1,4 @@
+import 'package:blumark/core/widgets/phone_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -19,33 +20,26 @@ class TeacherQuickActions extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        Row(
+        ResponsiveTiles(
+          minWidth: 88,
           children: [
-            Expanded(
-              child: _QuickActionCard(
-                icon: Icons.qr_code_scanner_rounded,
-                label: 'Take\nAttendance',
-                color: AppColors.teal,
-                onTap: () => context.push('/teacher/attendance/create'),
-              ),
+            _QuickActionCard(
+              icon: Icons.qr_code_scanner_rounded,
+              label: 'Take\nAttendance',
+              color: AppColors.teal,
+              onTap: () => context.push('/teacher/attendance/create'),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _QuickActionCard(
-                icon: Icons.menu_book_rounded,
-                label: 'Study\nMaterials',
-                color: AppColors.primary,
-                onTap: () => context.push('/teacher/materials'),
-              ),
+            _QuickActionCard(
+              icon: Icons.menu_book_rounded,
+              label: 'Study\nMaterials',
+              color: AppColors.primary,
+              onTap: () => context.push('/teacher/materials'),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _QuickActionCard(
-                icon: Icons.groups_rounded,
-                label: 'My\nClasses',
-                color: AppColors.deepBlue,
-                onTap: () => context.go('/teacher/classes'),
-              ),
+            _QuickActionCard(
+              icon: Icons.groups_rounded,
+              label: 'My\nClasses',
+              color: AppColors.deepBlue,
+              onTap: () => context.go('/teacher/classes'),
             ),
           ],
         ),

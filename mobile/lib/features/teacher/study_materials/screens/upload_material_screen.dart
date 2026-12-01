@@ -1,3 +1,4 @@
+import 'package:blumark/core/widgets/phone_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,7 +8,8 @@ class UploadMaterialScreen extends ConsumerStatefulWidget {
   const UploadMaterialScreen({super.key});
 
   @override
-  ConsumerState<UploadMaterialScreen> createState() => _UploadMaterialScreenState();
+  ConsumerState<UploadMaterialScreen> createState() =>
+      _UploadMaterialScreenState();
 }
 
 class _UploadMaterialScreenState extends ConsumerState<UploadMaterialScreen> {
@@ -27,16 +29,21 @@ class _UploadMaterialScreenState extends ConsumerState<UploadMaterialScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Upload Material', style: TextStyle(fontWeight: FontWeight.w700)),
+        title: const Text(
+          'Upload Material',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
       ),
       body: ListView(
-        padding: const EdgeInsets.all(24),
+        padding: pageInsets(context),
         children: [
           TextField(
             controller: _titleController,
             decoration: InputDecoration(
               labelText: 'Title',
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
           ),
           const SizedBox(height: 16),
@@ -45,7 +52,9 @@ class _UploadMaterialScreenState extends ConsumerState<UploadMaterialScreen> {
             maxLines: 3,
             decoration: InputDecoration(
               labelText: 'Description',
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
           ),
           const SizedBox(height: 24),
@@ -58,14 +67,27 @@ class _UploadMaterialScreenState extends ConsumerState<UploadMaterialScreen> {
               decoration: BoxDecoration(
                 color: AppColors.surface,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.primary, style: BorderStyle.solid),
+                border: Border.all(
+                  color: AppColors.primary,
+                  style: BorderStyle.solid,
+                ),
               ),
               child: const Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.cloud_upload_outlined, size: 48, color: AppColors.primary),
+                  Icon(
+                    Icons.cloud_upload_outlined,
+                    size: 48,
+                    color: AppColors.primary,
+                  ),
                   SizedBox(height: 8),
-                  Text('Tap to select file', style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold)),
+                  Text(
+                    'Tap to select file',
+                    style: TextStyle(
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -77,9 +99,14 @@ class _UploadMaterialScreenState extends ConsumerState<UploadMaterialScreen> {
               padding: const EdgeInsets.symmetric(vertical: 16),
               backgroundColor: AppColors.primary,
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
-            child: const Text('Upload', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            child: const Text(
+              'Upload',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
           ),
         ],
       ),

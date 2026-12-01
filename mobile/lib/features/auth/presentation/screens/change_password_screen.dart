@@ -1,3 +1,4 @@
+import 'package:blumark/core/widgets/phone_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -73,10 +74,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 500),
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 24,
-                    vertical: 24,
-                  ),
+                  padding: pageInsets(context),
                   child: Form(
                     key: _formKey,
                     child: Column(

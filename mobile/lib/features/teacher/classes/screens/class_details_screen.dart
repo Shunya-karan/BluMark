@@ -1,3 +1,4 @@
+import 'package:blumark/core/widgets/phone_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -15,25 +16,33 @@ class ClassDetailsScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Class Details', style: TextStyle(fontWeight: FontWeight.w700)),
+        title: const Text(
+          'Class Details',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
       ),
       body: detailsAsync.when(
         data: (data) {
           final cls = (data['class'] is Map<String, dynamic>)
               ? data['class'] as Map<String, dynamic>
-              : (data['data'] is Map<String, dynamic> ? data['data'] as Map<String, dynamic> : data);
+              : (data['data'] is Map<String, dynamic>
+                    ? data['data'] as Map<String, dynamic>
+                    : data);
 
           final className = cls['name'] as String? ?? 'Class';
-          final division = cls['division'] as String? ?? cls['section'] as String? ?? '';
+          final division =
+              cls['division'] as String? ?? cls['section'] as String? ?? '';
           final academicYear = cls['academicYear'] as String? ?? '';
           final semester = cls['semester']?.toString() ?? '';
           final departmentObj = cls['department'] as Map?;
           final departmentName = departmentObj?['name'] as String? ?? '';
 
-          final fullTitle = division.isNotEmpty ? '$className ($division)' : className;
+          final fullTitle = division.isNotEmpty
+              ? '$className ($division)'
+              : className;
 
           return ListView(
-            padding: const EdgeInsets.all(24),
+            padding: pageInsets(context),
             children: [
               Card(
                 elevation: 0,
@@ -94,9 +103,15 @@ class ClassDetailsScreen extends ConsumerWidget {
                     color: AppColors.lightBlue,
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.people_rounded, color: AppColors.primary),
+                  child: const Icon(
+                    Icons.people_rounded,
+                    color: AppColors.primary,
+                  ),
                 ),
-                title: const Text('View Enrolled Students', style: TextStyle(fontWeight: FontWeight.w600)),
+                title: const Text(
+                  'View Enrolled Students',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () {
                   context.push('/teacher/classes/$classId/students');
@@ -115,9 +130,15 @@ class ClassDetailsScreen extends ConsumerWidget {
                     color: AppColors.lightTeal,
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.history_rounded, color: AppColors.teal),
+                  child: const Icon(
+                    Icons.history_rounded,
+                    color: AppColors.teal,
+                  ),
                 ),
-                title: const Text('Attendance History', style: TextStyle(fontWeight: FontWeight.w600)),
+                title: const Text(
+                  'Attendance History',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () {
                   context.push('/teacher/attendance/history');
@@ -126,8 +147,15 @@ class ClassDetailsScreen extends ConsumerWidget {
             ],
           );
         },
-        loading: () => const Center(child: CircularProgressIndicator(color: AppColors.primary)),
-        error: (error, _) => Center(child: Text('Failed to load details: $error', style: const TextStyle(color: AppColors.error))),
+        loading: () => const Center(
+          child: CircularProgressIndicator(color: AppColors.primary),
+        ),
+        error: (error, _) => Center(
+          child: Text(
+            'Failed to load details: $error',
+            style: const TextStyle(color: AppColors.error),
+          ),
+        ),
       ),
     );
   }

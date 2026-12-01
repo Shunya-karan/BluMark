@@ -1,3 +1,4 @@
+import 'package:blumark/core/widgets/phone_layout.dart';
 import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
 
@@ -11,9 +12,12 @@ class TeacherSummaryCard extends StatelessWidget {
         ? data['summary'] as Map<String, dynamic>
         : data;
 
-    final classesCount = summary['totalClasses'] ?? summary['classesCount'] ?? 0;
-    final subjectsCount = summary['totalSubjects'] ?? summary['subjectsCount'] ?? 0;
-    final studentsCount = summary['totalStudents'] ?? summary['studentsCount'] ?? 0;
+    final classesCount =
+        summary['totalClasses'] ?? summary['classesCount'] ?? 0;
+    final subjectsCount =
+        summary['totalSubjects'] ?? summary['subjectsCount'] ?? 0;
+    final studentsCount =
+        summary['totalStudents'] ?? summary['studentsCount'] ?? 0;
 
     return Card(
       elevation: 0,
@@ -23,9 +27,9 @@ class TeacherSummaryCard extends StatelessWidget {
         side: const BorderSide(color: AppColors.border),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
+        padding: pageInsets(context, regular: 20),
+        child: ResponsiveTiles(
+          minWidth: 72,
           children: [
             _StatItem(
               label: 'Classes',
@@ -33,14 +37,12 @@ class TeacherSummaryCard extends StatelessWidget {
               icon: Icons.class_rounded,
               color: AppColors.primary,
             ),
-            Container(width: 1, height: 40, color: AppColors.border),
             _StatItem(
               label: 'Subjects',
               value: subjectsCount.toString(),
               icon: Icons.book_rounded,
               color: AppColors.teal,
             ),
-            Container(width: 1, height: 40, color: AppColors.border),
             _StatItem(
               label: 'Students',
               value: studentsCount.toString(),

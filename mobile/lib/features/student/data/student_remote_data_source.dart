@@ -28,4 +28,10 @@ class StudentRemoteDataSource {
 
   Future<Map<String, dynamic>> patch(String path, {Object? body}) async =>
       _api.patch('$_base$path', accessToken: await _token(), data: body);
+
+  Future<Map<String, dynamic>> post(String path, {Object? body}) async =>
+      _api.post('$_base$path', accessToken: await _token(), data: body);
+
+  Future<Map<String, dynamic>> delete(String path, {Object? body}) async =>
+      _api.delete('$_base$path', accessToken: await _token(), data: body);
 }

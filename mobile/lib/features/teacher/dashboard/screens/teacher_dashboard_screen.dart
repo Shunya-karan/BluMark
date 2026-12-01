@@ -1,3 +1,4 @@
+import 'package:blumark/core/widgets/phone_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -22,8 +23,10 @@ class TeacherDashboardScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Teacher Dashboard',
-            style: TextStyle(fontWeight: FontWeight.w700)),
+        title: const Text(
+          'Teacher Dashboard',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.notifications_none_rounded),
@@ -38,14 +41,14 @@ class TeacherDashboardScreen extends ConsumerWidget {
         },
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(24),
+          padding: pageInsets(context),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 'Welcome, ${user?.fullName ?? 'Teacher'}',
-                style: const TextStyle(
-                  fontSize: 24,
+                style: TextStyle(
+                  fontSize: isCompactPhone(context) ? 20 : 24,
                   fontWeight: FontWeight.w800,
                   color: AppColors.textPrimary,
                 ),
@@ -56,7 +59,8 @@ class TeacherDashboardScreen extends ConsumerWidget {
               summaryAsync.when(
                 data: (data) => TeacherSummaryCard(data: data),
                 loading: () => const Center(child: CircularProgressIndicator()),
-                error: (error, _) => Center(child: Text('Failed to load summary')),
+                error: (error, _) =>
+                    Center(child: Text('Failed to load summary')),
               ),
               const SizedBox(height: 24),
               const Text(
@@ -71,7 +75,8 @@ class TeacherDashboardScreen extends ConsumerWidget {
               scheduleAsync.when(
                 data: (data) => TodayClassesCard(data: data),
                 loading: () => const Center(child: CircularProgressIndicator()),
-                error: (error, _) => Center(child: Text('Failed to load schedule')),
+                error: (error, _) =>
+                    Center(child: Text('Failed to load schedule')),
               ),
             ],
           ),

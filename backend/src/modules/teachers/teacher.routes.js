@@ -221,14 +221,6 @@ router.post(
   controller.manuallyMarkStudentAttendance,
 );
 
-// Correct an existing attendance record.
-router.patch(
-  "/attendance/sessions/:sessionId/records/:recordId",
-  validate(attendanceRecordParamSchema, "params"),
-  validate(correctAttendanceSchema),
-  controller.correctStudentAttendance,
-);
-
 // ======================================================
 // BULK ATTENDANCE ROUTES
 // ======================================================
@@ -247,6 +239,14 @@ router.patch(
   validate(attendanceSessionParamSchema, "params"),
   validate(bulkUpdateAttendanceSchema),
   controller.bulkUpdateStudentAttendance,
+);
+
+// Keep the parameter route after the literal bulk route.
+router.patch(
+  "/attendance/sessions/:sessionId/records/:recordId",
+  validate(attendanceRecordParamSchema, "params"),
+  validate(correctAttendanceSchema),
+  controller.correctStudentAttendance,
 );
 
 // Get all students with their attendance status.

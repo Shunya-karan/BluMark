@@ -29,9 +29,16 @@ export const adminService = {
   },
   devices: {
     list: (params) => api.get("/admin/devices", { params }),
+    get: (id) => api.get(`/admin/devices/${id}`),
     approve: (id) => api.patch(`/admin/devices/${id}/approve`),
     reject: (id, p) => api.patch(`/admin/devices/${id}/reject`, p),
     revoke: (id, p) => api.patch(`/admin/devices/${id}/revoke`, p),
+  },
+  replacements: {
+    list: (params) => api.get("/admin/device-replacement-requests", { params }),
+    get: (id) => api.get(`/admin/device-replacement-requests/${id}`),
+    approve: (id) => api.patch(`/admin/device-replacement-requests/${id}/approve`),
+    reject: (id, body) => api.patch(`/admin/device-replacement-requests/${id}/reject`, body),
   },
   attendance: {
     sessions: (params) => api.get("/admin/attendance/sessions", { params }),

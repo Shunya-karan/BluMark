@@ -1,3 +1,4 @@
+import 'package:blumark/core/widgets/phone_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/network/api_client.dart';
@@ -25,7 +26,10 @@ class TeacherNotificationsScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Notifications', style: TextStyle(fontWeight: FontWeight.w700)),
+        title: const Text(
+          'Notifications',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
       ),
       body: RefreshIndicator(
         onRefresh: () async {
@@ -33,12 +37,13 @@ class TeacherNotificationsScreen extends ConsumerWidget {
         },
         child: notificationsAsync.when(
           data: (safeData) {
-            final notifications = safeData['notifications'] as List<dynamic>? ?? [];
+            final notifications =
+                safeData['notifications'] as List<dynamic>? ?? [];
             if (notifications.isEmpty) {
               return _buildEmptyState();
             }
             return ListView.separated(
-              padding: const EdgeInsets.all(24),
+              padding: pageInsets(context),
               itemCount: notifications.length,
               separatorBuilder: (context, index) => const Divider(height: 32),
               itemBuilder: (context, index) {
@@ -47,16 +52,23 @@ class TeacherNotificationsScreen extends ConsumerWidget {
                   contentPadding: EdgeInsets.zero,
                   leading: const CircleAvatar(
                     backgroundColor: AppColors.lightBlue,
-                    child: Icon(Icons.notifications_active_rounded, color: AppColors.primary),
+                    child: Icon(
+                      Icons.notifications_active_rounded,
+                      color: AppColors.primary,
+                    ),
                   ),
-                  title: Text(notif['title'] ?? 'Notification', style: const TextStyle(fontWeight: FontWeight.bold)),
+                  title: Text(
+                    notif['title'] ?? 'Notification',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
                   subtitle: Text(notif['message'] ?? ''),
                 );
               },
             );
           },
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, _) => _buildEmptyState(), // Fallback if endpoint is missing
+          error: (error, _) =>
+              _buildEmptyState(), // Fallback if endpoint is missing
         ),
       ),
     );
@@ -69,7 +81,10 @@ class TeacherNotificationsScreen extends ConsumerWidget {
         children: [
           Icon(Icons.notifications_off_outlined, size: 64, color: Colors.grey),
           SizedBox(height: 16),
-          Text('No new notifications', style: TextStyle(fontSize: 18, color: Colors.grey)),
+          Text(
+            'No new notifications',
+            style: TextStyle(fontSize: 18, color: Colors.grey),
+          ),
         ],
       ),
     );

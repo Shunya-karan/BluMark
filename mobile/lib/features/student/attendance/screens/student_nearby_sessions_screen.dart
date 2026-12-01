@@ -509,7 +509,7 @@ class _StudentNearbySessionsScreenState
                       SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'The student API exposes completed attendance only, and BLE advertisements contain no expiry. Exact end times cannot be verified here. Mark Attendance requires a recent teacher advertisement; the BluMark teacher screen stops advertising at expiry.',
+                          'Enter the session code from your teacher and start scanning. You must be near the teacher’s device to find the session and send your attendance request.',
                           style: TextStyle(
                             color: AppColors.textPrimary,
                             fontSize: 12,
@@ -544,7 +544,7 @@ class _StudentNearbySessionsScreenState
                 TextField(
                   onChanged: (value) => setState(() => _searchQuery = value),
                   decoration: InputDecoration(
-                    hintText: 'Search by session code',
+                    hintText: 'Enter session code',
                     prefixIcon: const Icon(Icons.search_rounded),
                     filled: true,
                     fillColor: AppColors.surface,

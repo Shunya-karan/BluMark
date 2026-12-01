@@ -1,3 +1,4 @@
+import 'package:blumark/core/widgets/phone_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -50,10 +51,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       extendBodyBehindAppBar: true,
-      appBar: AuthHeader(
-        showLogo: false,
-        isLoading: isBusy,
-      ),
+      appBar: AuthHeader(showLogo: false, isLoading: isBusy),
       body: Stack(
         children: [
           const BackgroundOrbs(),
@@ -62,10 +60,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 500),
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 24,
-                    vertical: 24,
-                  ),
+                  padding: pageInsets(context),
                   child: Form(
                     key: _formKey,
                     child: Column(
@@ -80,11 +75,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           ),
                         ),
                         const SizedBox(height: 24),
-                        const Text(
+                        Text(
                           'Welcome back',
                           style: TextStyle(
                             color: AppColors.textPrimary,
-                            fontSize: 28,
+                            fontSize: isCompactPhone(context) ? 24 : 28,
                             fontWeight: FontWeight.w800,
                             letterSpacing: -0.5,
                           ),
@@ -99,7 +94,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           ),
                         ),
                         const SizedBox(height: 18),
-                        _RolePill(role: effectiveRole, accentColor: accentColor),
+                        _RolePill(
+                          role: effectiveRole,
+                          accentColor: accentColor,
+                        ),
                         const SizedBox(height: 26),
                         TextFormField(
                           controller: _emailController,

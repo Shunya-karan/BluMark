@@ -1,3 +1,4 @@
+import 'package:blumark/core/widgets/phone_layout.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -119,7 +120,7 @@ class _CreateAttendanceSessionScreenState
 
       print('5: API response received');
       print('Response: $response');
-      
+
       if (!mounted) {
         BleAttendanceChannel.log(
           'TEACHER',
@@ -292,7 +293,9 @@ class _CreateAttendanceSessionScreenState
               : _assignmentId(classAssignments.first);
 
           return ListView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+            padding: isCompactPhone(context)
+                ? pageInsets(context)
+                : const EdgeInsets.fromLTRB(20, 16, 20, 28),
             children: [
               Container(
                 padding: const EdgeInsets.all(18),
@@ -552,7 +555,7 @@ class _CreateAttendanceSessionScreenState
         ),
         error: (error, _) => Center(
           child: Padding(
-            padding: const EdgeInsets.all(24),
+            padding: pageInsets(context),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [

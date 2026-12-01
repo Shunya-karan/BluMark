@@ -55,7 +55,25 @@ class TeacherRepository {
   Future<Map<String, dynamic>> getSessionAttendanceRoster(
       String sessionId) async {
     final token = await _getToken();
-    return _remote.getSessionAttendanceRoster(token, sessionId);
+    final data = await _remote.getSessionAttendanceRoster(token, sessionId);
+    final students = data['students'];
+    if (students is! List) return data;
+    return {
+      ...data,
+      'roster': students.whereType<Map>().map((student) {
+        final attendance = student['attendance'];
+        final details = student['studentDetails'];
+        return {
+          'student': {
+            ...student,
+            'studentNumber': details is Map ? details['studentNumber'] : null,
+          },
+          'attendance': attendance is Map
+              ? {...attendance, 'id': attendance['recordId']}
+              : <String, dynamic>{},
+        };
+      }).toList(),
+    };
   }
 
   Future<Map<String, dynamic>> createAttendanceSession(

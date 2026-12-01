@@ -1,3 +1,4 @@
+import 'package:blumark/core/widgets/phone_layout.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -210,7 +211,7 @@ class _ActiveAttendanceScreenState
         unawaited(BleAttendanceChannel.instance.stopTeacherSession());
         return;
       }
-      setState(() => _bleState = 'Advertising and accepting attendance');
+      setState(() => _bleState = 'Starting Bluetooth advertising…');
       if (expiry != null) {
         _bleExpiryTimer = Timer(
           expiry.difference(DateTime.now()),
@@ -276,6 +277,15 @@ class _ActiveAttendanceScreenState
           style: TextStyle(fontWeight: FontWeight.w700),
         ),
         actions: [
+          if (rosterAsync.valueOrNull?['session']?['status'] == 'ACTIVE')
+            TextButton.icon(
+              onPressed: (_isSaving || _isEnding)
+                  ? null
+                  : () => _confirmEndSession(sessionId),
+              icon: const Icon(Icons.stop_circle_outlined, size: 19),
+              label: const Text('End'),
+              style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            ),
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
             tooltip: 'Refresh Roster',
@@ -355,7 +365,10 @@ class _ActiveAttendanceScreenState
               if (sel == 'PRESENT') presentCount++;
               if (sel == 'ABSENT') absentCount++;
             }
-            final unmarkedCount = totalStudents - (presentCount + absentCount);
+            final unmarkedCount = roster.where((item) {
+              final id = item['student']?['id'] as String?;
+              return !_localSelections.containsKey(id);
+            }).length;
 
             // Filter roster
             final filteredRoster = roster.where((item) {
@@ -383,7 +396,7 @@ class _ActiveAttendanceScreenState
               children: [
                 Expanded(
                   child: ListView(
-                    padding: const EdgeInsets.all(20),
+                    padding: pageInsets(context, regular: 20),
                     children: [
                       // Header Summary Card
                       Card(
@@ -465,9 +478,8 @@ class _ActiveAttendanceScreenState
                                 ],
                               ),
                               const Divider(height: 24),
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceAround,
+                              ResponsiveTiles(
+                                minWidth: 57,
                                 children: [
                                   _SummaryStat(
                                     'Total',
@@ -523,56 +535,52 @@ class _ActiveAttendanceScreenState
                       const SizedBox(height: 16),
 
                       // Quick Action Buttons
-                      Row(
+                      ResponsiveTiles(
+                        minWidth: 150,
                         children: [
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: () => _confirmMarkAllPresent(roster),
-                              style: OutlinedButton.styleFrom(
-                                side: const BorderSide(color: AppColors.teal),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
+                          OutlinedButton.icon(
+                            onPressed: () => _confirmMarkAllPresent(roster),
+                            style: OutlinedButton.styleFrom(
+                              side: const BorderSide(color: AppColors.teal),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
                               ),
-                              icon: const Icon(
-                                Icons.done_all_rounded,
-                                size: 18,
+                            ),
+                            icon: const Icon(
+                              Icons.done_all_rounded,
+                              size: 18,
+                              color: AppColors.teal,
+                            ),
+                            label: const Text(
+                              'Mark All Present',
+                              style: TextStyle(
                                 color: AppColors.teal,
-                              ),
-                              label: const Text(
-                                'Mark All Present',
-                                style: TextStyle(
-                                  color: AppColors.teal,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 12,
-                                ),
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
                               ),
                             ),
                           ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: _confirmClearAll,
-                              style: OutlinedButton.styleFrom(
-                                side: const BorderSide(
-                                  color: AppColors.textMuted,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                              ),
-                              icon: const Icon(
-                                Icons.restart_alt_rounded,
-                                size: 18,
+                          OutlinedButton.icon(
+                            onPressed: _confirmClearAll,
+                            style: OutlinedButton.styleFrom(
+                              side: const BorderSide(
                                 color: AppColors.textMuted,
                               ),
-                              label: const Text(
-                                'Clear All',
-                                style: TextStyle(
-                                  color: AppColors.textMuted,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 12,
-                                ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                            icon: const Icon(
+                              Icons.restart_alt_rounded,
+                              size: 18,
+                              color: AppColors.textMuted,
+                            ),
+                            label: const Text(
+                              'Clear All',
+                              style: TextStyle(
+                                color: AppColors.textMuted,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
                               ),
                             ),
                           ),
@@ -669,58 +677,75 @@ class _ActiveAttendanceScreenState
                             ),
                             child: Padding(
                               padding: const EdgeInsets.all(14),
-                              child: Row(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  CircleAvatar(
-                                    radius: 20,
-                                    backgroundColor: currentSel == 'PRESENT'
-                                        ? AppColors.lightTeal
-                                        : currentSel == 'ABSENT'
-                                        ? Colors.red.shade50
-                                        : AppColors.secondarySurface,
-                                    child: Text(
-                                      initial,
-                                      style: TextStyle(
-                                        color: currentSel == 'PRESENT'
-                                            ? AppColors.teal
-                                            : currentSel == 'ABSENT'
-                                            ? AppColors.error
-                                            : AppColors.textPrimary,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          fullName,
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 15,
-                                            color: AppColors.textPrimary,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          'Seat: $studentNo',
-                                          style: const TextStyle(
-                                            fontSize: 12,
-                                            color: AppColors.textSecondary,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  // Present / Absent Buttons
                                   Row(
-                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      CircleAvatar(
+                                        radius: 20,
+                                        backgroundColor: currentSel == 'PRESENT'
+                                            ? AppColors.lightTeal
+                                            : currentSel == 'ABSENT'
+                                            ? Colors.red.shade50
+                                            : AppColors.secondarySurface,
+                                        child: Text(
+                                          initial,
+                                          style: TextStyle(
+                                            color: currentSel == 'PRESENT'
+                                                ? AppColors.teal
+                                                : currentSel == 'ABSENT'
+                                                ? AppColors.error
+                                                : AppColors.textPrimary,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              fullName,
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 15,
+                                                color: AppColors.textPrimary,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              'Seat: $studentNo',
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                color: AppColors.textSecondary,
+                                              ),
+                                            ),
+                                            if (currentSel == 'LATE' ||
+                                                currentSel == 'EXCUSED')
+                                              Text(
+                                                currentSel!,
+                                                style: const TextStyle(
+                                                  fontWeight: FontWeight.w600,
+                                                  fontSize: 12,
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 8),
+                                  // Attendance controls remain visible on narrow screens.
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.end,
                                     children: [
                                       _SelectionBtn(
-                                        label: 'Present',
+                                        label: 'P',
                                         isSelected: currentSel == 'PRESENT',
                                         activeColor: AppColors.teal,
                                         activeBg: AppColors.lightTeal,
@@ -733,7 +758,7 @@ class _ActiveAttendanceScreenState
                                       ),
                                       const SizedBox(width: 6),
                                       _SelectionBtn(
-                                        label: 'Absent',
+                                        label: 'A',
                                         isSelected: currentSel == 'ABSENT',
                                         activeColor: AppColors.error,
                                         activeBg: Colors.red.shade50,
@@ -742,6 +767,61 @@ class _ActiveAttendanceScreenState
                                             _localSelections[studentId] =
                                                 'ABSENT';
                                           });
+                                        },
+                                      ),
+                                      IconButton(
+                                        tooltip: 'Mark late or excused',
+                                        icon: const Icon(
+                                          Icons.edit_outlined,
+                                          size: 20,
+                                        ),
+                                        onPressed: () async {
+                                          final status =
+                                              await showModalBottomSheet<
+                                                String
+                                              >(
+                                                context: context,
+                                                builder: (context) => SafeArea(
+                                                  child: Column(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: [
+                                                      ListTile(
+                                                        title: const Text(
+                                                          'Late',
+                                                        ),
+                                                        leading: const Icon(
+                                                          Icons.schedule,
+                                                        ),
+                                                        onTap: () =>
+                                                            Navigator.pop(
+                                                              context,
+                                                              'LATE',
+                                                            ),
+                                                      ),
+                                                      ListTile(
+                                                        title: const Text(
+                                                          'Excused',
+                                                        ),
+                                                        leading: const Icon(
+                                                          Icons.event_available,
+                                                        ),
+                                                        onTap: () =>
+                                                            Navigator.pop(
+                                                              context,
+                                                              'EXCUSED',
+                                                            ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              );
+                                          if (status != null && mounted)
+                                            setState(
+                                              () =>
+                                                  _localSelections[studentId] =
+                                                      status,
+                                            );
                                         },
                                       ),
                                     ],
@@ -768,86 +848,103 @@ class _ActiveAttendanceScreenState
                       ),
                     ],
                   ),
-                  child: Row(
-                    children: [
-                      if (sessionStatus == 'ACTIVE') ...[
+                  child: SafeArea(
+                    top: false,
+                    child: Row(
+                      children: [
+                        if (sessionStatus == 'ACTIVE') ...[
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: (_isSaving || _isEnding)
+                                  ? null
+                                  : () => _confirmEndSession(sessionId),
+                              style: OutlinedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                ),
+                                side: const BorderSide(color: AppColors.error),
+                                minimumSize: const Size(double.infinity, 50),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              child: _isEnding
+                                  ? const SizedBox(
+                                      height: 18,
+                                      width: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: AppColors.error,
+                                      ),
+                                    )
+                                  : const Text(
+                                      'End Session',
+                                      style: TextStyle(
+                                        color: AppColors.error,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                        ],
+                        if (sessionStatus != 'ACTIVE')
+                          Expanded(
+                            child: Text(
+                              'Session $sessionStatus',
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                          ),
                         Expanded(
-                          child: OutlinedButton(
+                          flex: 1,
+                          child: ElevatedButton(
                             onPressed: (_isSaving || _isEnding)
                                 ? null
-                                : () => _endSession(sessionId),
-                            style: OutlinedButton.styleFrom(
-                              side: const BorderSide(color: AppColors.error),
+                                : () => _saveAttendance(sessionId),
+                            style: ElevatedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
+                              backgroundColor: AppColors.primary,
+                              foregroundColor: Colors.white,
                               minimumSize: const Size(double.infinity, 50),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12),
                               ),
                             ),
-                            child: _isEnding
-                                ? const SizedBox(
-                                    height: 18,
-                                    width: 18,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: AppColors.error,
-                                    ),
+                            child: _isSaving
+                                ? const Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      SizedBox(
+                                        height: 18,
+                                        width: 18,
+                                        child: CircularProgressIndicator(
+                                          color: Colors.white,
+                                          strokeWidth: 2,
+                                        ),
+                                      ),
+                                      SizedBox(width: 10),
+                                      Text(
+                                        'Saving...',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ],
                                   )
                                 : const Text(
-                                    'End Session',
+                                    'Save Attendance',
                                     style: TextStyle(
-                                      color: AppColors.error,
+                                      fontSize: 13,
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),
                           ),
                         ),
-                        const SizedBox(width: 12),
                       ],
-                      Expanded(
-                        flex: 2,
-                        child: ElevatedButton(
-                          onPressed: (_isSaving || _isEnding)
-                              ? null
-                              : () => _saveAttendance(sessionId),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primary,
-                            foregroundColor: Colors.white,
-                            minimumSize: const Size(double.infinity, 50),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          child: _isSaving
-                              ? const Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    SizedBox(
-                                      height: 18,
-                                      width: 18,
-                                      child: CircularProgressIndicator(
-                                        color: Colors.white,
-                                        strokeWidth: 2,
-                                      ),
-                                    ),
-                                    SizedBox(width: 10),
-                                    Text(
-                                      'Saving...',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                  ],
-                                )
-                              : const Text(
-                                  'Save Attendance',
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ],
@@ -1012,6 +1109,29 @@ class _ActiveAttendanceScreenState
         setState(() => _isSaving = false);
       }
     }
+  }
+
+  Future<void> _confirmEndSession(String sessionId) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('End session?'),
+        content: const Text(
+          'Save attendance before ending. Unsaved selections will not be saved automatically.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('End session'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) await _endSession(sessionId);
   }
 
   Future<void> _endSession(String sessionId) async {

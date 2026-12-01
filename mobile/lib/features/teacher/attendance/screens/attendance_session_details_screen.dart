@@ -1,3 +1,4 @@
+import 'package:blumark/core/widgets/phone_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -19,14 +20,17 @@ class _AttendanceSessionDetailsScreenState
 
   @override
   Widget build(BuildContext context) {
-    final sessionId = GoRouterState.of(context).pathParameters['sessionId'] ?? '';
+    final sessionId =
+        GoRouterState.of(context).pathParameters['sessionId'] ?? '';
     final rosterAsync = ref.watch(teacherSessionRosterProvider(sessionId));
 
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Session Details',
-            style: TextStyle(fontWeight: FontWeight.w700)),
+        title: const Text(
+          'Session Details',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
       ),
       body: RefreshIndicator(
         onRefresh: () async {
@@ -45,8 +49,9 @@ class _AttendanceSessionDetailsScreenState
             final subjectName = subject?['name'] as String? ?? 'Subject';
             final className = schoolClass?['name'] as String? ?? 'Class';
             final division = schoolClass?['division'] as String? ?? '';
-            final fullClassName =
-                division.isNotEmpty ? '$className ($division)' : className;
+            final fullClassName = division.isNotEmpty
+                ? '$className ($division)'
+                : className;
 
             final startsAt = _formatDateTime(session['startsAt'] as String?);
             final status = session['status'] as String? ?? 'COMPLETED';
@@ -56,24 +61,28 @@ class _AttendanceSessionDetailsScreenState
               final student = item['student'] as Map?;
               final attendance = item['attendance'] as Map?;
 
-              final name = (student?['fullName'] as String? ?? '').toLowerCase();
-              final studentNo =
-                  (student?['studentNumber'] as String? ?? '').toLowerCase();
+              final name = (student?['fullName'] as String? ?? '')
+                  .toLowerCase();
+              final studentNo = (student?['studentNumber'] as String? ?? '')
+                  .toLowerCase();
               final currentStatus =
-                  (attendance?['status'] as String? ?? 'UNMARKED').toUpperCase();
+                  (attendance?['status'] as String? ?? 'UNMARKED')
+                      .toUpperCase();
 
-              final matchesSearch = _searchQuery.isEmpty ||
+              final matchesSearch =
+                  _searchQuery.isEmpty ||
                   name.contains(_searchQuery.toLowerCase()) ||
                   studentNo.contains(_searchQuery.toLowerCase());
 
-              final matchesFilter = _statusFilter == null ||
+              final matchesFilter =
+                  _statusFilter == null ||
                   currentStatus == _statusFilter!.toUpperCase();
 
               return matchesSearch && matchesFilter;
             }).toList();
 
             return ListView(
-              padding: const EdgeInsets.all(20),
+              padding: pageInsets(context, regular: 20),
               children: [
                 // Header summary card
                 Card(
@@ -94,14 +103,17 @@ class _AttendanceSessionDetailsScreenState
                               child: Text(
                                 '$fullClassName • $subjectName',
                                 style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 18,
-                                    color: AppColors.textPrimary),
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 18,
+                                  color: AppColors.textPrimary,
+                                ),
                               ),
                             ),
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 10, vertical: 4),
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
                               decoration: BoxDecoration(
                                 color: status == 'ACTIVE'
                                     ? AppColors.lightTeal
@@ -125,22 +137,39 @@ class _AttendanceSessionDetailsScreenState
                         Text(
                           'Started: $startsAt',
                           style: const TextStyle(
-                              color: AppColors.textSecondary, fontSize: 13),
+                            color: AppColors.textSecondary,
+                            fontSize: 13,
+                          ),
                         ),
                         const Divider(height: 24),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceAround,
+                        ResponsiveTiles(
+                          minWidth: 57,
                           children: [
-                            _StatBadge('Total', summary['totalStudents'] ?? 0,
-                                AppColors.textPrimary),
-                            _StatBadge('Present', summary['present'] ?? 0,
-                                AppColors.success),
                             _StatBadge(
-                                'Late', summary['late'] ?? 0, AppColors.warning),
+                              'Total',
+                              summary['totalStudents'] ?? 0,
+                              AppColors.textPrimary,
+                            ),
                             _StatBadge(
-                                'Absent', summary['absent'] ?? 0, AppColors.error),
-                            _StatBadge('Excused', summary['excused'] ?? 0,
-                                AppColors.primary),
+                              'Present',
+                              summary['present'] ?? 0,
+                              AppColors.success,
+                            ),
+                            _StatBadge(
+                              'Late',
+                              summary['late'] ?? 0,
+                              AppColors.warning,
+                            ),
+                            _StatBadge(
+                              'Absent',
+                              summary['absent'] ?? 0,
+                              AppColors.error,
+                            ),
+                            _StatBadge(
+                              'Excused',
+                              summary['excused'] ?? 0,
+                              AppColors.primary,
+                            ),
                           ],
                         ),
                       ],
@@ -180,7 +209,8 @@ class _AttendanceSessionDetailsScreenState
                       _FilterChip(
                         label: 'Late',
                         selected: _statusFilter == 'LATE',
-                        onSelected: () => setState(() => _statusFilter = 'LATE'),
+                        onSelected: () =>
+                            setState(() => _statusFilter = 'LATE'),
                       ),
                       _FilterChip(
                         label: 'Absent',
@@ -210,8 +240,10 @@ class _AttendanceSessionDetailsScreenState
                   const Padding(
                     padding: EdgeInsets.all(32),
                     child: Center(
-                      child: Text('No student records found matching filters.',
-                          style: TextStyle(color: AppColors.textSecondary)),
+                      child: Text(
+                        'No student records found matching filters.',
+                        style: TextStyle(color: AppColors.textSecondary),
+                      ),
                     ),
                   )
                 else
@@ -220,13 +252,15 @@ class _AttendanceSessionDetailsScreenState
                     final attendance = item['attendance'] as Map?;
 
                     final studentId = student?['id'] as String? ?? '';
-                    final fullName = student?['fullName'] as String? ?? 'Student';
-                    final studentNo = student?['studentNumber'] as String? ?? 'N/A';
+                    final fullName =
+                        student?['fullName'] as String? ?? 'Student';
+                    final studentNo =
+                        student?['studentNumber'] as String? ?? 'N/A';
 
                     final recordId = attendance?['id'] as String?;
-                    final currentStatus = (attendance?['status'] as String? ??
-                            'UNMARKED')
-                        .toUpperCase();
+                    final currentStatus =
+                        (attendance?['status'] as String? ?? 'UNMARKED')
+                            .toUpperCase();
 
                     return Card(
                       margin: const EdgeInsets.only(bottom: 10),
@@ -236,19 +270,34 @@ class _AttendanceSessionDetailsScreenState
                         side: const BorderSide(color: AppColors.border),
                       ),
                       child: ListTile(
-                        title: Text(fullName,
-                            style: const TextStyle(
-                                fontWeight: FontWeight.bold, fontSize: 15)),
-                        subtitle: Text('ID: $studentNo',
-                            style: const TextStyle(
-                                fontSize: 13, color: AppColors.textSecondary)),
+                        title: Text(
+                          fullName,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                          ),
+                        ),
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'ID: $studentNo',
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                            _StatusBadge(status: currentStatus),
+                          ],
+                        ),
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            _StatusBadge(status: currentStatus),
-                            const SizedBox(width: 8),
-                            const Icon(Icons.edit_outlined,
-                                size: 18, color: AppColors.textSecondary),
+                            const Icon(
+                              Icons.edit_outlined,
+                              size: 18,
+                              color: AppColors.textSecondary,
+                            ),
                           ],
                         ),
                         onTap: () => _openEditRecordDialog(
@@ -265,11 +314,15 @@ class _AttendanceSessionDetailsScreenState
               ],
             );
           },
-          loading: () =>
-              const Center(child: CircularProgressIndicator(color: AppColors.primary)),
+          loading: () => const Center(
+            child: CircularProgressIndicator(color: AppColors.primary),
+          ),
           error: (error, _) => Center(
-              child: Text('Failed to load session details: $error',
-                  style: const TextStyle(color: AppColors.error))),
+            child: Text(
+              'Failed to load session details: $error',
+              style: const TextStyle(color: AppColors.error),
+            ),
+          ),
         ),
       ),
     );
@@ -320,12 +373,19 @@ class _StatBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Text('$count',
-            style: TextStyle(
-                fontWeight: FontWeight.bold, fontSize: 16, color: color)),
+        Text(
+          '$count',
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 16,
+            color: color,
+          ),
+        ),
         const SizedBox(height: 2),
-        Text(label,
-            style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+        Text(
+          label,
+          style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+        ),
       ],
     );
   }
@@ -497,7 +557,7 @@ class __EditRecordBottomSheetState
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    return SingleChildScrollView(
       padding: EdgeInsets.only(
         left: 24,
         right: 24,
@@ -545,17 +605,22 @@ class __EditRecordBottomSheetState
               foregroundColor: Colors.white,
               minimumSize: const Size(double.infinity, 50),
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12)),
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
             child: _isLoading
                 ? const SizedBox(
                     height: 20,
                     width: 20,
                     child: CircularProgressIndicator(
-                        color: Colors.white, strokeWidth: 2))
-                : const Text('Save Changes',
-                    style:
-                        TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                      color: Colors.white,
+                      strokeWidth: 2,
+                    ),
+                  )
+                : const Text(
+                    'Save Changes',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
           ),
         ],
       ),

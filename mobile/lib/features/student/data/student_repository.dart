@@ -53,6 +53,10 @@ class StudentRepository {
     String? phone,
   }) => _remote.patch('/profile', body: {'fullName': fullName, 'phone': phone});
   Future<Map<String, dynamic>> device() => _remote.get('/device');
+  Future<Map<String, dynamic>> registerDevice(String id) =>
+      _remote.post('/device/register', body: {'deviceIdentifier': id});
+  Future<Map<String, dynamic>> requestReplacement(String id, String reason) =>
+      _remote.delete('/device/request-replacement', body: {'deviceIdentifier': id, 'reason': reason});
   Future<Map<String, dynamic>> materialDownload(String id) =>
       _remote.get('/study-materials/$id/download');
 }

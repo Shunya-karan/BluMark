@@ -1,3 +1,4 @@
+import 'package:blumark/core/widgets/phone_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -14,7 +15,10 @@ class AttendanceHistoryScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Attendance History', style: TextStyle(fontWeight: FontWeight.w700)),
+        title: const Text(
+          'Attendance History',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
       ),
       body: RefreshIndicator(
         onRefresh: () async {
@@ -37,31 +41,51 @@ class AttendanceHistoryScreen extends ConsumerWidget {
               return const Center(
                 child: Text(
                   'No attendance history found.',
-                  style: TextStyle(color: AppColors.textSecondary, fontSize: 16),
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 16,
+                  ),
                 ),
               );
             }
 
             return ListView.separated(
-              padding: const EdgeInsets.all(24),
+              padding: pageInsets(context),
               itemCount: history.length,
               separatorBuilder: (context, index) => const SizedBox(height: 16),
               itemBuilder: (context, index) {
                 final session = history[index] as Map<String, dynamic>;
-                final sessionId = session['id'] as String? ?? session['_id'] as String? ?? '';
-                final dateStr = _formatDate(session['startsAt'] as String? ?? session['createdAt'] as String? ?? '');
+                final sessionId =
+                    session['id'] as String? ?? session['_id'] as String? ?? '';
+                final dateStr = _formatDate(
+                  session['startsAt'] as String? ??
+                      session['createdAt'] as String? ??
+                      '',
+                );
 
                 final classSubject = session['classSubject'] as Map?;
-                final subjectObj = classSubject?['subject'] ?? session['subject'];
-                final schoolClassObj = classSubject?['schoolClass'] ?? session['schoolClass'] ?? session['class'];
+                final subjectObj =
+                    classSubject?['subject'] ?? session['subject'];
+                final schoolClassObj =
+                    classSubject?['schoolClass'] ??
+                    session['schoolClass'] ??
+                    session['class'];
 
                 final subject = subjectObj?['name'] as String? ?? 'Subject';
                 final className = schoolClassObj?['name'] as String? ?? 'Class';
-                final division = schoolClassObj?['division'] as String? ?? schoolClassObj?['section'] as String? ?? '';
-                final fullClassName = division.isNotEmpty ? '$className ($division)' : className;
+                final division =
+                    schoolClassObj?['division'] as String? ??
+                    schoolClassObj?['section'] as String? ??
+                    '';
+                final fullClassName = division.isNotEmpty
+                    ? '$className ($division)'
+                    : className;
 
                 final countObj = session['_count'] as Map?;
-                final recordsCount = countObj?['records'] as int? ?? session['presentCount'] as int? ?? 0;
+                final recordsCount =
+                    countObj?['records'] as int? ??
+                    session['presentCount'] as int? ??
+                    0;
                 final status = session['status'] as String? ?? 'COMPLETED';
 
                 return Card(
@@ -88,39 +112,67 @@ class AttendanceHistoryScreen extends ConsumerWidget {
                               Expanded(
                                 child: Text(
                                   '$fullClassName • $subject',
-                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.textPrimary),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 16,
+                                    color: AppColors.textPrimary,
+                                  ),
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
                                 decoration: BoxDecoration(
-                                  color: status == 'ACTIVE' ? AppColors.lightTeal : AppColors.lightBlue,
+                                  color: status == 'ACTIVE'
+                                      ? AppColors.lightTeal
+                                      : AppColors.lightBlue,
                                   borderRadius: BorderRadius.circular(20),
                                 ),
                                 child: Text(
                                   status,
-                                  style: TextStyle(color: status == 'ACTIVE' ? AppColors.teal : AppColors.primary, fontWeight: FontWeight.bold, fontSize: 12),
+                                  style: TextStyle(
+                                    color: status == 'ACTIVE'
+                                        ? AppColors.teal
+                                        : AppColors.primary,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 12,
+                                  ),
                                 ),
                               ),
                             ],
                           ),
                           const SizedBox(height: 8),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          Wrap(
+                            spacing: 12,
+                            runSpacing: 4,
                             children: [
                               Text(
                                 dateStr,
-                                style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
+                                style: const TextStyle(
+                                  color: AppColors.textSecondary,
+                                  fontSize: 13,
+                                ),
                               ),
                               Row(
+                                mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Text(
                                     '$recordsCount record(s)',
-                                    style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600, fontSize: 13),
+                                    style: const TextStyle(
+                                      color: AppColors.primary,
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 13,
+                                    ),
                                   ),
                                   const SizedBox(width: 4),
-                                  const Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.textSecondary),
+                                  const Icon(
+                                    Icons.chevron_right_rounded,
+                                    size: 18,
+                                    color: AppColors.textSecondary,
+                                  ),
                                 ],
                               ),
                             ],
@@ -133,8 +185,15 @@ class AttendanceHistoryScreen extends ConsumerWidget {
               },
             );
           },
-          loading: () => const Center(child: CircularProgressIndicator(color: AppColors.primary)),
-          error: (error, _) => Center(child: Text('Failed to load history: $error', style: const TextStyle(color: AppColors.error))),
+          loading: () => const Center(
+            child: CircularProgressIndicator(color: AppColors.primary),
+          ),
+          error: (error, _) => Center(
+            child: Text(
+              'Failed to load history: $error',
+              style: const TextStyle(color: AppColors.error),
+            ),
+          ),
         ),
       ),
     );

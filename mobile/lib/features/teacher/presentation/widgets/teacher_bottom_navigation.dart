@@ -1,3 +1,4 @@
+import 'package:blumark/core/widgets/phone_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -10,6 +11,12 @@ class TeacherBottomNavigation extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return NavigationBar(
+      height: isCompactPhone(context) ? 60 : null,
+      labelBehavior:
+          isCompactPhone(context) &&
+              MediaQuery.textScalerOf(context).scale(11) > 14
+          ? NavigationDestinationLabelBehavior.alwaysHide
+          : NavigationDestinationLabelBehavior.alwaysShow,
       selectedIndex: currentIndex,
       onDestinationSelected: (index) {
         if (index == currentIndex) return;
@@ -33,7 +40,7 @@ class TeacherBottomNavigation extends StatelessWidget {
       },
       backgroundColor: AppColors.surface,
       indicatorColor: AppColors.lightTeal,
-      destinations: const [
+      destinations: [
         NavigationDestination(
           icon: Icon(Icons.dashboard_outlined),
           selectedIcon: Icon(Icons.dashboard_rounded, color: AppColors.teal),
@@ -47,11 +54,15 @@ class TeacherBottomNavigation extends StatelessWidget {
         NavigationDestination(
           icon: Icon(Icons.how_to_reg_outlined),
           selectedIcon: Icon(Icons.how_to_reg_rounded, color: AppColors.teal),
-          label: 'Attendance',
+          label: isCompactPhone(context) ? 'Attend' : 'Attendance',
+          tooltip: 'Attendance',
         ),
         NavigationDestination(
           icon: Icon(Icons.calendar_month_outlined),
-          selectedIcon: Icon(Icons.calendar_month_rounded, color: AppColors.teal),
+          selectedIcon: Icon(
+            Icons.calendar_month_rounded,
+            color: AppColors.teal,
+          ),
           label: 'Timetable',
         ),
         NavigationDestination(

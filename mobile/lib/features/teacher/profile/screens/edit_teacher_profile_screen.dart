@@ -1,3 +1,4 @@
+import 'package:blumark/core/widgets/phone_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -95,8 +96,10 @@ class _EditTeacherProfileScreenState
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Edit Profile',
-            style: TextStyle(fontWeight: FontWeight.w700)),
+        title: const Text(
+          'Edit Profile',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
       ),
       body: profileAsync.when(
         data: (data) {
@@ -105,7 +108,8 @@ class _EditTeacherProfileScreenState
               : data;
           final teacherDetails = profile['teacherDetails'] as Map?;
 
-          final String employeeId = profile['employeeId'] as String? ??
+          final String employeeId =
+              profile['employeeId'] as String? ??
               teacherDetails?['employeeId'] as String? ??
               'N/A';
 
@@ -118,7 +122,7 @@ class _EditTeacherProfileScreenState
           final email = profile['email'] as String? ?? user?.email ?? 'N/A';
 
           return SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            padding: pageInsets(context),
             child: Form(
               key: _formKey,
               child: Column(
@@ -127,9 +131,10 @@ class _EditTeacherProfileScreenState
                   const Text(
                     'Personal Information',
                     style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.textPrimary),
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.textPrimary,
+                    ),
                   ),
                   const SizedBox(height: 16),
                   TextFormField(
@@ -161,25 +166,29 @@ class _EditTeacherProfileScreenState
                   const Text(
                     'Read-Only Academic Information',
                     style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.textPrimary),
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.textPrimary,
+                    ),
                   ),
                   const SizedBox(height: 12),
                   _ReadOnlyField(
-                      label: 'Email Address',
-                      value: email,
-                      icon: Icons.email_outlined),
+                    label: 'Email Address',
+                    value: email,
+                    icon: Icons.email_outlined,
+                  ),
                   const SizedBox(height: 12),
                   _ReadOnlyField(
-                      label: 'Employee ID',
-                      value: employeeId,
-                      icon: Icons.badge_outlined),
+                    label: 'Employee ID',
+                    value: employeeId,
+                    icon: Icons.badge_outlined,
+                  ),
                   const SizedBox(height: 12),
                   _ReadOnlyField(
-                      label: 'Department',
-                      value: departmentName,
-                      icon: Icons.domain_outlined),
+                    label: 'Department',
+                    value: departmentName,
+                    icon: Icons.domain_outlined,
+                  ),
                   const SizedBox(height: 48),
                   ElevatedButton(
                     onPressed: _isLoading ? null : _saveProfile,
@@ -188,26 +197,34 @@ class _EditTeacherProfileScreenState
                       foregroundColor: Colors.white,
                       minimumSize: const Size(double.infinity, 54),
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14)),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
                     ),
                     child: _isLoading
                         ? const SizedBox(
                             height: 20,
                             width: 20,
                             child: CircularProgressIndicator(
-                                color: Colors.white, strokeWidth: 2.5),
+                              color: Colors.white,
+                              strokeWidth: 2.5,
+                            ),
                           )
-                        : const Text('Save Profile Changes',
+                        : const Text(
+                            'Save Profile Changes',
                             style: TextStyle(
-                                fontSize: 16, fontWeight: FontWeight.bold)),
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                   ),
                 ],
               ),
             ),
           );
         },
-        loading: () =>
-            const Center(child: CircularProgressIndicator(color: AppColors.primary)),
+        loading: () => const Center(
+          child: CircularProgressIndicator(color: AppColors.primary),
+        ),
         error: (error, _) =>
             Center(child: Text('Failed to load profile: $error')),
       ),
@@ -243,20 +260,30 @@ class _ReadOnlyField extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label,
-                    style: const TextStyle(
-                        fontSize: 12, color: AppColors.textMuted)),
+                Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textMuted,
+                  ),
+                ),
                 const SizedBox(height: 2),
-                Text(value,
-                    style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textSecondary)),
+                Text(
+                  value,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
               ],
             ),
           ),
-          const Icon(Icons.lock_outline_rounded,
-              size: 16, color: AppColors.textMuted),
+          const Icon(
+            Icons.lock_outline_rounded,
+            size: 16,
+            color: AppColors.textMuted,
+          ),
         ],
       ),
     );

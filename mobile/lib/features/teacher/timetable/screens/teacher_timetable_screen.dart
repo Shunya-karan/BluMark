@@ -1,3 +1,4 @@
+import 'package:blumark/core/widgets/phone_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -14,7 +15,10 @@ class TeacherTimetableScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Timetable', style: TextStyle(fontWeight: FontWeight.w700)),
+        title: const Text(
+          'Timetable',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
       ),
       body: RefreshIndicator(
         onRefresh: () async {
@@ -22,11 +26,12 @@ class TeacherTimetableScreen extends ConsumerWidget {
         },
         child: timetableAsync.when(
           data: (data) {
-            final Map<String, dynamic> days = (data['timetable'] is Map<String, dynamic>)
+            final Map<String, dynamic> days =
+                (data['timetable'] is Map<String, dynamic>)
                 ? data['timetable'] as Map<String, dynamic>
                 : (data['data'] is Map<String, dynamic>
-                    ? data['data'] as Map<String, dynamic>
-                    : data);
+                      ? data['data'] as Map<String, dynamic>
+                      : data);
 
             if (days.isEmpty) {
               return const Center(
@@ -34,14 +39,17 @@ class TeacherTimetableScreen extends ConsumerWidget {
                   padding: EdgeInsets.all(32),
                   child: Text(
                     'No timetable slots scheduled.',
-                    style: TextStyle(fontSize: 16, color: AppColors.textSecondary),
+                    style: TextStyle(
+                      fontSize: 16,
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                 ),
               );
             }
 
             return ListView(
-              padding: const EdgeInsets.all(20),
+              padding: pageInsets(context, regular: 20),
               children: days.entries.map((entry) {
                 final dayName = entry.key;
                 final classes = entry.value as List<dynamic>? ?? [];
@@ -66,13 +74,24 @@ class TeacherTimetableScreen extends ConsumerWidget {
                     ...classes.map((cls) {
                       final itemMap = cls as Map<String, dynamic>;
                       final classSubject = itemMap['classSubject'] as Map?;
-                      final subjectObj = classSubject?['subject'] ?? itemMap['subject'];
-                      final schoolClassObj = classSubject?['schoolClass'] ?? itemMap['schoolClass'] ?? itemMap['class'];
+                      final subjectObj =
+                          classSubject?['subject'] ?? itemMap['subject'];
+                      final schoolClassObj =
+                          classSubject?['schoolClass'] ??
+                          itemMap['schoolClass'] ??
+                          itemMap['class'];
 
-                      final subjectName = subjectObj?['name'] as String? ?? 'Subject';
-                      final className = schoolClassObj?['name'] as String? ?? 'Class';
-                      final division = schoolClassObj?['division'] as String? ?? schoolClassObj?['section'] as String? ?? '';
-                      final fullClassName = division.isNotEmpty ? '$className ($division)' : className;
+                      final subjectName =
+                          subjectObj?['name'] as String? ?? 'Subject';
+                      final className =
+                          schoolClassObj?['name'] as String? ?? 'Class';
+                      final division =
+                          schoolClassObj?['division'] as String? ??
+                          schoolClassObj?['section'] as String? ??
+                          '';
+                      final fullClassName = division.isNotEmpty
+                          ? '$className ($division)'
+                          : className;
 
                       final startTimeStr = _formatTime(itemMap['startTime']);
                       final endTimeStr = _formatTime(itemMap['endTime']);
@@ -90,7 +109,10 @@ class TeacherTimetableScreen extends ConsumerWidget {
                           child: Row(
                             children: [
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 8,
+                                ),
                                 decoration: BoxDecoration(
                                   color: AppColors.lightTeal,
                                   borderRadius: BorderRadius.circular(10),
@@ -107,7 +129,10 @@ class TeacherTimetableScreen extends ConsumerWidget {
                                     ),
                                     const Text(
                                       'to',
-                                      style: TextStyle(fontSize: 10, color: AppColors.textSecondary),
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        color: AppColors.textSecondary,
+                                      ),
                                     ),
                                     Text(
                                       endTimeStr,
@@ -125,6 +150,14 @@ class TeacherTimetableScreen extends ConsumerWidget {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
+                                    if (room != null && room.isNotEmpty)
+                                      Text(
+                                        room,
+                                        style: const TextStyle(
+                                          color: AppColors.primary,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
                                     Text(
                                       subjectName,
                                       style: const TextStyle(
@@ -132,7 +165,6 @@ class TeacherTimetableScreen extends ConsumerWidget {
                                         fontSize: 15,
                                         color: AppColors.textPrimary,
                                       ),
-                                      overflow: TextOverflow.ellipsis,
                                     ),
                                     const SizedBox(height: 4),
                                     Text(
@@ -141,29 +173,10 @@ class TeacherTimetableScreen extends ConsumerWidget {
                                         fontSize: 13,
                                         color: AppColors.textSecondary,
                                       ),
-                                      overflow: TextOverflow.ellipsis,
                                     ),
                                   ],
                                 ),
                               ),
-                              if (room != null && room.isNotEmpty) ...[
-                                const SizedBox(width: 8),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.lightBlue,
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Text(
-                                    room,
-                                    style: const TextStyle(
-                                      color: AppColors.primary,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 11,
-                                    ),
-                                  ),
-                                ),
-                              ],
                             ],
                           ),
                         ),
@@ -175,9 +188,14 @@ class TeacherTimetableScreen extends ConsumerWidget {
               }).toList(),
             );
           },
-          loading: () => const Center(child: CircularProgressIndicator(color: AppColors.primary)),
+          loading: () => const Center(
+            child: CircularProgressIndicator(color: AppColors.primary),
+          ),
           error: (error, _) => Center(
-            child: Text('Failed to load timetable: $error', style: const TextStyle(color: AppColors.error)),
+            child: Text(
+              'Failed to load timetable: $error',
+              style: const TextStyle(color: AppColors.error),
+            ),
           ),
         ),
       ),

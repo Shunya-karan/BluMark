@@ -1,4 +1,5 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'dart:math';
 
 class SecureStorageService {
   static const _accessToken = 'auth.access_token';
@@ -11,5 +12,18 @@ class SecureStorageService {
   Future<void> saveRefreshToken(String token) =>
       _storage.write(key: _refreshToken, value: token);
   Future<String?> getRefreshToken() => _storage.read(key: _refreshToken);
-  Future<void> clearTokens() => _storage.deleteAll();
+  Future<void> clearTokens() async {
+    await _storage.delete(key: _accessToken);
+    await _storage.delete(key: _refreshToken);
+  }
+
+  Future<String> deviceIdentifier() async {
+    const key = 'device.installation_id';
+    final existing = await _storage.read(key: key);
+    if (existing != null && existing.isNotEmpty) return existing;
+    final random = Random.secure();
+    final id = List.generate(32, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+    await _storage.write(key: key, value: id);
+    return id;
+  }
 }

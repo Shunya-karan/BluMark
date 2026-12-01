@@ -1,3 +1,4 @@
+import 'package:blumark/core/widgets/phone_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -14,7 +15,10 @@ class TeacherMaterialsScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Study Materials', style: TextStyle(fontWeight: FontWeight.w700)),
+        title: const Text(
+          'Study Materials',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.upload_rounded),
@@ -34,7 +38,7 @@ class TeacherMaterialsScreen extends ConsumerWidget {
             }
 
             return ListView.separated(
-              padding: const EdgeInsets.all(24),
+              padding: pageInsets(context),
               itemCount: materials.length,
               separatorBuilder: (context, index) => const SizedBox(height: 16),
               itemBuilder: (context, index) {
@@ -50,18 +54,29 @@ class TeacherMaterialsScreen extends ConsumerWidget {
                     side: const BorderSide(color: AppColors.border),
                   ),
                   child: ListTile(
-                    leading: const Icon(Icons.picture_as_pdf_rounded, color: AppColors.error, size: 36),
-                    title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+                    leading: const Icon(
+                      Icons.picture_as_pdf_rounded,
+                      color: AppColors.error,
+                      size: 36,
+                    ),
+                    title: Text(
+                      title,
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
                     subtitle: Text('$subject\n$description'),
                     isThreeLine: description.isNotEmpty,
-                    trailing: const Icon(Icons.download_rounded, color: AppColors.primary),
+                    trailing: const Icon(
+                      Icons.download_rounded,
+                      color: AppColors.primary,
+                    ),
                   ),
                 );
               },
             );
           },
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, _) => Center(child: Text('Error loading materials: $error')),
+          error: (error, _) =>
+              Center(child: Text('Error loading materials: $error')),
         ),
       ),
     );

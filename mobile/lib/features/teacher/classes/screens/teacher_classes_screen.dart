@@ -1,3 +1,4 @@
+import 'package:blumark/core/widgets/phone_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -15,7 +16,10 @@ class TeacherClassesScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('My Classes', style: TextStyle(fontWeight: FontWeight.w700)),
+        title: const Text(
+          'My Classes',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
       ),
       body: RefreshIndicator(
         onRefresh: () async {
@@ -37,20 +41,33 @@ class TeacherClassesScreen extends ConsumerWidget {
             }
 
             return ListView.separated(
-              padding: const EdgeInsets.all(24),
+              padding: pageInsets(context),
               itemCount: classes.length,
               separatorBuilder: (context, index) => const SizedBox(height: 16),
               itemBuilder: (context, index) {
                 final clsMap = classes[index] as Map<String, dynamic>;
-                final schoolClassObj = clsMap['class'] ?? clsMap['schoolClass'] ?? clsMap;
+                final schoolClassObj =
+                    clsMap['class'] ?? clsMap['schoolClass'] ?? clsMap;
 
                 final className = schoolClassObj['name'] as String? ?? 'Class';
-                final division = schoolClassObj['division'] as String? ?? schoolClassObj['section'] as String? ?? '';
-                final academicYear = schoolClassObj['academicYear'] as String? ?? '';
-                final classId = schoolClassObj['id'] as String? ?? clsMap['id'] as String? ?? clsMap['classId'] as String? ?? '';
+                final division =
+                    schoolClassObj['division'] as String? ??
+                    schoolClassObj['section'] as String? ??
+                    '';
+                final academicYear =
+                    schoolClassObj['academicYear'] as String? ?? '';
+                final classId =
+                    schoolClassObj['id'] as String? ??
+                    clsMap['id'] as String? ??
+                    clsMap['classId'] as String? ??
+                    '';
 
-                final title = division.isNotEmpty ? '$className ($division)' : className;
-                final subtitle = academicYear.isNotEmpty ? 'Academic Year: $academicYear' : 'Tap to view details & students';
+                final title = division.isNotEmpty
+                    ? '$className ($division)'
+                    : className;
+                final subtitle = academicYear.isNotEmpty
+                    ? 'Academic Year: $academicYear'
+                    : 'Tap to view details & students';
 
                 return Card(
                   elevation: 0,
@@ -75,7 +92,10 @@ class TeacherClassesScreen extends ConsumerWidget {
                               color: AppColors.lightTeal,
                               borderRadius: BorderRadius.circular(12),
                             ),
-                            child: const Icon(Icons.class_rounded, color: AppColors.teal),
+                            child: const Icon(
+                              Icons.class_rounded,
+                              color: AppColors.teal,
+                            ),
                           ),
                           const SizedBox(width: 16),
                           Expanded(
@@ -101,7 +121,10 @@ class TeacherClassesScreen extends ConsumerWidget {
                               ],
                             ),
                           ),
-                          const Icon(Icons.chevron_right_rounded, color: AppColors.textSecondary),
+                          const Icon(
+                            Icons.chevron_right_rounded,
+                            color: AppColors.textSecondary,
+                          ),
                         ],
                       ),
                     ),
@@ -110,8 +133,15 @@ class TeacherClassesScreen extends ConsumerWidget {
               },
             );
           },
-          loading: () => const Center(child: CircularProgressIndicator(color: AppColors.primary)),
-          error: (error, _) => Center(child: Text('Failed to load classes: $error', style: const TextStyle(color: AppColors.error))),
+          loading: () => const Center(
+            child: CircularProgressIndicator(color: AppColors.primary),
+          ),
+          error: (error, _) => Center(
+            child: Text(
+              'Failed to load classes: $error',
+              style: const TextStyle(color: AppColors.error),
+            ),
+          ),
         ),
       ),
       bottomNavigationBar: const TeacherBottomNavigation(currentIndex: 1),
@@ -123,7 +153,11 @@ class TeacherClassesScreen extends ConsumerWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.class_outlined, size: 64, color: AppColors.textSecondary.withValues(alpha: 0.5)),
+          Icon(
+            Icons.class_outlined,
+            size: 64,
+            color: AppColors.textSecondary.withValues(alpha: 0.5),
+          ),
           const SizedBox(height: 16),
           const Text(
             'No classes assigned',

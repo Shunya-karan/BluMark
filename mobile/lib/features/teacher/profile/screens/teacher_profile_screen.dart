@@ -1,3 +1,4 @@
+import 'package:blumark/core/widgets/phone_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -17,7 +18,10 @@ class TeacherProfileScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Profile', style: TextStyle(fontWeight: FontWeight.w700)),
+        title: const Text(
+          'Profile',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.edit_outlined, color: AppColors.primary),
@@ -41,22 +45,27 @@ class TeacherProfileScreen extends ConsumerWidget {
 
           final teacherDetails = profile['teacherDetails'] as Map?;
 
-          final String employeeId = profile['employeeId'] as String? ??
+          final String employeeId =
+              profile['employeeId'] as String? ??
               teacherDetails?['employeeId'] as String? ??
               'N/A';
 
-          final deptObj = profile['department'] ?? teacherDetails?['department'];
+          final deptObj =
+              profile['department'] ?? teacherDetails?['department'];
           final String departmentName = deptObj is Map
               ? (deptObj['name'] as String? ?? 'Department')
               : (deptObj is String ? deptObj : 'Department');
 
           final phone = profile['phone'] as String? ?? 'N/A';
           final email = profile['email'] as String? ?? user?.email ?? 'N/A';
-          final fullName = profile['fullName'] as String? ?? user?.fullName ?? 'Teacher Name';
+          final fullName =
+              profile['fullName'] as String? ??
+              user?.fullName ??
+              'Teacher Name';
           final initial = fullName.isNotEmpty ? fullName[0].toUpperCase() : 'T';
 
           return ListView(
-            padding: const EdgeInsets.all(24),
+            padding: pageInsets(context),
             children: [
               Center(
                 child: CircleAvatar(
@@ -64,7 +73,11 @@ class TeacherProfileScreen extends ConsumerWidget {
                   backgroundColor: AppColors.lightTeal,
                   child: Text(
                     initial,
-                    style: const TextStyle(fontSize: 36, fontWeight: FontWeight.bold, color: AppColors.teal),
+                    style: const TextStyle(
+                      fontSize: 36,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.teal,
+                    ),
                   ),
                 ),
               ),
@@ -72,21 +85,34 @@ class TeacherProfileScreen extends ConsumerWidget {
               Center(
                 child: Text(
                   fullName,
-                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
               ),
               const SizedBox(height: 8),
               Center(
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.lightTeal,
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: AppColors.teal.withValues(alpha: 0.3)),
+                    border: Border.all(
+                      color: AppColors.teal.withValues(alpha: 0.3),
+                    ),
                   ),
                   child: Text(
                     departmentName,
-                    style: const TextStyle(color: AppColors.teal, fontWeight: FontWeight.w700, fontSize: 13),
+                    style: const TextStyle(
+                      color: AppColors.teal,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                    ),
                   ),
                 ),
               ),
@@ -102,11 +128,23 @@ class TeacherProfileScreen extends ConsumerWidget {
                   padding: const EdgeInsets.all(16),
                   child: Column(
                     children: [
-                      _buildProfileItem(icon: Icons.email_outlined, title: 'Email', value: email),
+                      _buildProfileItem(
+                        icon: Icons.email_outlined,
+                        title: 'Email',
+                        value: email,
+                      ),
                       const Divider(height: 24),
-                      _buildProfileItem(icon: Icons.phone_outlined, title: 'Phone', value: phone),
+                      _buildProfileItem(
+                        icon: Icons.phone_outlined,
+                        title: 'Phone',
+                        value: phone,
+                      ),
                       const Divider(height: 24),
-                      _buildProfileItem(icon: Icons.badge_outlined, title: 'Employee ID', value: employeeId),
+                      _buildProfileItem(
+                        icon: Icons.badge_outlined,
+                        title: 'Employee ID',
+                        value: employeeId,
+                      ),
                     ],
                   ),
                 ),
@@ -116,23 +154,42 @@ class TeacherProfileScreen extends ConsumerWidget {
                 onPressed: () => context.push('/teacher/profile/edit'),
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size(double.infinity, 50),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                   side: const BorderSide(color: AppColors.primary),
                 ),
                 icon: const Icon(Icons.edit_rounded, color: AppColors.primary),
-                label: const Text('Edit Profile', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
+                label: const Text(
+                  'Edit Profile',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.primary,
+                  ),
+                ),
               ),
             ],
           );
         },
-        loading: () => const Center(child: CircularProgressIndicator(color: AppColors.primary)),
-        error: (error, _) => Center(child: Text('Failed to load profile: $error', style: const TextStyle(color: AppColors.error))),
+        loading: () => const Center(
+          child: CircularProgressIndicator(color: AppColors.primary),
+        ),
+        error: (error, _) => Center(
+          child: Text(
+            'Failed to load profile: $error',
+            style: const TextStyle(color: AppColors.error),
+          ),
+        ),
       ),
       bottomNavigationBar: const TeacherBottomNavigation(currentIndex: 4),
     );
   }
 
-  Widget _buildProfileItem({required IconData icon, required String title, required String value}) {
+  Widget _buildProfileItem({
+    required IconData icon,
+    required String title,
+    required String value,
+  }) {
     return Row(
       children: [
         Container(
@@ -148,9 +205,23 @@ class TeacherProfileScreen extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary, fontWeight: FontWeight.w500)),
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textSecondary,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
               const SizedBox(height: 2),
-              Text(value, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
+              Text(
+                value,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
             ],
           ),
         ),
