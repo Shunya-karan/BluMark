@@ -8,7 +8,10 @@ const authenticate = catchAsync(async (req, _res, next) => {
   const token = match?.[1] || (useCookieTransport(req) ? readCookie(req, "blumark_access") : null);
   if (!token) throw new AppError("Authentication required", 401);
 
-  const context = await resolveAuthenticatedContext(token);
+  const deviceIdentifier = req.get("x-student-device");
+  const context = deviceIdentifier
+    ? await resolveAuthenticatedContext(token, deviceIdentifier)
+    : await resolveAuthenticatedContext(token);
   req.authUser = context.authUser;
   req.accessToken = token;
   req.sessionId = context.sessionId;

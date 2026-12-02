@@ -23,6 +23,8 @@ import { sanitizeProfile } from "./auth.mapper.js";
 import { getAccessTokenTtl, signAccessToken, verifyAccessToken } from "../../config/jwt.js";
 import { assertEmailConfigured, sendActivationEmail, sendPasswordResetEmail, sendProvisionedUserCredentials } from "../../config/email.js";
 import { provisionUserSchema } from "./auth.validation.js";
+import { deviceMismatch, verifyStudentDevice } from "./studentDevice.js";
+import { requestDeviceReplacement } from "../students/student.service.js";
 import AppError from "../../utils/AppError.js";
 
 // Import reusable auth utilities
@@ -58,7 +60,7 @@ function tokenResponse(accessToken, refreshToken, profile) {
     tokenType: "Bearer",
     expiresIn: getAccessTokenTtl(),
     refreshExpiresIn: Math.floor(IDLE_SESSION_MS / 1000),
-    profile: sanitizeProfile(profile),
+    profile: { ...sanitizeProfile(profile), attendanceDeviceApproved: profile.attendanceDeviceApproved },
   };
 }
 
@@ -82,7 +84,7 @@ async function createSession(profile, metadata = {}) {
   return tokenResponse(accessToken, refreshToken, profile);
 }
 
-export async function login({ email, password, ipAddress, userAgent }) {
+async function verifyLoginCredentials(email, password) {
   const normalizedEmail = normalizeEmail(email);
   const credential = await findLoginCredential(normalizedEmail);
   const correctPassword = await verifyPassword(credential?.passwordHash, password);
@@ -103,12 +105,22 @@ export async function login({ email, password, ipAddress, userAgent }) {
   }
 
   await clearFailedLogin(credential.profileId);
-  // The selected profile relation intentionally excludes password material, but
-  // the safe forced-change flag is needed by JSON clients after first login.
-  return createSession({ ...credential.profile, credential }, { ipAddress, userAgent });
+  return { ...credential.profile, credential };
 }
 
-export async function resolveAuthenticatedContext(accessToken) {
+export async function login({ email, password, ipAddress, userAgent, deviceIdentifier }) {
+  const profile = await verifyLoginCredentials(email, password);
+  const attendanceDeviceApproved = await verifyStudentDevice(profile, deviceIdentifier);
+  return createSession({ ...profile, attendanceDeviceApproved }, { ipAddress, userAgent });
+}
+
+export async function requestReplacementAtLogin({ email, password, deviceIdentifier, reason }) {
+  const profile = await verifyLoginCredentials(email, password);
+  if (profile.role !== "STUDENT") throw new AppError("Student account required", 403);
+  return requestDeviceReplacement(profile, { deviceIdentifier, reason });
+}
+
+export async function resolveAuthenticatedContext(accessToken, deviceIdentifier) {
   let claims;
   try {
     claims = await verifyAccessToken(accessToken);
@@ -122,6 +134,7 @@ export async function resolveAuthenticatedContext(accessToken) {
   }
 
   const user = sanitizeProfile(session.profile);
+  user.attendanceDeviceApproved = await verifyStudentDevice(session.profile, deviceIdentifier);
   return {
     authUser: { id: session.profileId },
     user,
@@ -145,6 +158,7 @@ export async function refreshSession(refreshToken, metadata = {}) {
   const nextToken = generateSecureToken();
   const idleExpiresAt = new Date(now.getTime() + IDLE_SESSION_MS);
   const result = await rotateRefreshToken({
+    deviceIdentifier: metadata.deviceIdentifier,
     tokenHash: hashToken(refreshToken),
     newTokenHash: hashToken(nextToken),
     now,
@@ -153,6 +167,7 @@ export async function refreshSession(refreshToken, metadata = {}) {
     userAgent: metadata.userAgent?.slice(0, 512) || null,
   });
 
+  if (result.kind === "device_mismatch") throw deviceMismatch();
   if (result.kind !== "ok") {
     throw new AppError("Invalid or expired refresh token; sign in again", 401);
   }

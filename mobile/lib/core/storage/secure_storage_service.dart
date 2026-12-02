@@ -17,12 +17,23 @@ class SecureStorageService {
     await _storage.delete(key: _refreshToken);
   }
 
-  Future<String> deviceIdentifier() async {
+  static Future<String>? _loadingDeviceIdentifier;
+
+  Future<String> deviceIdentifier() {
+    return _loadingDeviceIdentifier ??= _readOrCreateIdentifier().whenComplete(
+      () => _loadingDeviceIdentifier = null,
+    );
+  }
+
+  Future<String> _readOrCreateIdentifier() async {
     const key = 'device.installation_id';
     final existing = await _storage.read(key: key);
     if (existing != null && existing.isNotEmpty) return existing;
     final random = Random.secure();
-    final id = List.generate(32, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+    final id = List.generate(
+      32,
+      (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+    ).join();
     await _storage.write(key: key, value: id);
     return id;
   }

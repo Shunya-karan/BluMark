@@ -75,6 +75,19 @@ export const authOpenApi = {
       },
     },
 
+    "/api/v1/auth/request-device-replacement": {
+      post: {
+        tags: ["Authentication"],
+        summary: "Request a replacement device without signing in",
+        requestBody: jsonBody("DeviceReplacementAtLoginRequest"),
+        responses: {
+          201: jsonResponse("Replacement request submitted"),
+          409: jsonResponse("Replacement conflicts with an existing device or request", "ApiError"),
+          ...errors,
+        },
+      },
+    },
+
     "/api/v1/auth/me": {
       get: {
         tags: ["Authentication"],
@@ -254,10 +267,22 @@ export const authOpenApi = {
         },
       },
 
+      DeviceReplacementAtLoginRequest: {
+        type: "object",
+        additionalProperties: false,
+        required: ["email", "password", "deviceIdentifier", "reason"],
+        properties: {
+          email: { type: "string", format: "email" },
+          password: { type: "string", format: "password" },
+          deviceIdentifier: { type: "string", minLength: 8, maxLength: 255 },
+          reason: { type: "string", minLength: 3, maxLength: 500 },
+        },
+      },
       LoginRequest: {
         type: "object",
         required: ["email", "password"],
         properties: {
+          deviceIdentifier: { type: "string", minLength: 8, maxLength: 255, description: "Required for student devices" },
           email: {
             type: "string",
             format: "email",
@@ -309,6 +334,7 @@ export const authOpenApi = {
         type: "object",
         required: ["refreshToken"],
         properties: {
+          deviceIdentifier: { type: "string", minLength: 8, maxLength: 255, description: "Required for student devices" },
           refreshToken: { type: "string", writeOnly: true },
         },
       },

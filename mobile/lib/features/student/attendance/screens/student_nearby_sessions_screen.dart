@@ -5,6 +5,21 @@ import '../../../../core/ble/ble_attendance_channel.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../widgets/student_ble_attendance_card.dart';
+import '../../providers/student_providers.dart';
+import '../../../../core/network/api_exception.dart';
+
+final _submittedSessionsProvider = StateProvider<Set<String>>((ref) {
+  ref.watch(authProvider.select((state) => state.user?.id));
+  return {};
+});
+
+final _deviceApprovalProvider = StateProvider<bool>(
+  (ref) => ref.watch(
+    authProvider.select(
+      (state) => state.user?.attendanceDeviceApproved ?? false,
+    ),
+  ),
+);
 
 class StudentNearbySessionsScreen extends ConsumerStatefulWidget {
   const StudentNearbySessionsScreen({super.key, this.embedded = false});
@@ -36,6 +51,7 @@ class _StudentNearbySessionsScreenState
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     unawaited(_refreshDeviceStatus());
+    unawaited(_refreshDeviceApproval());
   }
 
   @override
@@ -51,6 +67,25 @@ class _StudentNearbySessionsScreenState
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       unawaited(_refreshDeviceStatus());
+      unawaited(_refreshDeviceApproval());
+    }
+  }
+
+  Future<void> _refreshDeviceApproval() async {
+    final studentId = ref.read(authProvider).user?.id;
+    if (studentId == null) return;
+    bool approved;
+    try {
+      final device = await ref.read(studentRepositoryProvider).device();
+      approved = device['attendanceDeviceApproved'] == true;
+    } on ApiException catch (error) {
+      if (error.statusCode != 401 && error.statusCode != 403) return;
+      approved = false;
+    } catch (_) {
+      return;
+    }
+    if (mounted && ref.read(authProvider).user?.id == studentId) {
+      ref.read(_deviceApprovalProvider.notifier).state = approved;
     }
   }
 
@@ -263,7 +298,7 @@ class _StudentNearbySessionsScreenState
   }
 
   Future<void> _refresh() async {
-    await _refreshDeviceStatus();
+    await Future.wait([_refreshDeviceStatus(), _refreshDeviceApproval()]);
     if (!mounted) return;
     await _startScanning(rescan: _scanning);
   }
@@ -318,7 +353,15 @@ class _StudentNearbySessionsScreenState
   }
 
   Future<void> _markAttendance(String key, Map<String, dynamic> session) async {
-    if (_submittingKey != null || _scanBusy) return;
+    if (_submittingKey != null ||
+        _scanBusy ||
+        ref.read(_submittedSessionsProvider).contains(key)) {
+      return;
+    }
+    if (!ref.read(_deviceApprovalProvider)) {
+      setState(() => _message = 'Use an approved device to mark attendance.');
+      return;
+    }
     final user = ref.read(authProvider).user;
     final seatNumber = user?.studentNumber;
     final deviceAddress = session['deviceAddress']?.toString();
@@ -389,7 +432,9 @@ class _StudentNearbySessionsScreenState
         'Attendance request submitted to native BLE client '
             'sessionCode=$sessionCode',
       );
-      if (mounted) {
+      if (mounted && ref.read(authProvider).user?.id == user?.id) {
+        final submitted = ref.read(_submittedSessionsProvider.notifier);
+        submitted.state = {...submitted.state, key};
         setState(() => _message = 'Attendance request sent to the teacher.');
       }
     } catch (error) {
@@ -426,6 +471,8 @@ class _StudentNearbySessionsScreenState
 
   @override
   Widget build(BuildContext context) {
+    final submitted = ref.watch(_submittedSessionsProvider);
+    final deviceApproved = ref.watch(_deviceApprovalProvider);
     final entries =
         _sessions.entries.where((entry) {
           final session = entry.value;
@@ -567,6 +614,13 @@ class _StudentNearbySessionsScreenState
                   ),
                 ),
                 const SizedBox(height: 12),
+                if (!deviceApproved)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 12),
+                    child: Text(
+                      'Register this device and get administrator approval before marking attendance.',
+                    ),
+                  ),
                 if (_message != null)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12),
@@ -611,7 +665,9 @@ class _StudentNearbySessionsScreenState
                             : _formatEndTime(endTime),
                         expired: expired,
                         isSubmitting: _submittingKey == entry.key,
+                        submitted: submitted.contains(entry.key),
                         canMark:
+                            deviceApproved &&
                             _submittingKey == null &&
                             !_scanBusy &&
                             _scanning &&

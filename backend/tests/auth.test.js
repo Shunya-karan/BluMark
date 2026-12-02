@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => ({
   login: vi.fn(), resolveAuthenticatedContext: vi.fn(), getCurrentUser: vi.fn(),
   refreshSession: vi.fn(), logout: vi.fn(), provisionUser: vi.fn(), provisionUsers: vi.fn(),
   changePassword: vi.fn(), requestActivation: vi.fn(), activateAccount: vi.fn(),
-  forgotPassword: vi.fn(), resetPassword: vi.fn(),
+  forgotPassword: vi.fn(), resetPassword: vi.fn(), requestReplacementAtLogin: vi.fn(),
 }));
 
 vi.mock("../src/modules/auth/auth.service.js", () => ({ ...mocks }));
@@ -123,6 +123,20 @@ describe("JWT authentication API", () => {
     expect(changed.status).toBe(200);
     expect(mocks.changePassword).toHaveBeenCalledWith(id, "temporary-password", "replacement-password");
     expect(changed.headers["set-cookie"]).toHaveLength(2);
+  });
+
+  it("accepts a replacement request from sign-in without issuing a session", async () => {
+    mocks.requestReplacementAtLogin.mockResolvedValue({ id: "request-id", status: "PENDING" });
+    const payload = {
+      email: "student@example.edu", password: "student-password",
+      deviceIdentifier: "new-installation", reason: "Replaced phone",
+    };
+    const response = await request(app).post("/api/v1/auth/request-device-replacement").send(payload);
+    expect(response.status).toBe(201);
+    expect(response.body.data).toEqual({ id: "request-id", status: "PENDING" });
+    expect(response.headers["set-cookie"]).toBeUndefined();
+    expect(mocks.requestReplacementAtLogin).toHaveBeenCalledWith(payload);
+    expect(mocks.login).not.toHaveBeenCalled();
   });
 
   it("requires authentication for protected account endpoints", async () => {

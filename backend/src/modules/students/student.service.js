@@ -273,7 +273,17 @@ export async function readAllNotifications(user) {
 export async function getDevice(user) {
   const context = await studentContext(user);
   const devices = await repository.findStudentDevices(user.institutionId, context.profile.id);
-  return { activeDevice: devices.find((item) => item.status === "ACTIVE") ?? null, pendingDevice: devices.find((item) => item.status === "PENDING") ?? null };
+  const summarize = (status) => {
+    const device = devices.find((item) => item.status === status);
+    if (!device) return null;
+    const { deviceIdentifier, ...summary } = device;
+    return { ...summary, identifierSuffix: deviceIdentifier.slice(-3) };
+  };
+  return {
+    activeDevice: summarize("ACTIVE"),
+    pendingDevice: summarize("PENDING"),
+    attendanceDeviceApproved: user.attendanceDeviceApproved === true,
+  };
 }
 
 export async function registerDevice(user, input) {

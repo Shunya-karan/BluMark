@@ -10,6 +10,7 @@ class StudentBleAttendanceCard extends StatelessWidget {
     required this.endTime,
     required this.expired,
     required this.isSubmitting,
+    required this.submitted,
     required this.canMark,
     required this.onMark,
   });
@@ -20,6 +21,7 @@ class StudentBleAttendanceCard extends StatelessWidget {
   final String endTime;
   final bool expired;
   final bool isSubmitting;
+  final bool submitted;
   final bool canMark;
   final VoidCallback onMark;
 
@@ -120,7 +122,9 @@ class StudentBleAttendanceCard extends StatelessWidget {
           SizedBox(
             width: double.infinity,
             child: FilledButton(
-              onPressed: expired || !canMark || isSubmitting ? null : onMark,
+              onPressed: expired || !canMark || isSubmitting || submitted
+                  ? null
+                  : onMark,
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 foregroundColor: AppColors.white,
@@ -138,7 +142,9 @@ class StudentBleAttendanceCard extends StatelessWidget {
                       ),
                     )
                   : Text(
-                      expired
+                      submitted
+                          ? 'Attendance Sent'
+                          : expired
                           ? 'Session Expired'
                           : canMark
                           ? 'Mark Attendance'

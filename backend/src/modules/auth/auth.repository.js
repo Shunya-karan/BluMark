@@ -1,4 +1,5 @@
 import prisma from "../../config/prisma.js";
+import { verifyStudentDevice } from "./studentDevice.js";
 
 const profileInclude = {
   institution: { select: { id: true, name: true, code: true, type: true, isActive: true } },
@@ -137,7 +138,7 @@ export function revokeAllProfileSessions(profileId, reason = "PASSWORD_CHANGED",
 }
 
 /** Serialize refresh rotation on the consumed token hash; reuse commits family revocation. */
-export function rotateRefreshToken({ tokenHash, newTokenHash, now, idleExpiresAt, ipAddress, userAgent }) {
+export function rotateRefreshToken({ deviceIdentifier, tokenHash, newTokenHash, now, idleExpiresAt, ipAddress, userAgent }) {
   return prisma.$transaction(async (tx) => {
     const rows = await tx.$queryRaw`
       SELECT id, family_id AS "familyId", profile_id AS "profileId",
@@ -176,6 +177,13 @@ export function rotateRefreshToken({ tokenHash, newTokenHash, now, idleExpiresAt
         data: { revokedAt: now, revocationReason: "ACCOUNT_DISABLED" },
       });
       return { kind: "disabled" };
+    }
+
+    try {
+      profile.attendanceDeviceApproved = await verifyStudentDevice(profile, deviceIdentifier, tx);
+    } catch (error) {
+      if (error.statusCode === 403) return { kind: "device_mismatch" };
+      throw error;
     }
 
     await tx.authSession.update({

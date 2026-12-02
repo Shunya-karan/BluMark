@@ -26,14 +26,21 @@ export const login = catchAsync(async (req, res) => {
   return sendResponse(res, 200, "Signed in", session);
 });
 
-export const me = catchAsync(async (req, res) =>
-  sendResponse(res, 200, "Current user", await service.getCurrentUser(req.user.id)),
+export const me = catchAsync(async (req, res) => {
+  const profile = await service.getCurrentUser(req.user.id);
+  return sendResponse(res, 200, "Current user", {
+    ...profile, attendanceDeviceApproved: req.user.attendanceDeviceApproved,
+  });
+});
+
+export const requestDeviceReplacement = catchAsync(async (req, res) =>
+  sendResponse(res, 201, "Device replacement requested", await service.requestReplacementAtLogin(req.body)),
 );
 
 export const refresh = catchAsync(async (req, res) => {
   const session = await service.refreshSession(
     useCookieTransport(req) ? readCookie(req, "blumark_refresh") : req.body?.refreshToken,
-    { ipAddress: req.ip, userAgent: req.get("user-agent") },
+    { ipAddress: req.ip, userAgent: req.get("user-agent"), deviceIdentifier: req.body?.deviceIdentifier },
   );
   if (useCookieTransport(req)) {
     setAuthCookies(res, session);

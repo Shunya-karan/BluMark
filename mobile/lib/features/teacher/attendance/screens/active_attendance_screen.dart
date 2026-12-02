@@ -377,15 +377,10 @@ class _ActiveAttendanceScreenState
 
             for (final item in roster) {
               final studentId = item['student']?['id'] as String?;
-              final sel = _localSelections[studentId];
+              final sel = _localSelections[studentId] ?? 'ABSENT';
               if (sel == 'PRESENT') presentCount++;
               if (sel == 'ABSENT') absentCount++;
             }
-            final unmarkedCount = roster.where((item) {
-              final id = item['student']?['id'] as String?;
-              return !_localSelections.containsKey(id);
-            }).length;
-
             // Filter roster
             final filteredRoster = roster.where((item) {
               final student = item['student'] as Map?;
@@ -394,7 +389,7 @@ class _ActiveAttendanceScreenState
                   .toLowerCase();
               final studentNo = (student?['studentNumber'] as String? ?? '')
                   .toLowerCase();
-              final currentStatus = _localSelections[studentId] ?? 'UNMARKED';
+              final currentStatus = _localSelections[studentId] ?? 'ABSENT';
 
               final matchesSearch =
                   _searchQuery.isEmpty ||
@@ -506,11 +501,6 @@ class _ActiveAttendanceScreenState
                                     'Absent',
                                     absentCount,
                                     AppColors.error,
-                                  ),
-                                  _SummaryStat(
-                                    'Unmarked',
-                                    unmarkedCount,
-                                    AppColors.textMuted,
                                   ),
                                 ],
                               ),
@@ -646,12 +636,6 @@ class _ActiveAttendanceScreenState
                               onSelected: () =>
                                   setState(() => _statusFilter = 'ABSENT'),
                             ),
-                            _FilterChip(
-                              label: 'Unmarked ($unmarkedCount)',
-                              selected: _statusFilter == 'UNMARKED',
-                              onSelected: () =>
-                                  setState(() => _statusFilter = 'UNMARKED'),
-                            ),
                           ],
                         ),
                       ),
@@ -680,7 +664,8 @@ class _ActiveAttendanceScreenState
                               ? fullName[0].toUpperCase()
                               : 'S';
 
-                          final currentSel = _localSelections[studentId];
+                          final currentSel =
+                              _localSelections[studentId] ?? 'ABSENT';
 
                           return Card(
                             margin: const EdgeInsets.only(bottom: 12),
@@ -693,7 +678,7 @@ class _ActiveAttendanceScreenState
                                     : currentSel == 'ABSENT'
                                     ? AppColors.error
                                     : AppColors.border,
-                                width: currentSel != null ? 1.5 : 1.0,
+                                width: 1.5,
                               ),
                             ),
                             child: Padding(
@@ -749,7 +734,7 @@ class _ActiveAttendanceScreenState
                                             if (currentSel == 'LATE' ||
                                                 currentSel == 'EXCUSED')
                                               Text(
-                                                currentSel!,
+                                                currentSel,
                                                 style: const TextStyle(
                                                   fontWeight: FontWeight.w600,
                                                   fontSize: 12,
@@ -765,30 +750,16 @@ class _ActiveAttendanceScreenState
                                   Row(
                                     mainAxisAlignment: MainAxisAlignment.end,
                                     children: [
-                                      _SelectionBtn(
-                                        label: 'P',
-                                        isSelected: currentSel == 'PRESENT',
-                                        activeColor: AppColors.teal,
-                                        activeBg: AppColors.lightTeal,
-                                        onTap: () {
-                                          setState(() {
-                                            _localSelections[studentId] =
-                                                'PRESENT';
-                                          });
-                                        },
-                                      ),
-                                      const SizedBox(width: 6),
-                                      _SelectionBtn(
-                                        label: 'A',
-                                        isSelected: currentSel == 'ABSENT',
-                                        activeColor: AppColors.error,
-                                        activeBg: Colors.red.shade50,
-                                        onTap: () {
-                                          setState(() {
-                                            _localSelections[studentId] =
-                                                'ABSENT';
-                                          });
-                                        },
+                                      _AttendanceToggle(
+                                        status: currentSel,
+                                        onPressed: _isSaving || _isEnding
+                                            ? null
+                                            : () => setState(() {
+                                                _localSelections[studentId] =
+                                                    currentSel == 'PRESENT'
+                                                    ? 'ABSENT'
+                                                    : 'PRESENT';
+                                              }),
                                       ),
                                       IconButton(
                                         tooltip: 'Mark late or excused',
@@ -796,54 +767,57 @@ class _ActiveAttendanceScreenState
                                           Icons.edit_outlined,
                                           size: 20,
                                         ),
-                                        onPressed: () async {
-                                          final status =
-                                              await showModalBottomSheet<
-                                                String
-                                              >(
-                                                context: context,
-                                                builder: (context) => SafeArea(
-                                                  child: Column(
-                                                    mainAxisSize:
-                                                        MainAxisSize.min,
-                                                    children: [
-                                                      ListTile(
-                                                        title: const Text(
-                                                          'Late',
-                                                        ),
-                                                        leading: const Icon(
-                                                          Icons.schedule,
-                                                        ),
-                                                        onTap: () =>
-                                                            Navigator.pop(
-                                                              context,
-                                                              'LATE',
+                                        onPressed: _isSaving || _isEnding
+                                            ? null
+                                            : () async {
+                                                final status =
+                                                    await showModalBottomSheet<
+                                                      String
+                                                    >(
+                                                      context: context,
+                                                      builder: (context) => SafeArea(
+                                                        child: Column(
+                                                          mainAxisSize:
+                                                              MainAxisSize.min,
+                                                          children: [
+                                                            ListTile(
+                                                              title: const Text(
+                                                                'Late',
+                                                              ),
+                                                              leading: const Icon(
+                                                                Icons.schedule,
+                                                              ),
+                                                              onTap: () =>
+                                                                  Navigator.pop(
+                                                                    context,
+                                                                    'LATE',
+                                                                  ),
                                                             ),
-                                                      ),
-                                                      ListTile(
-                                                        title: const Text(
-                                                          'Excused',
-                                                        ),
-                                                        leading: const Icon(
-                                                          Icons.event_available,
-                                                        ),
-                                                        onTap: () =>
-                                                            Navigator.pop(
-                                                              context,
-                                                              'EXCUSED',
+                                                            ListTile(
+                                                              title: const Text(
+                                                                'Excused',
+                                                              ),
+                                                              leading: const Icon(
+                                                                Icons
+                                                                    .event_available,
+                                                              ),
+                                                              onTap: () =>
+                                                                  Navigator.pop(
+                                                                    context,
+                                                                    'EXCUSED',
+                                                                  ),
                                                             ),
+                                                          ],
+                                                        ),
                                                       ),
-                                                    ],
-                                                  ),
-                                                ),
-                                              );
-                                          if (status != null && mounted)
-                                            setState(
-                                              () =>
-                                                  _localSelections[studentId] =
-                                                      status,
-                                            );
-                                        },
+                                                    );
+                                                if (status != null && mounted)
+                                                  setState(
+                                                    () =>
+                                                        _localSelections[studentId] =
+                                                            status,
+                                                  );
+                                              },
                                       ),
                                     ],
                                   ),
@@ -1051,7 +1025,7 @@ class _ActiveAttendanceScreenState
       builder: (ctx) => AlertDialog(
         title: const Text('Clear Selections'),
         content: const Text(
-          'Reset all student attendance selections to Unmarked?',
+          'Discard unsaved selections and restore saved attendance?',
         ),
         actions: [
           TextButton(
@@ -1063,6 +1037,7 @@ class _ActiveAttendanceScreenState
               Navigator.of(ctx).pop();
               setState(() {
                 _localSelections.clear();
+                _hasLoadedInitial = false;
               });
             },
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
@@ -1327,43 +1302,38 @@ class _FilterChip extends StatelessWidget {
   }
 }
 
-class _SelectionBtn extends StatelessWidget {
-  const _SelectionBtn({
-    required this.label,
-    required this.isSelected,
-    required this.activeColor,
-    required this.activeBg,
-    required this.onTap,
-  });
+class _AttendanceToggle extends StatelessWidget {
+  const _AttendanceToggle({required this.status, required this.onPressed});
 
-  final String label;
-  final bool isSelected;
-  final Color activeColor;
-  final Color activeBg;
-  final VoidCallback onTap;
+  final String status;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: isSelected ? activeBg : AppColors.secondarySurface,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: isSelected ? activeColor : AppColors.border,
-            width: isSelected ? 1.5 : 1.0,
+    final (label, description, color) = switch (status) {
+      'PRESENT' => ('P', 'Present. Mark absent', AppColors.success),
+      'LATE' => ('L', 'Late. Mark present', AppColors.warning),
+      'EXCUSED' => ('E', 'Excused. Mark present', AppColors.primary),
+      _ => ('A', 'Absent. Mark present', AppColors.error),
+    };
+    return Semantics(
+      toggled: status == 'PRESENT',
+      child: Tooltip(
+        message: description,
+        child: FilledButton(
+          onPressed: onPressed,
+          style: FilledButton.styleFrom(
+            backgroundColor: color,
+            foregroundColor: Colors.white,
+            minimumSize: const Size(48, 48),
+            padding: EdgeInsets.zero,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
           ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: isSelected ? activeColor : AppColors.textSecondary,
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-            fontSize: 12,
+          child: Text(
+            label,
+            style: const TextStyle(fontWeight: FontWeight.bold),
           ),
         ),
       ),

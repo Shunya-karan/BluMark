@@ -8,6 +8,7 @@ class AuthUser {
     this.institutionName,
     required this.mustChangePassword,
     this.studentNumber,
+    this.attendanceDeviceApproved = false,
     this.employeeId,
   });
 
@@ -19,6 +20,7 @@ class AuthUser {
   final String? institutionName;
   final bool mustChangePassword;
   final String? studentNumber;
+  final bool attendanceDeviceApproved;
   final String? employeeId;
 
   factory AuthUser.fromJson(Map<String, dynamic> json) {
@@ -34,6 +36,7 @@ class AuthUser {
       institutionId: json['institutionId'] as String? ?? '',
       institutionName: institution?['name'] as String?,
       mustChangePassword: json['mustChangePassword'] == true,
+      attendanceDeviceApproved: json['attendanceDeviceApproved'] == true,
       studentNumber:
           (studentDetails?['studentNumber'] ?? json['studentNumber'])
               as String?,
@@ -51,6 +54,7 @@ class AuthUser {
     'institutionName': institutionName,
     'mustChangePassword': mustChangePassword,
     'studentNumber': studentNumber,
+    'attendanceDeviceApproved': attendanceDeviceApproved,
     'employeeId': employeeId,
   };
 }

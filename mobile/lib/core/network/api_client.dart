@@ -3,6 +3,7 @@ import 'dart:developer' as developer;
 import 'package:dio/dio.dart';
 import '../config/app_config.dart';
 import 'api_exception.dart';
+import '../storage/secure_storage_service.dart';
 
 class ApiClient {
   static const _diagnosticsEnabled = true;
@@ -30,10 +31,10 @@ class ApiClient {
   }) => _request(
     method: 'GET',
     path: path,
-    request: () => dio.get(
+    request: () async => dio.get(
       path,
       queryParameters: queryParameters,
-      options: _options(accessToken),
+      options: await _options(accessToken),
     ),
   );
 
@@ -44,7 +45,8 @@ class ApiClient {
   }) => _request(
     method: 'POST',
     path: path,
-    request: () => dio.post(path, data: data, options: _options(accessToken)),
+    request: () async =>
+        dio.post(path, data: data, options: await _options(accessToken)),
   );
 
   Future<Map<String, dynamic>> patch(
@@ -54,7 +56,8 @@ class ApiClient {
   }) => _request(
     method: 'PATCH',
     path: path,
-    request: () => dio.patch(path, data: data, options: _options(accessToken)),
+    request: () async =>
+        dio.patch(path, data: data, options: await _options(accessToken)),
   );
   //
   // Future<Map<String, dynamic>> patch(
@@ -62,7 +65,7 @@ class ApiClient {
   //   Object? data,
   //   String? accessToken,
   // }) => _request(
-  //   () => dio.patch(path, data: data, options: _options(accessToken)),
+  //   () => dio.patch(path, data: data, options: await _options(accessToken)),
   // );
 
   Future<Map<String, dynamic>> delete(
@@ -72,12 +75,19 @@ class ApiClient {
   }) => _request(
     method: 'DELETE',
     path: path,
-    request: () => dio.delete(path, data: data, options: _options(accessToken)),
+    request: () async =>
+        dio.delete(path, data: data, options: await _options(accessToken)),
   );
 
-  Options _options(String? token) => Options(
-    headers: token == null ? null : {'Authorization': 'Bearer $token'},
-  );
+  Future<Options> _options(String? token) async {
+    if (token == null) return Options();
+    return Options(
+      headers: {
+        'Authorization': 'Bearer $token',
+        'X-Student-Device': await SecureStorageService().deviceIdentifier(),
+      },
+    );
+  }
 
   Future<Map<String, dynamic>> _request({
     required String method,

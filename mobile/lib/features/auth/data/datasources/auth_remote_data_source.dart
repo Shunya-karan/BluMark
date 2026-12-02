@@ -1,13 +1,44 @@
 import '../../../../core/network/api_client.dart';
+import '../../../../core/storage/secure_storage_service.dart';
 
 class AuthRemoteDataSource {
   AuthRemoteDataSource(this._client);
   final ApiClient _client;
   static const _base = '/api/v1/auth';
-  Future<Map<String, dynamic>> login(String email, String password) => _client
-      .post('$_base/login', data: {'email': email, 'password': password});
-  Future<Map<String, dynamic>> refresh(String refreshToken) =>
-      _client.post('$_base/refresh', data: {'refreshToken': refreshToken});
+  Future<Map<String, dynamic>> login(String email, String password) async =>
+      _client.post(
+        '$_base/login',
+        data: {
+          'email': email,
+          'password': password,
+          'deviceIdentifier': await SecureStorageService().deviceIdentifier(),
+        },
+      );
+  Future<Map<String, dynamic>> refresh(String refreshToken) async =>
+      _client.post(
+        '$_base/refresh',
+        data: {
+          'refreshToken': refreshToken,
+          'deviceIdentifier': await SecureStorageService().deviceIdentifier(),
+        },
+      );
+
+  Future<void> requestDeviceReplacement(
+    String email,
+    String password,
+    String reason,
+  ) async {
+    await _client.post(
+      '$_base/request-device-replacement',
+      data: {
+        'email': email,
+        'password': password,
+        'reason': reason,
+        'deviceIdentifier': await SecureStorageService().deviceIdentifier(),
+      },
+    );
+  }
+
   Future<Map<String, dynamic>> me(String accessToken) =>
       _client.get('$_base/me', accessToken: accessToken);
   Future<void> logout(String accessToken) async {

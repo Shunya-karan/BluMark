@@ -51,6 +51,12 @@ class AuthRepository {
     }
   }
 
+  Future<void> requestDeviceReplacement(
+    String email,
+    String password,
+    String reason,
+  ) => _remote.requestDeviceReplacement(email, password, reason);
+
   Future<void> forgotPassword(String email) => _remote.forgotPassword(email);
 
   Future<AuthUser> changePassword({

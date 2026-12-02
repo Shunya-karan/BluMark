@@ -13,6 +13,7 @@ import {
   provisionBulkSchema,
   provisionSchema,
   refreshSchema,
+  requestReplacementAtLoginSchema,
   resetPasswordSchema,
 } from "./auth.validation.js";
 
@@ -26,6 +27,7 @@ const limiter = (limit) => rateLimit({
 });
 
 router.post("/login", limiter(10), validate(loginSchema), controller.login);
+router.post("/request-device-replacement", limiter(5), validate(requestReplacementAtLoginSchema), controller.requestDeviceReplacement);
 router.post("/refresh", limiter(30), validate(refreshSchema), controller.refresh);
 router.post("/logout", authenticate, controller.logout);
 router.get("/me", authenticate, controller.me);
