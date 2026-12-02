@@ -100,7 +100,6 @@ function nextOccurrence(slot, now = new Date()) {
 
 export async function getDashboard(user) {
   const context = await studentContext(user);
-  requireEnrollment(context);
   const [sessions, timetable, notifications] = await Promise.all([
     repository.findEligibleSessions(context),
     repository.findTimetableSlots(user.institutionId, context.classIds),
@@ -147,13 +146,11 @@ export async function editProfile(user, input) {
 
 export async function getAttendanceSummary(user) {
   const context = await studentContext(user);
-  requireEnrollment(context);
   return attendanceSummary(await repository.findEligibleSessions(context));
 }
 
 export async function getAttendanceHistory(user, query) {
   const context = await studentContext(user);
-  requireEnrollment(context);
   const { page, limit, status, ...filters } = query;
   if (status) {
     const sessions = await repository.findEligibleSessions({ ...context, filters });
@@ -173,7 +170,6 @@ export async function getAttendanceHistory(user, query) {
 
 export async function getAttendanceCalendar(user, query) {
   const context = await studentContext(user);
-  requireEnrollment(context);
   const from = new Date(Date.UTC(query.year, query.month - 1, 1));
   const to = new Date(Date.UTC(query.year, query.month, 1));
   const sessions = await repository.findEligibleSessions({ ...context, filters: { from, to } });

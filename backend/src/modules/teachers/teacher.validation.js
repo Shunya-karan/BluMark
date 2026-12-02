@@ -216,10 +216,10 @@ export const bulkManualAttendanceSchema = z.object({
         ctx.addIssue({
           code: "custom",
           message: "Duplicate student IDs are not allowed",
-        }).strict();
+        });
       }
     }),
-});
+}).strict();
 
 export const bulkUpdateAttendanceSchema = z.object({
   records: z
@@ -239,10 +239,10 @@ export const bulkUpdateAttendanceSchema = z.object({
         ctx.addIssue({
           code: "custom",
           message: "Duplicate attendance record IDs are not allowed",
-        }).strict();
+        });
       }
     }),
-});
+}).strict();
 
 // ======================================================
 // STUDY MATERIAL MANAGEMENT VALIDATION

@@ -32,7 +32,7 @@ export const me = catchAsync(async (req, res) =>
 
 export const refresh = catchAsync(async (req, res) => {
   const session = await service.refreshSession(
-    req.body?.refreshToken || readCookie(req, "blumark_refresh"),
+    useCookieTransport(req) ? readCookie(req, "blumark_refresh") : req.body?.refreshToken,
     { ipAddress: req.ip, userAgent: req.get("user-agent") },
   );
   if (useCookieTransport(req)) {
@@ -60,11 +60,13 @@ export const resendCredentials = catchAsync(async (req, res) =>
   sendResponse(res, 200, "Credentials sent", await service.resendCredentials(req.user, req.params.profileId)),
 );
 
-export const changePassword = catchAsync(async (req, res) =>
-  sendResponse(res, 200, "Password changed; sign in again", await service.changePassword(
+export const changePassword = catchAsync(async (req, res) => {
+  const result = await service.changePassword(
     req.user.id, req.body.currentPassword, req.body.newPassword,
-  )),
-);
+  );
+  if (useCookieTransport(req)) clearAuthCookies(res);
+  return sendResponse(res, 200, "Password changed; sign in again", result);
+});
 
 export const requestActivation = catchAsync(async (req, res) =>
   sendResponse(res, 200, "If an eligible account exists, activation instructions will be sent", await service.requestActivation(req.body.email)),

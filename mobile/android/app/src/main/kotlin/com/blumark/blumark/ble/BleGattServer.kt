@@ -188,7 +188,7 @@ class BleGattServer(private val context: Context, private val events: BleEventEm
                     "[TEACHER][GATT] Attendance attempt queued to Flutter for roster matching; " +
                         "sessionCode=${parts[0]} seatNumber=${parts[1]}",
                 )
-                Handler(Looper.getMainLooper()).post { notify(device, "accepted") }
+                Handler(Looper.getMainLooper()).post { notify(device, "received") }
             } else if (parts.size == 2) {
                 when {
                     !matchesSession ->

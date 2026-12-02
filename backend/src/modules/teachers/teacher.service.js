@@ -1140,42 +1140,48 @@ export async function updateTeacherStudyMaterial(
     });
   }
 
+  let material;
+  let updateStarted = false;
   try {
-    const material = await repository.updateTeacherStudyMaterial({
+    // Prepare the response before replacing the database reference.
+    const downloadUrl = await getStudyMaterialSignedUrl(
+      uploaded?.storageKey ?? existing.storageKey,
+    );
+    updateStarted = true;
+    material = await repository.updateTeacherStudyMaterial({
       materialId,
       institutionId,
+      teacherId,
+      expectedStorageKey: existing.storageKey,
       data: {
         ...(data.title !== undefined ? { title: data.title } : {}),
-        ...(data.description !== undefined
-          ? { description: data.description }
-          : {}),
-        ...(uploaded ?? {}),
+        ...(data.description !== undefined ? { description: data.description } : {}),
+        ...(uploaded ? { ...uploaded, fileType: file.mimetype } : {}),
       },
     });
-
-    // Delete the old S3 object only after the database update succeeds.
-    if (uploaded && existing.storageKey) {
-      await deleteStudyMaterialObject(existing.storageKey).catch((error) => {
-        // The database already points to the new file. Log this for cleanup.
-        console.error("Old study material S3 object cleanup failed:", error);
+    material = { ...material, downloadUrl };
+  } catch (error) {
+    if (uploaded && (!updateStarted || error?.code === "P2025")) {
+      await deleteStudyMaterialObject(uploaded.storageKey).catch((cleanupError) => {
+        console.error("Unused study material cleanup failed", cleanupError.name);
       });
     }
-
-    return {
-      message: "Study material updated successfully",
-      material: {
-        ...material,
-        downloadUrl: await getStudyMaterialSignedUrl(
-          uploaded?.storageKey ?? existing.storageKey,
-        ),
-      },
-    };
-  } catch (error) {
-    if (uploaded) {
-      await deleteStudyMaterialObject(uploaded.storageKey).catch(() => {});
+    if (uploaded && updateStarted && error?.code !== "P2025") {
+      console.error("Study material update outcome needs reconciliation", materialId, error.name);
+    }
+    if (error?.code === "P2025") {
+      throw new AppError("Study material changed. Refresh and retry.", 409);
     }
     throw error;
   }
+
+  if (uploaded && existing.storageKey) {
+    await deleteStudyMaterialObject(existing.storageKey).catch((error) => {
+      console.error("Old study material cleanup failed", error.name);
+    });
+  }
+
+  return { message: "Study material updated successfully", material };
 }
 
 export async function deleteTeacherStudyMaterial(user, materialId) {

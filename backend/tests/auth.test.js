@@ -67,6 +67,64 @@ describe("JWT authentication API", () => {
     expect(response.headers["set-cookie"].join(" ")).toContain("HttpOnly");
   });
 
+  it("requires the browser transport header for cookie access and mutations", async () => {
+    const cookie = "blumark_access=access.jwt";
+    const omitted = await request(app).post("/api/v1/auth/logout").set("Cookie", cookie).send({});
+    expect(omitted.status).toBe(401);
+    expect(mocks.logout).not.toHaveBeenCalled();
+
+    const restored = await request(app).get("/api/v1/auth/me")
+      .set("X-Auth-Transport", "cookie").set("Cookie", cookie);
+    expect(restored.status).toBe(200);
+
+    const signedOut = await request(app).post("/api/v1/auth/logout")
+      .set("X-Auth-Transport", "cookie").set("Cookie", cookie).send({});
+    expect(signedOut.status).toBe(200);
+    expect(mocks.logout).toHaveBeenCalledWith("session-family");
+    expect(signedOut.headers["set-cookie"]).toHaveLength(2);
+  });
+
+  it("only uses the refresh cookie for browser transport", async () => {
+    const cookie = "blumark_refresh=" + loginResult.refreshToken;
+    mocks.refreshSession.mockImplementation(async (token) => {
+      if (!token) throw Object.assign(new Error("Missing refresh token"), { statusCode: 401 });
+      return loginResult;
+    });
+
+    const omitted = await request(app).post("/api/v1/auth/refresh").set("Cookie", cookie).send({});
+    expect(omitted.status).toBe(401);
+    const renewed = await request(app).post("/api/v1/auth/refresh")
+      .set("X-Auth-Transport", "cookie").set("Cookie", cookie).send({});
+    expect(renewed.status).toBe(200);
+    expect(renewed.body.data.refreshToken).toBeUndefined();
+    expect(renewed.headers["set-cookie"]).toHaveLength(2);
+
+    const mobile = await request(app).post("/api/v1/auth/refresh")
+      .send({ refreshToken: loginResult.refreshToken });
+    expect(mobile.body.data.accessToken).toBe("access.jwt");
+  });
+
+  it("requires a temporary-password change before admin actions and clears browser cookies after it", async () => {
+    mocks.resolveAuthenticatedContext.mockResolvedValue({
+      authUser: { id },
+      user: { ...profile, credential: { mustChangePassword: true } },
+      institutionId,
+      sessionId: "session-family",
+    });
+    const cookie = "blumark_access=access.jwt";
+    const blocked = await request(app).post("/api/v1/auth/provision-users")
+      .set("X-Auth-Transport", "cookie").set("Cookie", cookie).send({ users: [] });
+    expect(blocked.status).toBe(403);
+    expect(mocks.provisionUsers).not.toHaveBeenCalled();
+
+    const changed = await request(app).post("/api/v1/auth/change-password")
+      .set("X-Auth-Transport", "cookie").set("Cookie", cookie)
+      .send({ currentPassword: "temporary-password", newPassword: "replacement-password" });
+    expect(changed.status).toBe(200);
+    expect(mocks.changePassword).toHaveBeenCalledWith(id, "temporary-password", "replacement-password");
+    expect(changed.headers["set-cookie"]).toHaveLength(2);
+  });
+
   it("requires authentication for protected account endpoints", async () => {
     expect((await request(app).get("/api/v1/auth/me")).status).toBe(401);
     expect((await request(app).post("/api/v1/auth/change-password").send({})).status).toBe(401);

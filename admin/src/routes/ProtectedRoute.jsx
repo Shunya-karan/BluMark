@@ -1,4 +1,5 @@
 import { Navigate, Outlet } from "react-router-dom";
+import ChangePasswordPage from "../pages/auth/ChangePasswordPage";
 import { useAuth } from "../hooks/useAuth";
 export default function ProtectedRoute() {
   const { user, loading } = useAuth();
@@ -6,5 +7,6 @@ export default function ProtectedRoute() {
     return (
       <div className="grid min-h-screen place-items-center text-emerald-700">Loading BluMark…</div>
     );
-  return user ? <Outlet /> : <Navigate to="/login" replace />;
+  if (!user) return <Navigate to="/login" replace />;
+  return user.mustChangePassword ? <ChangePasswordPage /> : <Outlet />;
 }

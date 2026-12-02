@@ -7,6 +7,7 @@ const prisma = vi.hoisted(() => {
       findFirst: vi.fn(),
       updateMany: vi.fn(),
     },
+    attendanceSessionStudent: { findFirst: vi.fn(), findMany: vi.fn() },
     enrollment: {
       findFirst: vi.fn(),
       findMany: vi.fn(),
@@ -115,6 +116,33 @@ describe("teacher attendance repository lifecycle", () => {
     expect(prisma.tx.attendanceRecord.create).not.toHaveBeenCalled();
   });
 
+  it("uses the captured roster for new sessions instead of current enrollment", async () => {
+    prisma.tx.attendanceSession.findFirst.mockResolvedValue({
+      id: sessionContext.sessionId,
+      status: "ACTIVE",
+      expiresAt: new Date(Date.now() + 60_000),
+      rosterCaptured: true,
+    });
+    prisma.tx.attendanceSessionStudent.findMany.mockResolvedValue([]);
+
+    const result = await repository.bulkMarkStudentsAttendance({
+      ...sessionContext,
+      records: [{ studentId: "late-joiner", status: "PRESENT" }],
+    });
+
+    expect(result).toEqual({ invalidStudents: ["late-joiner"] });
+    expect(prisma.tx.attendanceSessionStudent.findMany).toHaveBeenCalledWith({
+      where: {
+        institutionId: sessionContext.institutionId,
+        sessionId: sessionContext.sessionId,
+        studentId: { in: ["late-joiner"] },
+      },
+      select: { studentId: true },
+    });
+    expect(prisma.tx.enrollment.findMany).not.toHaveBeenCalled();
+    expect(prisma.tx.attendanceRecord.createMany).not.toHaveBeenCalled();
+  });
+
   it("expires overdue sessions and rejects late attendance attempts", async () => {
     prisma.tx.attendanceSession.findFirst.mockResolvedValue({
       status: "ACTIVE",
@@ -140,6 +168,19 @@ describe("teacher attendance repository lifecycle", () => {
     );
     expect(prisma.tx.attendanceRecord.create).not.toHaveBeenCalled();
   });
+
+  it.each(["COMPLETED", "CANCELLED", "EXPIRED"])(
+    "rejects live bulk creation for a %s session",
+    async (status) => {
+      prisma.tx.attendanceSession.findFirst.mockResolvedValue({ status });
+      const result = await repository.bulkMarkStudentsAttendance({
+        ...sessionContext,
+        records: [{ studentId: "student-id", status: "PRESENT" }],
+      });
+      expect(result).toMatchObject({ conflict: true, reason: "SESSION_NOT_ACTIVE" });
+      expect(prisma.tx.attendanceRecord.createMany).not.toHaveBeenCalled();
+    },
+  );
 
   it("returns existing matching bulk records without inserting duplicates", async () => {
     const studentId = "student-id";

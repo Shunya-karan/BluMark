@@ -1204,6 +1204,45 @@ async function expireOverdueTeacherSessions(tx, teacherId, institutionId, now = 
   });
 }
 
+async function lockAttendanceSessionRow(tx, { teacherId, institutionId, sessionId }) {
+  await tx.$queryRaw`
+    SELECT id FROM attendance_sessions
+    WHERE id = ${sessionId}::uuid AND teacher_id = ${teacherId}::uuid
+      AND institution_id = ${institutionId}::uuid
+    FOR UPDATE
+  `;
+}
+
+function sessionRoster(tx, session, institutionId, studentFilter = {}) {
+  if (session.rosterCaptured) {
+    return {
+      model: tx.attendanceSessionStudent,
+      where: { institutionId, sessionId: session.id, ...studentFilter },
+    };
+  }
+  return {
+    model: tx.enrollment,
+    where: {
+      institutionId,
+      classId: session.classSubject.classId,
+      isActive: true,
+      student: { institutionId, role: "STUDENT", isActive: true },
+      ...studentFilter,
+    },
+  };
+}
+
+async function getLiveAttendanceConflict(tx, session, teacherId, institutionId, now) {
+  if (session.status !== "ACTIVE") {
+    return { conflict: true, reason: "SESSION_NOT_ACTIVE", status: session.status };
+  }
+  if (session.expiresAt <= now) {
+    await expireOverdueTeacherSessions(tx, teacherId, institutionId, now);
+    return { conflict: true, reason: "SESSION_EXPIRED", status: "EXPIRED" };
+  }
+  return null;
+}
+
 // Find teacher's assigned subject.
 export function findTeacherClassSubject(
   teacherId,
@@ -1619,6 +1658,7 @@ export async function manuallyMarkStudentAttendance({
 }) {
   return prisma.$transaction(async (tx) => {
     await lockTeacherSession(tx, teacherId);
+    await lockAttendanceSessionRow(tx, { teacherId, institutionId, sessionId });
 
     const session = await tx.attendanceSession.findFirst({
       where: {
@@ -1628,6 +1668,7 @@ export async function manuallyMarkStudentAttendance({
       },
       select: {
         id: true,
+        rosterCaptured: true,
         status: true,
         expiresAt: true,
         classSubject: {
@@ -1643,22 +1684,13 @@ export async function manuallyMarkStudentAttendance({
     }
 
     const now = new Date();
+    const conflict = await getLiveAttendanceConflict(tx, session, teacherId, institutionId, now);
+    if (conflict) return conflict;
 
-    const enrollment = await tx.enrollment.findFirst({
-      where: {
-        institutionId,
-        classId: session.classSubject.classId,
-        studentId,
-        isActive: true,
-        student: {
-          institutionId,
-          role: "STUDENT",
-          isActive: true,
-        },
-      },
-      select: {
-        id: true,
-      },
+    const roster = sessionRoster(tx, session, institutionId, { studentId });
+    const enrollment = await roster.model.findFirst({
+      where: roster.where,
+      select: { studentId: true },
     });
 
     if (!enrollment) {
@@ -1846,11 +1878,13 @@ export async function bulkMarkStudentsAttendance({
 }) {
   return prisma.$transaction(async (tx) => {
     await lockTeacherSession(tx, teacherId);
+    await lockAttendanceSessionRow(tx, { teacherId, institutionId, sessionId });
 
     const session = await tx.attendanceSession.findFirst({
       where: { id: sessionId, teacherId, institutionId },
       select: {
         id: true,
+        rosterCaptured: true,
         status: true,
         expiresAt: true,
         classSubject: {
@@ -1862,21 +1896,14 @@ export async function bulkMarkStudentsAttendance({
     if (!session) return { notFound: true };
 
     const now = new Date();
+    const conflict = await getLiveAttendanceConflict(tx, session, teacherId, institutionId, now);
+    if (conflict) return conflict;
 
     const studentIds = records.map((record) => record.studentId);
 
-    const enrollments = await tx.enrollment.findMany({
-      where: {
-        institutionId,
-        classId: session.classSubject.classId,
-        studentId: { in: studentIds },
-        isActive: true,
-        student: {
-          institutionId,
-          role: "STUDENT",
-          isActive: true,
-        },
-      },
+    const roster = sessionRoster(tx, session, institutionId, { studentId: { in: studentIds } });
+    const enrollments = await roster.model.findMany({
+      where: roster.where,
       select: { studentId: true },
     });
 
@@ -2076,6 +2103,7 @@ export async function findTeacherSessionAttendanceRoster({
       },
       select: {
         id: true,
+        rosterCaptured: true,
         sessionCode: true,
         status: true,
         startsAt: true,
@@ -2103,18 +2131,10 @@ export async function findTeacherSessionAttendanceRoster({
 
     if (!session) return null;
 
+    const roster = sessionRoster(tx, session, institutionId);
     const [enrollments, attendanceRecords] = await Promise.all([
-      tx.enrollment.findMany({
-        where: {
-          institutionId,
-          classId: session.classSubject.classId,
-          isActive: true,
-          student: {
-            institutionId,
-            role: "STUDENT",
-            isActive: true,
-          },
-        },
+      roster.model.findMany({
+        where: roster.where,
         orderBy: {
           student: { fullName: "asc" },
         },
@@ -2222,10 +2242,17 @@ export function findTeacherStudyMaterialForManagement({
 export function updateTeacherStudyMaterial({
   materialId,
   institutionId,
+  teacherId,
+  expectedStorageKey,
   data,
 }) {
   return prisma.studyMaterial.update({
-    where: { id: materialId },
+    where: {
+      id: materialId,
+      institutionId,
+      classSubject: { teacherId, institutionId },
+      ...(expectedStorageKey !== undefined ? { storageKey: expectedStorageKey } : {}),
+    },
     data,
     select: {
       id: true,

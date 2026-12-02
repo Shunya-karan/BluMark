@@ -18,7 +18,7 @@ export default function LoginPage() {
       await signIn(form);
       nav("/");
     } catch (err) {
-      setError(err.message || errorMessage(err));
+      setError(errorMessage(err));
     } finally {
       setSaving(false);
     }

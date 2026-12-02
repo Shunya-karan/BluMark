@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   BarChart3,
   Bell,
@@ -34,6 +35,7 @@ const nav = [
 ];
 export default function Sidebar({ collapsed, toggle }) {
   const { signOut } = useAuth();
+  const [signOutError, setSignOutError] = useState(false);
   return (
     <aside
       className={`fixed inset-y-0 left-0 z-30 flex flex-col bg-ink text-white transition-all ${collapsed ? "w-[76px]" : "w-64"}`}
@@ -74,12 +76,16 @@ export default function Sidebar({ collapsed, toggle }) {
           {!collapsed && "Settings"}
         </NavLink>
         <button
-          onClick={signOut}
+          onClick={() => {
+            setSignOutError(false);
+            signOut().catch(() => setSignOutError(true));
+          }}
           className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-emerald-50/70 hover:bg-white/10"
         >
           <LogOut size={19} />
           {!collapsed && "Sign out"}
         </button>
+        {signOutError && <p className="px-3 text-xs text-rose-200" role="alert">Could not sign out. Try again.</p>}
         <button
           onClick={toggle}
           className="mt-2 flex w-full items-center justify-center rounded-xl p-2 text-emerald-100 hover:bg-white/10"

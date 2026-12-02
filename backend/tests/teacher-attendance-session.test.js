@@ -40,7 +40,7 @@ beforeEach(() => {
 });
 
 describe("teacher attendance session service", () => {
-  it("creates an authorized session with its configured duration and existing code format", async () => {
+  it("creates an authorized session with its configured duration and six-digit code", async () => {
     repository.findTeacherClassSubject.mockResolvedValue(assignment);
     repository.createTeacherAttendanceSession.mockImplementation(async (input) => ({
       conflict: false,
@@ -67,7 +67,7 @@ describe("teacher attendance session service", () => {
     expect(input.startsAt.getTime()).toBeLessThanOrEqual(after);
     expect(input.expiresAt.getTime() - input.startsAt.getTime()).toBe(25 * 60 * 1000);
     expect(input.bleTokenSeed).toMatch(/^[a-f0-9]{64}$/);
-    expect(input.sessionCode).toMatch(/^CLASS10A-MATH101-\d{1,3}-\d{4}$/);
+    expect(input.sessionCode).toMatch(/^\d{6}$/);
     expect(result.session.sessionCode).toBe(input.sessionCode);
   });
 

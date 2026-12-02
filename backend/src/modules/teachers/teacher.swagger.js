@@ -478,6 +478,7 @@ export const teacherOpenApi = {
       patch: protectedOperation(
         "End an active attendance session",
         {
+          description: "Completes or expires the session. For sessions with a captured roster, missing attendance is marked absent while existing records are preserved.",
           parameters: [
             {
               name: "sessionId",
@@ -647,8 +648,8 @@ export const teacherOpenApi = {
           },
           responses: {
             201: { description: "Bulk attendance marked successfully" },
-            400: { description: "Invalid student enrollment" },
-            409: { description: "Session inactive or attendance already exists" },
+            400: { description: "Invalid student enrollment or invalid bulk payload" },
+            409: { description: "Session inactive or expired, or attendance conflicts with a saved record" },
           },
         },
       ),
@@ -886,6 +887,7 @@ export const teacherOpenApi = {
       BulkManualAttendance: {
         type: "object",
         required: ["records"],
+        additionalProperties: false,
         properties: {
           records: {
             type: "array",
@@ -893,9 +895,42 @@ export const teacherOpenApi = {
             maxItems: 500,
             items: {
               type: "object",
+              additionalProperties: false,
               required: ["studentId", "status"],
               properties: {
                 studentId: {
+                  type: "string",
+                  format: "uuid",
+                },
+                status: {
+                  type: "string",
+                  enum: ["PRESENT", "LATE", "ABSENT", "EXCUSED"],
+                },
+                notes: {
+                  type: "string",
+                  nullable: true,
+                  maxLength: 500,
+                },
+              },
+            },
+          },
+        },
+      },
+      BulkUpdateAttendance: {
+        type: "object",
+        required: ["records"],
+        additionalProperties: false,
+        properties: {
+          records: {
+            type: "array",
+            minItems: 1,
+            maxItems: 500,
+            items: {
+              type: "object",
+              additionalProperties: false,
+              required: ["recordId", "status"],
+              properties: {
+                recordId: {
                   type: "string",
                   format: "uuid",
                 },

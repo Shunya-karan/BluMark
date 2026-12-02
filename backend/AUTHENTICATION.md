@@ -53,3 +53,16 @@ Copy `.env.example` to `.env`. Configure `DATABASE_URL`, `FRONTEND_URL`, and a r
 - `POST /api/v1/auth/change-password`
 - `POST /api/v1/auth/forgot-password`
 - `POST /api/v1/auth/reset-password`
+
+## Admin cookie transport
+
+Send `X-Auth-Transport: cookie` on browser API requests and include credentials.
+Login and refresh set HttpOnly cookies and omit tokens from the body. Refresh
+uses the refresh cookie. Logout revokes the authenticated session and clears
+the cookies. A successful password change also clears them. All cookie-backed
+requests require the transport header, so cross-origin use is subject to a
+credentialed CORS preflight. Use HTTPS and list trusted origins in
+`FRONTEND_URL`. Production cookies are Secure and SameSite=Strict by default.
+Set `AUTH_COOKIE_CROSS_SITE=true` only for a trusted cross-site HTTPS deployment
+where browsers allow the cookies. Mobile Bearer clients continue sending the
+refresh token in their JSON body.

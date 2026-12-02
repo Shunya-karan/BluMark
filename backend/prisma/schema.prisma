@@ -63,6 +63,8 @@ model Profile {
   teacherDetails                    TeacherDetail?
   credential                        UserCredential?
 
+  attendanceRosterEntries AttendanceSessionStudent[]
+
   @@unique([id, institutionId])
   @@unique([institutionId, email])
   @@index([institutionId, role])
@@ -383,6 +385,8 @@ model AttendanceSession {
   endedAt         DateTime?          @map("ended_at") @db.Timestamptz(3)
   createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  rosterCaptured  Boolean            @default(true) @map("roster_captured")
+  roster          AttendanceSessionStudent[]
   records         AttendanceRecord[]
   classSubject    ClassSubject       @relation(fields: [classSubjectId, institutionId, teacherId], references: [id, institutionId, teacherId])
   institution     Institution        @relation(fields: [institutionId], references: [id])
@@ -394,6 +398,18 @@ model AttendanceSession {
   @@index([institutionId, status, expiresAt])
   @@index([teacherId, startsAt])
   @@map("attendance_sessions")
+}
+
+model AttendanceSessionStudent {
+  institutionId String            @map("institution_id") @db.Uuid
+  sessionId     String            @map("session_id") @db.Uuid
+  studentId     String            @map("student_id") @db.Uuid
+  session       AttendanceSession @relation(fields: [sessionId, institutionId], references: [id, institutionId])
+  student       Profile           @relation(fields: [studentId, institutionId], references: [id, institutionId])
+
+  @@id([sessionId, studentId])
+  @@index([studentId, institutionId])
+  @@map("attendance_session_students")
 }
 
 model AttendanceRecord {
@@ -473,6 +489,7 @@ enum AttendanceMethod {
   BLE
   MANUAL
   ADMIN_OVERRIDE
+  AUTOMATIC
 
   @@map("attendance_method")
 }

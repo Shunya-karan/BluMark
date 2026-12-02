@@ -17,8 +17,7 @@ function isLocalDevelopmentOrigin(origin) {
 
 function isSameBackendOrigin(origin, req) {
   const host = req.get("host");
-  const forwardedProtocol = req.get("x-forwarded-proto")?.split(",")[0]?.trim();
-  const protocol = forwardedProtocol || req.protocol;
+  const protocol = req.protocol;
   if (!host || !["http", "https"].includes(protocol)) return false;
 
   try {
@@ -38,7 +37,7 @@ export function createCorsMiddleware() {
         if (
           !origin ||
           allowedOrigins.includes(origin) ||
-          isLocalDevelopmentOrigin(origin) ||
+          (process.env.NODE_ENV !== "production" && isLocalDevelopmentOrigin(origin)) ||
           isSameBackendOrigin(origin, req)
         ) {
           return callback(null, true);

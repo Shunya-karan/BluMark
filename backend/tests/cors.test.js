@@ -27,12 +27,11 @@ describe("CORS policy", () => {
     const response = await request(app)
       .get("/api/docs.json")
       .set("Host", "blumark.onrender.com")
-      .set("X-Forwarded-Proto", "https")
-      .set("Origin", "https://blumark.onrender.com");
+      .set("Origin", "http://blumark.onrender.com");
 
     expect(response.status).toBe(200);
     expect(response.headers["access-control-allow-origin"]).toBe(
-      "https://blumark.onrender.com",
+      "http://blumark.onrender.com",
     );
   });
 

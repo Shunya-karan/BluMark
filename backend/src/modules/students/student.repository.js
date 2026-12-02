@@ -63,22 +63,31 @@ export function findActiveEnrollments(studentId, institutionId) {
   });
 }
 
-export async function findEligibleSessions({ institutionId, studentId, classIds, enrolledAfter, filters = {}, skip, take }) {
-  const startsAt = {};
-  if (enrolledAfter) startsAt.gte = enrolledAfter;
-  if (filters.from) startsAt.gte = new Date(filters.from);
-  if (filters.to) startsAt.lte = new Date(filters.to);
+function eligibleSessionWhere({ institutionId, studentId, classIds, enrolledAfter, filters = {} }) {
+  return {
+    institutionId,
+    status: { in: ["COMPLETED", "EXPIRED"] },
+    startsAt: {
+      ...(filters.from ? { gte: new Date(filters.from) } : {}),
+      ...(filters.to ? { lte: new Date(filters.to) } : {}),
+    },
+    ...(filters.subjectId ? { classSubject: { subjectId: filters.subjectId } } : {}),
+    OR: [
+      { rosterCaptured: true, roster: { some: { institutionId, studentId } } },
+      {
+        rosterCaptured: false,
+        classSubject: { classId: { in: classIds } },
+        ...(enrolledAfter ? { startsAt: { gte: enrolledAfter } } : {}),
+      },
+    ],
+  };
+}
+
+export async function findEligibleSessions(options) {
+  const { institutionId, studentId, skip, take } = options;
   await expireOverdueSessions(institutionId);
   return prisma.attendanceSession.findMany({
-    where: {
-      institutionId,
-      status: { in: ["COMPLETED", "EXPIRED"] },
-      startsAt,
-      classSubject: {
-        classId: { in: classIds },
-        ...(filters.subjectId ? { subjectId: filters.subjectId } : {}),
-      },
-    },
+    where: eligibleSessionWhere(options),
     orderBy: { startsAt: "desc" },
     ...(skip === undefined ? {} : { skip, take }),
     include: {
@@ -91,23 +100,9 @@ export async function findEligibleSessions({ institutionId, studentId, classIds,
   });
 }
 
-export async function countEligibleSessions({ institutionId, classIds, enrolledAfter, filters = {} }) {
-  const startsAt = {};
-  if (enrolledAfter) startsAt.gte = enrolledAfter;
-  if (filters.from) startsAt.gte = new Date(filters.from);
-  if (filters.to) startsAt.lte = new Date(filters.to);
-  await expireOverdueSessions(institutionId);
-  return prisma.attendanceSession.count({
-    where: {
-      institutionId,
-      status: { in: ["COMPLETED", "EXPIRED"] },
-      startsAt,
-      classSubject: {
-        classId: { in: classIds },
-        ...(filters.subjectId ? { subjectId: filters.subjectId } : {}),
-      },
-    },
-  });
+export async function countEligibleSessions(options) {
+  await expireOverdueSessions(options.institutionId);
+  return prisma.attendanceSession.count({ where: eligibleSessionWhere(options) });
 }
 
 export function findTimetableSlots(institutionId, classIds, weekday) {
