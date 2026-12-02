@@ -136,6 +136,14 @@ class TeacherRepository {
     return _remote.bulkMarkAttendance(token, sessionId, records);
   }
 
+  Future<Map<String, dynamic>> recordBleAttendance({
+    required String sessionId,
+    required List<Map<String, dynamic>> records,
+  }) async {
+    final token = await _getToken();
+    return _remote.recordBleAttendance(token, sessionId, records);
+  }
+
   Future<Map<String, dynamic>> bulkUpdateAttendance({
     required String sessionId,
     required List<Map<String, dynamic>> records,

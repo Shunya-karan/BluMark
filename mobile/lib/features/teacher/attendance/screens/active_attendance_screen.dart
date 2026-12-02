@@ -1,6 +1,5 @@
 import 'package:blumark/core/widgets/phone_layout.dart';
 import 'dart:async';
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -23,6 +22,9 @@ class _ActiveAttendanceScreenState
   final Map<String, String> _localSelections =
       {}; // studentId -> status ('PRESENT'/'ABSENT')
   final Map<String, String> _existingRecordIds = {}; // studentId -> recordId
+  final Map<String, String> _savedStatuses = {};
+  final Map<String, String> _bleSelections = {};
+  Map<String, String> _studentsByApprovedDevice = {};
   String _searchQuery = '';
   String? _statusFilter;
   bool _isSaving = false;
@@ -49,10 +51,7 @@ class _ActiveAttendanceScreenState
     super.dispose();
   }
 
-  Future<void> _startBle(
-    Map<String, dynamic> session,
-    List<dynamic> roster,
-  ) async {
+  Future<void> _startBle(Map<String, dynamic> session) async {
     print("========== SESSION DATA ==========");
     print(session);
     print("Session keys: ${session.keys}");
@@ -84,10 +83,10 @@ class _ActiveAttendanceScreenState
     if (_bleAttempted) return;
     _bleAttempted = true;
 
-    if (utf8.encode(code).length > 13) {
+    if (!RegExp(r'^[0-9]{6}$').hasMatch(code)) {
       setState(
         () => _bleState =
-            'This older session code is too long for Bluetooth. End this session and create a new one.',
+            'Bluetooth requires a six-digit session code. End this session and create a new one.',
       );
       return;
     }
@@ -161,51 +160,29 @@ class _ActiveAttendanceScreenState
           }
           return;
         }
-        final seat = event.data['seatNumber']?.toString();
-        BleAttendanceChannel.log(
-          'TEACHER',
-          'Matching attendance request against class roster '
-              'sessionCode=$code seatNumber=${seat ?? '<missing>'}',
-        );
-        Map? matchedStudent;
-        for (final item in roster) {
-          if (item is! Map) continue;
-          final student = item['student'];
-          if (student is Map && student['studentNumber']?.toString() == seat) {
-            matchedStudent = student;
-            break;
-          }
-        }
-        final studentId = matchedStudent?['id']?.toString();
-        if (studentId == null || studentId.isEmpty) {
-          BleAttendanceChannel.log(
-            'TEACHER',
-            'Attendance request rejected: student not found in class roster '
-                'sessionCode=$code seatNumber=${seat ?? '<missing>'}',
-          );
+        final deviceId = event.data['deviceId'] as String?;
+        if (deviceId == null) return;
+        final studentId = _studentsByApprovedDevice[deviceId];
+        if (studentId == null) {
           setState(
-            () => _bleState = 'Request rejected: seat is not in this class',
+            () => _bleState =
+                'Request rejected: device is not approved for this class',
           );
           return;
         }
-        if (_localSelections[studentId] == 'PRESENT') {
-          BleAttendanceChannel.log(
-            'TEACHER',
-            'Duplicate attendance request ignored; student already Present '
-                'sessionCode=$code seatNumber=${seat ?? '<missing>'}',
-          );
+        if (_localSelections[studentId] == 'PRESENT' ||
+            _savedStatuses[studentId] == 'PRESENT')
+          return;
+        if (_savedStatuses[studentId] == 'EXCUSED' ||
+            _savedStatuses[studentId] == 'LATE') {
           return;
         }
         setState(() {
           _localSelections[studentId] = 'PRESENT';
+          _bleSelections[studentId] = deviceId;
           _bleMarkedCount++;
           _bleState = 'Attendance received — ready to save';
         });
-        BleAttendanceChannel.log(
-          'TEACHER',
-          'Attendance queued locally as Present; awaiting Save Attendance '
-              'sessionCode=$code seatNumber=${seat ?? '<missing>'}',
-        );
       });
 
       if (expiry != null && !expiry.isAfter(DateTime.now())) {
@@ -323,6 +300,14 @@ class _ActiveAttendanceScreenState
             final session = data['session'] as Map<String, dynamic>? ?? {};
             final roster = data['roster'] as List<dynamic>? ?? [];
 
+            _studentsByApprovedDevice = {
+              for (final item in roster)
+                if (item['student']?['approvedDeviceId'] is String &&
+                    item['student']?['id'] is String)
+                  item['student']['approvedDeviceId'] as String:
+                      item['student']['id'] as String,
+            };
+
             // Pre-populate selections from existing roster data on first load
             if (!_hasLoadedInitial) {
               for (final item in roster) {
@@ -335,7 +320,10 @@ class _ActiveAttendanceScreenState
                   final recordId = attendance?['id'] as String?;
 
                   if (status != null && status.toUpperCase() != 'UNMARKED') {
-                    _localSelections[studentId] = status.toUpperCase();
+                    _savedStatuses[studentId] = status.toUpperCase();
+                    if (!_bleSelections.containsKey(studentId)) {
+                      _localSelections[studentId] = status.toUpperCase();
+                    }
                   }
                   if (recordId != null) {
                     _existingRecordIds[studentId] = recordId;
@@ -358,7 +346,7 @@ class _ActiveAttendanceScreenState
             final sessionStatus = session['status'] as String? ?? 'ACTIVE';
             if (sessionStatus == 'ACTIVE') {
               WidgetsBinding.instance.addPostFrameCallback(
-                (_) => _startBle(session, roster),
+                (_) => _startBle(session),
               );
             } else if (!_loggedInactiveBleSkip) {
               _loggedInactiveBleSkip = true;
@@ -755,6 +743,9 @@ class _ActiveAttendanceScreenState
                                         onPressed: _isSaving || _isEnding
                                             ? null
                                             : () => setState(() {
+                                                _bleSelections.remove(
+                                                  studentId,
+                                                );
                                                 _localSelections[studentId] =
                                                     currentSel == 'PRESENT'
                                                     ? 'ABSENT'
@@ -811,12 +802,15 @@ class _ActiveAttendanceScreenState
                                                         ),
                                                       ),
                                                     );
-                                                if (status != null && mounted)
-                                                  setState(
-                                                    () =>
-                                                        _localSelections[studentId] =
-                                                            status,
-                                                  );
+                                                if (status != null && mounted) {
+                                                  setState(() {
+                                                    _bleSelections.remove(
+                                                      studentId,
+                                                    );
+                                                    _localSelections[studentId] =
+                                                        status;
+                                                  });
+                                                }
                                               },
                                       ),
                                     ],
@@ -1037,6 +1031,7 @@ class _ActiveAttendanceScreenState
               Navigator.of(ctx).pop();
               setState(() {
                 _localSelections.clear();
+                _bleSelections.clear();
                 _hasLoadedInitial = false;
               });
             },
@@ -1061,42 +1056,47 @@ class _ActiveAttendanceScreenState
     try {
       final repository = ref.read(teacherRepositoryProvider);
 
+      final bleRecords = <Map<String, dynamic>>[];
       final newRecords = <Map<String, dynamic>>[];
       final updateRecords = <Map<String, dynamic>>[];
 
       _localSelections.forEach((studentId, status) {
-        final existingRecordId = _existingRecordIds[studentId];
-        if (existingRecordId != null) {
-          updateRecords.add({'recordId': existingRecordId, 'status': status});
-        } else {
-          newRecords.add({'studentId': studentId, 'status': status});
+        final deviceId = _bleSelections[studentId];
+        if (deviceId != null && status == 'PRESENT') {
+          bleRecords.add({'studentId': studentId, 'deviceId': deviceId});
+        } else if (status != _savedStatuses[studentId]) {
+          final recordId = _existingRecordIds[studentId];
+          if (recordId == null) {
+            newRecords.add({'studentId': studentId, 'status': status});
+          } else {
+            updateRecords.add({'recordId': recordId, 'status': status});
+          }
         }
       });
 
+      if (bleRecords.isNotEmpty) {
+        final result = await repository.recordBleAttendance(
+          sessionId: sessionId,
+          records: bleRecords,
+        );
+        _rememberSavedRecords(result);
+        for (final record in bleRecords) {
+          _bleSelections.remove(record['studentId']);
+        }
+      }
       if (newRecords.isNotEmpty) {
         final result = await repository.bulkMarkAttendance(
           sessionId: sessionId,
           records: newRecords,
         );
-        final created = result['records'];
-        if (created is List) {
-          for (final record in created.whereType<Map>()) {
-            final student = record['student'];
-            final studentId = student is Map
-                ? student['id']?.toString()
-                : record['studentId']?.toString();
-            final recordId = record['id']?.toString();
-            if (studentId != null && recordId != null) {
-              _existingRecordIds[studentId] = recordId;
-            }
-          }
-        }
+        _rememberSavedRecords(result);
       }
       if (updateRecords.isNotEmpty) {
-        await repository.bulkUpdateAttendance(
+        final result = await repository.bulkUpdateAttendance(
           sessionId: sessionId,
           records: updateRecords,
         );
+        _rememberSavedRecords(result);
       }
 
       if (!mounted) return true;
@@ -1124,6 +1124,19 @@ class _ActiveAttendanceScreenState
       if (mounted) {
         setState(() => _isSaving = false);
       }
+    }
+  }
+
+  void _rememberSavedRecords(Map<String, dynamic> result) {
+    final records = result['records'] as List?;
+    if (records == null) return;
+    for (final record in records.whereType<Map>()) {
+      final studentId = (record['student'] as Map?)?['id'] as String?;
+      final id = record['id'] as String?;
+      final status = record['status'] as String?;
+      if (studentId == null || id == null || status == null) continue;
+      _existingRecordIds[studentId] = id;
+      _savedStatuses[studentId] = status;
     }
   }
 

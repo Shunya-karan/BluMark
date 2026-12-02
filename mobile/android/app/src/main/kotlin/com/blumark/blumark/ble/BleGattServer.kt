@@ -2,17 +2,13 @@ package com.blumark.blumark.ble
 
 import android.bluetooth.*
 import android.content.Context
-import android.os.Handler
-import android.os.Looper
 import android.util.Log
-import java.nio.charset.StandardCharsets
 
 class BleGattServer(private val context: Context, private val events: BleEventEmitter) {
     private val manager = context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
     private var server: BluetoothGattServer? = null
     private var activeSessionCode: String? = null
     private var serviceReady = false
-    private val submitted = mutableSetOf<String>()
     private val connections = mutableSetOf<BluetoothDevice>()
     private val service = BluetoothGattService(BleConstants.SERVICE_UUID, BluetoothGattService.SERVICE_TYPE_PRIMARY).apply {
         addCharacteristic(BluetoothGattCharacteristic(BleConstants.ATTENDANCE_WRITE_UUID, BluetoothGattCharacteristic.PROPERTY_WRITE, BluetoothGattCharacteristic.PERMISSION_WRITE))
@@ -27,7 +23,6 @@ class BleGattServer(private val context: Context, private val events: BleEventEm
         )
         activeSessionCode = sessionCode
         serviceReady = false
-        submitted.clear()
         try {
             val openedServer = manager.openGattServer(context, callback)
                 ?: run {
@@ -68,7 +63,6 @@ class BleGattServer(private val context: Context, private val events: BleEventEm
             server?.cancelConnection(device)
         }
         connections.clear()
-        submitted.clear()
         activeSessionCode = null
         serviceReady = false
         server?.clearServices()
@@ -128,83 +122,21 @@ class BleGattServer(private val context: Context, private val events: BleEventEm
                     "requestId=$requestId characteristicUuid=${characteristic.uuid} " +
                     "preparedWrite=$preparedWrite responseNeeded=$responseNeeded offset=$offset bytes=${value.size}",
             )
-            if (characteristic.uuid != BleConstants.ATTENDANCE_WRITE_UUID || offset != 0) {
-                Log.w(
-                    BleConstants.LOG_TAG,
-                    "[TEACHER][GATT] Write request rejected before payload validation; " +
-                        "expectedUuid=${BleConstants.ATTENDANCE_WRITE_UUID} actualUuid=${characteristic.uuid} offset=$offset",
-                )
-                return
+            val packet = if (
+                characteristic.uuid == BleConstants.ATTENDANCE_WRITE_UUID && !preparedWrite && offset == 0
+            ) BleAttendancePacket.decode(value) else null
+            val accepted = serviceReady && packet != null && packet.sessionCode == activeSessionCode
+            if (accepted && packet != null) {
+                events.emit(mapOf(
+                    "type" to BleConstants.EVENT_ATTEMPT,
+                    "sessionCode" to packet.sessionCode,
+                    "deviceId" to packet.deviceId,
+                    "rssiAvailable" to false,
+                ))
             }
             if (responseNeeded) {
-                val responseSent = server?.sendResponse(
-                    device,
-                    requestId,
-                    BluetoothGatt.GATT_SUCCESS,
-                    0,
-                    null,
-                ) == true
-                if (responseSent) {
-                    Log.d(
-                        BleConstants.LOG_TAG,
-                        "[TEACHER][GATT] GATT write response sent; requestId=$requestId " +
-                            "status=${BluetoothGatt.GATT_SUCCESS}",
-                    )
-                } else {
-                    Log.e(
-                        BleConstants.LOG_TAG,
-                        "[TEACHER][GATT] Failed to send GATT write response; requestId=$requestId",
-                    )
-                }
-            }
-            val parts = value.toString(StandardCharsets.UTF_8).split('|', limit = 2)
-            val key = if (parts.size == 2) "${parts[0]}|${parts[1]}" else null
-            if (parts.size == 2) {
-                Log.i(
-                    BleConstants.LOG_TAG,
-                    "[TEACHER][GATT] Attendance request payload received; " +
-                        "sessionCode=${parts[0]} seatNumber=${parts[1]}",
-                )
-            } else {
-                Log.w(
-                    BleConstants.LOG_TAG,
-                    "[TEACHER][GATT] Malformed attendance payload; bytes=${value.size} delimiterMissing=true",
-                )
-                Log.w(
-                    BleConstants.LOG_TAG,
-                    "[TEACHER][GATT] Payload validation failed: malformed attendance payload",
-                )
-            }
-            val matchesSession = parts.size == 2 && parts[0] == activeSessionCode
-            val firstRequest = matchesSession && key != null && submitted.add(key)
-            if (parts.size == 2 && matchesSession && firstRequest) {
-                Log.i(
-                    BleConstants.LOG_TAG,
-                    "[TEACHER][GATT] Payload validation successful; session matches and request is unique",
-                )
-                events.emit(mapOf("type" to BleConstants.EVENT_ATTEMPT, "sessionCode" to parts[0], "seatNumber" to parts[1], "rssi" to null, "rssiAvailable" to false))
-                Log.d(
-                    BleConstants.LOG_TAG,
-                    "[TEACHER][GATT] Attendance attempt queued to Flutter for roster matching; " +
-                        "sessionCode=${parts[0]} seatNumber=${parts[1]}",
-                )
-                Handler(Looper.getMainLooper()).post { notify(device, "received") }
-            } else if (parts.size == 2) {
-                when {
-                    !matchesSession ->
-                        Log.w(
-                            BleConstants.LOG_TAG,
-                            "[TEACHER][GATT] Payload validation failed: session mismatch; " +
-                                "receivedSessionCode=${parts[0]} activeSessionCode=$activeSessionCode",
-                        )
-                    !firstRequest ->
-                        Log.w(
-                            BleConstants.LOG_TAG,
-                            "[TEACHER][GATT] Duplicate attendance request detected; " +
-                                "sessionCode=${parts[0]} seatNumber=${parts[1]}",
-                        )
-                }
-                Handler(Looper.getMainLooper()).post { notify(device, "rejected") }
+                val status = if (accepted) BluetoothGatt.GATT_SUCCESS else BluetoothGatt.GATT_FAILURE
+                server?.sendResponse(device, requestId, status, 0, null)
             }
         }
 
@@ -225,30 +157,6 @@ class BleGattServer(private val context: Context, private val events: BleEventEm
         }
     }
 
-    private fun notify(device: BluetoothDevice, value: String) {
-        val characteristic = service.getCharacteristic(BleConstants.ATTENDANCE_NOTIFY_UUID) ?: run {
-            Log.e(
-                BleConstants.LOG_TAG,
-                "[TEACHER][GATT] Response characteristic unavailable; uuid=${BleConstants.ATTENDANCE_NOTIFY_UUID}",
-            )
-            return
-        }
-        characteristic.value = value.toByteArray(StandardCharsets.UTF_8)
-        val notificationQueued = server?.notifyCharacteristicChanged(device, characteristic, false) == true
-        if (notificationQueued) {
-            Log.d(
-                BleConstants.LOG_TAG,
-                "[TEACHER][GATT] Attendance response notification queued; " +
-                    "deviceType=${device.type} response=$value",
-            )
-        } else {
-            Log.e(
-                BleConstants.LOG_TAG,
-                "[TEACHER][GATT] Failed to queue attendance response notification; " +
-                    "deviceType=${device.type} response=$value serverAvailable=${server != null}",
-            )
-        }
-    }
 
     private fun connectionStateName(state: Int): String = when (state) {
         BluetoothProfile.STATE_DISCONNECTED -> "DISCONNECTED"

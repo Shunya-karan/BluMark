@@ -78,13 +78,14 @@ class BleScanner(private val context: Context, private val events: BleEventEmitt
     fun submit(
         deviceAddress: String,
         sessionCode: String,
-        seatNumber: String,
+        registeredDeviceId: String,
         result: (Boolean, String?) -> Unit,
     ) {
+        val payload = BleAttendancePacket(sessionCode, registeredDeviceId).encode()
         Log.i(
             BleConstants.LOG_TAG,
             "[STUDENT][GATT] Attendance submission requested; " +
-                "sessionCode=$sessionCode seatNumber=$seatNumber",
+                "sessionCode=$sessionCode",
         )
         val device = adapter?.getRemoteDevice(deviceAddress) ?: run {
             Log.e(BleConstants.LOG_TAG, "[STUDENT][GATT] Cannot connect: teacher device unavailable")
@@ -93,7 +94,7 @@ class BleScanner(private val context: Context, private val events: BleEventEmitt
         Log.i(
             BleConstants.LOG_TAG,
             "[STUDENT][GATT] Starting connection attempt; " +
-                "sessionCode=$sessionCode seatNumber=$seatNumber",
+                "sessionCode=$sessionCode",
         )
         val connection = device.connectGatt(context, false, object : BluetoothGattCallback() {
             override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
@@ -153,11 +154,10 @@ class BleScanner(private val context: Context, private val events: BleEventEmitt
                     result(false, "Attendance service unavailable")
                     return
                 }
-                val payload = "$sessionCode|$seatNumber".toByteArray(StandardCharsets.UTF_8)
                 Log.i(
                     BleConstants.LOG_TAG,
                     "[STUDENT][GATT] Attendance write payload prepared; " +
-                        "sessionCode=$sessionCode seatNumber=$seatNumber bytes=${payload.size}",
+                        "sessionCode=$sessionCode bytes=${payload.size}",
                 )
                 characteristic.value = payload
                 characteristic.writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT

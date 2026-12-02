@@ -180,7 +180,7 @@ export function rotateRefreshToken({ deviceIdentifier, tokenHash, newTokenHash, 
     }
 
     try {
-      profile.attendanceDeviceApproved = await verifyStudentDevice(profile, deviceIdentifier, tx);
+      profile.attendanceDeviceId = await verifyStudentDevice(profile, deviceIdentifier, tx);
     } catch (error) {
       if (error.statusCode === 403) return { kind: "device_mismatch" };
       throw error;

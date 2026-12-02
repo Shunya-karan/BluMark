@@ -30,6 +30,7 @@ export const me = catchAsync(async (req, res) => {
   const profile = await service.getCurrentUser(req.user.id);
   return sendResponse(res, 200, "Current user", {
     ...profile, attendanceDeviceApproved: req.user.attendanceDeviceApproved,
+    attendanceDeviceId: req.user.attendanceDeviceId,
   });
 });
 

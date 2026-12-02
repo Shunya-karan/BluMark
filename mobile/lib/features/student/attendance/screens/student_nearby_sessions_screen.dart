@@ -13,12 +13,9 @@ final _submittedSessionsProvider = StateProvider<Set<String>>((ref) {
   return {};
 });
 
-final _deviceApprovalProvider = StateProvider<bool>(
-  (ref) => ref.watch(
-    authProvider.select(
-      (state) => state.user?.attendanceDeviceApproved ?? false,
-    ),
-  ),
+final _approvedDeviceIdProvider = StateProvider<String?>(
+  (ref) =>
+      ref.watch(authProvider.select((state) => state.user?.attendanceDeviceId)),
 );
 
 class StudentNearbySessionsScreen extends ConsumerStatefulWidget {
@@ -74,18 +71,20 @@ class _StudentNearbySessionsScreenState
   Future<void> _refreshDeviceApproval() async {
     final studentId = ref.read(authProvider).user?.id;
     if (studentId == null) return;
-    bool approved;
+    String? approvedDeviceId;
     try {
       final device = await ref.read(studentRepositoryProvider).device();
-      approved = device['attendanceDeviceApproved'] == true;
+      if (device['attendanceDeviceApproved'] == true) {
+        approvedDeviceId = (device['activeDevice'] as Map?)?['id'] as String?;
+      }
     } on ApiException catch (error) {
       if (error.statusCode != 401 && error.statusCode != 403) return;
-      approved = false;
+      approvedDeviceId = null;
     } catch (_) {
       return;
     }
     if (mounted && ref.read(authProvider).user?.id == studentId) {
-      ref.read(_deviceApprovalProvider.notifier).state = approved;
+      ref.read(_approvedDeviceIdProvider.notifier).state = approvedDeviceId;
     }
   }
 
@@ -358,12 +357,12 @@ class _StudentNearbySessionsScreenState
         ref.read(_submittedSessionsProvider).contains(key)) {
       return;
     }
-    if (!ref.read(_deviceApprovalProvider)) {
+    final registeredDeviceId = ref.read(_approvedDeviceIdProvider);
+    if (registeredDeviceId == null) {
       setState(() => _message = 'Use an approved device to mark attendance.');
       return;
     }
     final user = ref.read(authProvider).user;
-    final seatNumber = user?.studentNumber;
     final deviceAddress = session['deviceAddress']?.toString();
     final sessionCode = session['sessionCode']?.toString();
     final expiresAt = _readEndTime(session);
@@ -376,17 +375,6 @@ class _StudentNearbySessionsScreenState
       'STUDENT',
       'Mark Attendance tapped sessionCode=${sessionCode ?? '<missing>'}',
     );
-    if (seatNumber == null || seatNumber.isEmpty) {
-      BleAttendanceChannel.log(
-        'STUDENT',
-        'Attendance request blocked: authenticated profile has no student number',
-      );
-      setState(
-        () =>
-            _message = 'Your authenticated student profile has no seat number.',
-      );
-      return;
-    }
     if (deviceAddress == null ||
         sessionCode == null ||
         !_scanning ||
@@ -425,7 +413,7 @@ class _StudentNearbySessionsScreenState
       await BleAttendanceChannel.instance.submitStudentAttendance(
         deviceAddress: deviceAddress,
         sessionCode: sessionCode,
-        seatNumber: seatNumber,
+        registeredDeviceId: registeredDeviceId,
       );
       BleAttendanceChannel.log(
         'STUDENT',
@@ -472,7 +460,7 @@ class _StudentNearbySessionsScreenState
   @override
   Widget build(BuildContext context) {
     final submitted = ref.watch(_submittedSessionsProvider);
-    final deviceApproved = ref.watch(_deviceApprovalProvider);
+    final deviceApproved = ref.watch(_approvedDeviceIdProvider) != null;
     final entries =
         _sessions.entries.where((entry) {
           final session = entry.value;

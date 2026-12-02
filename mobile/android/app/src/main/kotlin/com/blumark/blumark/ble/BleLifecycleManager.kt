@@ -111,33 +111,33 @@ class BleLifecycleManager(private val activity: Activity, private val events: Bl
     fun submitStudentAttendance(
         deviceAddress: String?,
         sessionCode: String?,
-        seatNumber: String?,
+        registeredDeviceId: String?,
         result: MethodChannel.Result,
     ) {
         Log.i(
             BleConstants.LOG_TAG,
             "[STUDENT] Attendance submission requested; " +
-                "sessionCode=${sessionCode ?: "<missing>"} seatNumber=${seatNumber ?: "<missing>"}",
+                "sessionCode=${sessionCode ?: "<missing>"}",
         )
-        require(!deviceAddress.isNullOrBlank() && !sessionCode.isNullOrBlank() && !seatNumber.isNullOrBlank()) {
+        require(!deviceAddress.isNullOrBlank() && !sessionCode.isNullOrBlank() && !registeredDeviceId.isNullOrBlank()) {
             Log.e(
                 BleConstants.LOG_TAG,
-                "[STUDENT] Attendance submission blocked: teacher, session code, or seat number missing",
+                "[STUDENT] Attendance submission blocked: teacher, session code, or registered device ID missing",
             )
-            "Teacher, session code and seat number are required"
+            "Teacher, session code and registered device ID are required"
         }
-        scanner.submit(deviceAddress, sessionCode, seatNumber) { success, error ->
+        scanner.submit(deviceAddress, sessionCode, registeredDeviceId) { success, error ->
             if (success) {
                 Log.i(
                     BleConstants.LOG_TAG,
-                    "[STUDENT] GATT write completed successfully; sessionCode=$sessionCode seatNumber=$seatNumber",
+                    "[STUDENT] GATT write completed successfully; sessionCode=$sessionCode",
                 )
                 result.success(true)
             } else {
                 Log.e(
                     BleConstants.LOG_TAG,
                     "[STUDENT] Attendance GATT write failed; sessionCode=$sessionCode " +
-                        "seatNumber=$seatNumber error=${error ?: "<none>"}",
+                        "error=${error ?: "<none>"}",
                 )
                 result.error("BLE_SUBMIT_FAILED", error, null)
             }

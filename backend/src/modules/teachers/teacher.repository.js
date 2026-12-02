@@ -1823,6 +1823,7 @@ export async function correctStudentAttendance({
       },
       select: {
         id: true,
+        status: true,
       },
     });
 
@@ -1836,7 +1837,7 @@ export async function correctStudentAttendance({
       },
       data: {
         status,
-        method: "MANUAL",
+        ...(existingRecord.status !== status ? { method: "MANUAL", deviceId: null, rssi: null } : {}),
         ...(notes !== undefined ? { notes } : {}),
       },
       select: {
@@ -1875,6 +1876,7 @@ export async function bulkMarkStudentsAttendance({
   institutionId,
   sessionId,
   records,
+  ble = false,
 }) {
   return prisma.$transaction(async (tx) => {
     await lockTeacherSession(tx, teacherId);
@@ -1917,6 +1919,17 @@ export async function bulkMarkStudentsAttendance({
       return { invalidStudents: invalidStudentIds };
     }
 
+    if (ble) {
+      const devices = await tx.device.findMany({
+        where: { institutionId, status: "ACTIVE", id: { in: records.map(({ deviceId }) => deviceId) } },
+        select: { id: true, profileId: true },
+      });
+      const owners = new Map(devices.map(({ id, profileId }) => [id, profileId]));
+      if (records.some(({ deviceId, studentId }) => owners.get(deviceId) !== studentId)) {
+        return { invalidDevices: true };
+      }
+    }
+
     const existingRecords = await tx.attendanceRecord.findMany({
       where: {
         institutionId,
@@ -1927,6 +1940,8 @@ export async function bulkMarkStudentsAttendance({
         studentId: true,
         status: true,
         notes: true,
+        method: true,
+        deviceId: true,
       },
     });
 
@@ -1935,6 +1950,10 @@ export async function bulkMarkStudentsAttendance({
     );
     const conflictingRecords = records.filter((record) => {
       const existing = existingByStudentId.get(record.studentId);
+      if (ble) {
+        return existing && existing.status !== "ABSENT" &&
+          !(existing.status === "PRESENT" && existing.method === "BLE" && existing.deviceId === record.deviceId);
+      }
       return existing && (
         existing.status !== record.status ||
         (existing.notes ?? null) !== (record.notes ?? null)
@@ -1952,6 +1971,17 @@ export async function bulkMarkStudentsAttendance({
       };
     }
 
+    if (ble) {
+      for (const { studentId, deviceId } of records) {
+        if (existingByStudentId.get(studentId)?.status === "ABSENT") {
+          await tx.attendanceRecord.update({
+            where: { sessionId_studentId: { sessionId, studentId } },
+            data: { status: "PRESENT", method: "BLE", deviceId, markedAt: now },
+          });
+        }
+      }
+    }
+
     const recordsToCreate = records.filter(
       (record) => !existingByStudentId.has(record.studentId),
     );
@@ -1962,7 +1992,8 @@ export async function bulkMarkStudentsAttendance({
           sessionId,
           studentId: record.studentId,
           status: record.status,
-          method: "MANUAL",
+          method: ble ? "BLE" : "MANUAL",
+          deviceId: ble ? record.deviceId : null,
           markedAt: now,
           notes: record.notes ?? null,
         })),
@@ -1980,6 +2011,7 @@ export async function bulkMarkStudentsAttendance({
         id: true,
         status: true,
         method: true,
+        deviceId: true,
         markedAt: true,
         notes: true,
         student: {
@@ -2027,13 +2059,13 @@ export async function bulkUpdateStudentAttendance({
         sessionId,
         id: { in: recordIds },
       },
-      select: { id: true },
+      select: { id: true, status: true },
     });
 
-    const existingIds = new Set(existingRecords.map((item) => item.id));
+    const existingStatuses = new Map(existingRecords.map((item) => [item.id, item.status]));
 
     const invalidRecordIds = recordIds.filter(
-      (id) => !existingIds.has(id),
+      (id) => !existingStatuses.has(id),
     );
 
     if (invalidRecordIds.length > 0) {
@@ -2045,7 +2077,8 @@ export async function bulkUpdateStudentAttendance({
         where: { id: record.recordId },
         data: {
           status: record.status,
-          method: "MANUAL",
+          ...(existingStatuses.get(record.recordId) !== record.status
+            ? { method: "MANUAL", deviceId: null, rssi: null } : {}),
           ...(record.notes !== undefined
             ? { notes: record.notes }
             : {}),
@@ -2168,10 +2201,16 @@ export async function findTeacherSessionAttendanceRoster({
       }),
     ]);
 
+    const devices = await tx.device.findMany({
+      where: { institutionId, status: "ACTIVE", profileId: { in: enrollments.map(({ student }) => student.id) } },
+      select: { id: true, profileId: true },
+    });
+
     return {
       session,
       enrollments,
       attendanceRecords,
+      devices,
     };
   });
 }

@@ -92,7 +92,7 @@ class BleAttendanceChannel {
   Future<void> submitStudentAttendance({
     required String deviceAddress,
     required String sessionCode,
-    required String seatNumber,
+    required String registeredDeviceId,
   }) async {
     await _invoke<void>(
       'STUDENT',
@@ -100,10 +100,9 @@ class BleAttendanceChannel {
       arguments: {
         'deviceAddress': deviceAddress,
         'sessionCode': sessionCode,
-        'seatNumber': seatNumber,
+        'registeredDeviceId': registeredDeviceId,
       },
-      safeArguments:
-          'sessionCode=$sessionCode seatNumber=$seatNumber deviceAddress=<redacted>',
+      safeArguments: 'sessionCode=$sessionCode deviceAddress=<redacted>',
     );
   }
 
@@ -166,15 +165,14 @@ class BleAttendanceChannel {
     final details = switch (event.type) {
       'status' =>
         ' state=${event.data['state']} errorCode=${event.data['errorCode']}',
-      'attendanceAttempt' =>
-        ' sessionCode=${event.data['sessionCode']} seatNumber=${event.data['seatNumber']}',
+      'attendanceAttempt' => ' sessionCode=${event.data['sessionCode']}',
       'teacherFound' =>
         ' sessionCode=${event.data['sessionCode']} rssi=${event.rssi}',
       _ => '',
     };
     final key =
         '${event.type}|${event.data['sessionCode'] ?? ''}|'
-        '${event.data['seatNumber'] ?? ''}|${event.data['state'] ?? ''}';
+        '${event.data['deviceId'] ?? ''}|${event.data['state'] ?? ''}';
     final now = DateTime.now();
     final lastLogged = _lastEventLogs[key];
     if (event.type == 'teacherFound' &&

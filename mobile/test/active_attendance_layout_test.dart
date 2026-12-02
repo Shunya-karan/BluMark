@@ -115,7 +115,12 @@ void main() {
               'roster': [
                 {
                   'student': {'id': 'student', 'fullName': 'Test Student'},
-                  'attendance': {'status': 'PRESENT', 'id': 'record'},
+                  'attendance': {
+                    'status': repository.operations.contains('save')
+                        ? 'ABSENT'
+                        : 'PRESENT',
+                    'id': 'record',
+                  },
                 },
               ],
             },
@@ -127,6 +132,14 @@ void main() {
     await tester.tap(find.text('History list'));
     await tester.pumpAndSettle();
 
+    final present = find.widgetWithText(FilledButton, 'P');
+    await tester.scrollUntilVisible(
+      present,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(present);
+    await tester.pump();
     await tester.tap(find.text('Save Attendance'));
     await tester.pumpAndSettle();
     expect(find.text('End Session'), findsOneWidget);
@@ -138,7 +151,7 @@ void main() {
     await tester.tap(find.text('Save and end'));
     await tester.pumpAndSettle();
 
-    expect(repository.operations, ['save', 'save', 'end']);
+    expect(repository.operations, ['save', 'end']);
     expect(find.text('History list'), findsOneWidget);
     expect(find.text('End Session'), findsNothing);
   });
@@ -153,7 +166,16 @@ class _AttendanceRepository extends Fake implements TeacherRepository {
     required List<Map<String, dynamic>> records,
   }) async {
     operations.add('save');
-    return {};
+    return {
+      'records': [
+        for (final record in records)
+          {
+            'id': record['recordId'],
+            'status': record['status'],
+            'student': {'id': 'student'},
+          },
+      ],
+    };
   }
 
   @override

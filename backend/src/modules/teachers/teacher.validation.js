@@ -262,3 +262,9 @@ export const updateStudyMaterialSchema = z.object({
 export const studyMaterialManagementParamSchema = z.object({
   materialId: z.string().uuid("Invalid study material ID"),
 });
+export const bleAttendanceSchema = z.object({
+  records: z.array(z.object({ studentId: z.uuid(), deviceId: z.uuid() }).strict())
+    .min(1).max(500)
+    .refine((records) => new Set(records.map(({ studentId }) => studentId)).size === records.length,
+      "Duplicate student IDs are not allowed"),
+}).strict();

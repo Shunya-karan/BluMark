@@ -554,3 +554,10 @@ export const notifications = catchAsync(async (req, res) => {
   const data = await service.getNotifications(req.user, req.query);
   return sendResponse(res, 200, "Notifications retrieved successfully", data);
 });
+
+export const recordBleAttendance = catchAsync(async (req, res) => {
+  const data = await service.bulkMarkStudentsAttendance(req.user, req.params.sessionId, {
+    records: req.body.records.map((record) => ({ ...record, status: "PRESENT" })),
+  }, { ble: true });
+  return sendResponse(res, 201, "Bluetooth attendance recorded", data);
+});

@@ -19,7 +19,7 @@ export async function verifyStudentDevice(profile, identifier, db = prisma) {
         { deviceIdentifier: identifier },
       ],
     },
-    select: { profileId: true, deviceIdentifier: true, status: true },
+    select: { id: true, profileId: true, deviceIdentifier: true, status: true },
   });
   const active = devices.find((device) => device.profileId === profile.id && device.status === "ACTIVE");
   const pending = devices.find((device) => device.profileId === profile.id && device.status === "PENDING");
@@ -31,5 +31,5 @@ export async function verifyStudentDevice(profile, identifier, db = prisma) {
   ) {
     throw deviceMismatch();
   }
-  return active?.deviceIdentifier === identifier;
+  return active?.deviceIdentifier === identifier ? active.id : null;
 }

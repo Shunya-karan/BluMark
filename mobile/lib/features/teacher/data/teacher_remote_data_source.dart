@@ -103,6 +103,16 @@ class TeacherRemoteDataSource {
     data: {'records': records},
   );
 
+  Future<Map<String, dynamic>> recordBleAttendance(
+    String token,
+    String sessionId,
+    List<Map<String, dynamic>> records,
+  ) => _client.post(
+    '$_base/attendance/sessions/$sessionId/records/ble',
+    accessToken: token,
+    data: {'records': records},
+  );
+
   Future<Map<String, dynamic>> bulkUpdateAttendance(
     String token,
     String sessionId,

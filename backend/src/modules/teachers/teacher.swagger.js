@@ -613,6 +613,36 @@ export const teacherOpenApi = {
       ),
     },
 
+    "/api/v1/teacher/attendance/sessions/{sessionId}/records/ble": {
+      post: protectedOperation("Record Bluetooth check-ins reported by the session teacher", {
+        parameters: [{ name: "sessionId", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                additionalProperties: false,
+                required: ["records"],
+                properties: {
+                  records: {
+                    type: "array", minItems: 1, maxItems: 500,
+                    items: {
+                      type: "object", additionalProperties: false, required: ["studentId", "deviceId"],
+                      properties: {
+                        studentId: { type: "string", format: "uuid" },
+                        deviceId: { type: "string", format: "uuid" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: { 409: { description: "Session, device approval or saved attendance conflicts with the check-in" } },
+      }),
+    },
     "/api/v1/teacher/attendance/sessions/{sessionId}/records/bulk": {
       post: protectedOperation(
         "Mark attendance for multiple students",

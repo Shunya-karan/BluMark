@@ -911,7 +911,7 @@ export async function correctStudentAttendance(
 // BULK ATTENDANCE SERVICES
 
 // Bulk mark attendance.
-export async function bulkMarkStudentsAttendance(user, sessionId, data) {
+export async function bulkMarkStudentsAttendance(user, sessionId, data, { ble = false } = {}) {
   const { teacherId, institutionId } = await teacherContext(user);
 
   const result = await repository.bulkMarkStudentsAttendance({
@@ -919,7 +919,12 @@ export async function bulkMarkStudentsAttendance(user, sessionId, data) {
     institutionId,
     sessionId,
     records: data.records,
+    ...(ble ? { ble } : {}),
   });
+
+  if (result.invalidDevices) {
+    throw new AppError("Bluetooth check-in device is no longer approved for the student", 409);
+  }
 
   if (result.notFound) {
     throw new AppError("Attendance session not found", 404);
@@ -1010,11 +1015,13 @@ export async function getTeacherSessionAttendanceRoster(user, sessionId) {
     ]),
   );
 
+  const deviceByStudent = new Map(result.devices.map(({ profileId, id }) => [profileId, id]));
   const students = result.enrollments.map(({ student }) => {
     const record = recordsByStudent.get(student.id);
 
     return {
       ...student,
+      approvedDeviceId: deviceByStudent.get(student.id) ?? null,
       attendance: record
         ? {
             recordId: record.id,

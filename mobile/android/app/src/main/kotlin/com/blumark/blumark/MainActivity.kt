@@ -50,7 +50,7 @@ class MainActivity : FlutterActivity() {
                     "submitStudentAttendance" -> bleManager.submitStudentAttendance(
                         call.argument<String>("deviceAddress"),
                         call.argument<String>("sessionCode"),
-                        call.argument<String>("seatNumber"),
+                        call.argument<String>("registeredDeviceId"),
                         loggedResult,
                     )
                     else -> loggedResult.notImplemented()
@@ -125,8 +125,7 @@ class MainActivity : FlutterActivity() {
             "requestPermissions" -> "role=$role"
             "submitStudentAttendance" ->
                 "sessionCode=${call.argument<String>("sessionCode") ?: "<missing>"} " +
-                    "seatNumber=${call.argument<String>("seatNumber") ?: "<missing>"} " +
-                    "deviceAddress=<redacted>"
+                        "deviceAddress=<redacted>"
             else -> null
         }
         Log.d(
@@ -222,7 +221,7 @@ class MainActivity : FlutterActivity() {
                 "teacherFound" ->
                     "sessionCode=${event["sessionCode"]} rssi=${event["rssi"]}"
                 "attendanceAttempt" ->
-                    "sessionCode=${event["sessionCode"]} seatNumber=${event["seatNumber"]}"
+                    "sessionCode=${event["sessionCode"]}"
                 "status" -> "state=${event["state"]} errorCode=${event["errorCode"]}"
                 else -> ""
             }

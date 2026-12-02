@@ -7,6 +7,7 @@ const prisma = vi.hoisted(() => {
       findFirst: vi.fn(),
       updateMany: vi.fn(),
     },
+    device: { findMany: vi.fn() },
     attendanceSessionStudent: { findFirst: vi.fn(), findMany: vi.fn() },
     enrollment: {
       findFirst: vi.fn(),
@@ -181,6 +182,30 @@ describe("teacher attendance repository lifecycle", () => {
       expect(prisma.tx.attendanceRecord.createMany).not.toHaveBeenCalled();
     },
   );
+
+  it.each(["student-id", "another-student"])("validates ownership of the BLE device before storing it (%s)", async (profileId) => {
+    prisma.tx.attendanceSession.findFirst.mockResolvedValue({
+      status: "ACTIVE", expiresAt: new Date(Date.now() + 60000), classSubject: { classId: "class-id" },
+    });
+    prisma.tx.enrollment.findMany.mockResolvedValue([{ studentId: "student-id" }]);
+    prisma.tx.device.findMany.mockResolvedValue([{ id: "device-id", profileId }]);
+    prisma.tx.attendanceRecord.findMany.mockResolvedValue([]);
+    const result = await repository.bulkMarkStudentsAttendance({
+      ...sessionContext, ble: true,
+      records: [{ studentId: "student-id", deviceId: "device-id", status: "PRESENT" }],
+    });
+    expect(prisma.tx.device.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { institutionId: sessionContext.institutionId, status: "ACTIVE", id: { in: ["device-id"] } },
+    }));
+    if (profileId !== "student-id") {
+      expect(result).toEqual({ invalidDevices: true });
+      expect(prisma.tx.attendanceRecord.createMany).not.toHaveBeenCalled();
+    } else {
+      expect(prisma.tx.attendanceRecord.createMany).toHaveBeenCalledWith({
+        data: [expect.objectContaining({ method: "BLE", deviceId: "device-id", status: "PRESENT" })],
+      });
+    }
+  });
 
   it("returns existing matching bulk records without inserting duplicates", async () => {
     const studentId = "student-id";

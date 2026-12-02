@@ -60,7 +60,7 @@ function tokenResponse(accessToken, refreshToken, profile) {
     tokenType: "Bearer",
     expiresIn: getAccessTokenTtl(),
     refreshExpiresIn: Math.floor(IDLE_SESSION_MS / 1000),
-    profile: { ...sanitizeProfile(profile), attendanceDeviceApproved: profile.attendanceDeviceApproved },
+    profile: { ...sanitizeProfile(profile), attendanceDeviceApproved: Boolean(profile.attendanceDeviceId), attendanceDeviceId: profile.attendanceDeviceId },
   };
 }
 
@@ -110,8 +110,8 @@ async function verifyLoginCredentials(email, password) {
 
 export async function login({ email, password, ipAddress, userAgent, deviceIdentifier }) {
   const profile = await verifyLoginCredentials(email, password);
-  const attendanceDeviceApproved = await verifyStudentDevice(profile, deviceIdentifier);
-  return createSession({ ...profile, attendanceDeviceApproved }, { ipAddress, userAgent });
+  const attendanceDeviceId = await verifyStudentDevice(profile, deviceIdentifier);
+  return createSession({ ...profile, attendanceDeviceId }, { ipAddress, userAgent });
 }
 
 export async function requestReplacementAtLogin({ email, password, deviceIdentifier, reason }) {
@@ -134,7 +134,8 @@ export async function resolveAuthenticatedContext(accessToken, deviceIdentifier)
   }
 
   const user = sanitizeProfile(session.profile);
-  user.attendanceDeviceApproved = await verifyStudentDevice(session.profile, deviceIdentifier);
+  user.attendanceDeviceId = await verifyStudentDevice(session.profile, deviceIdentifier);
+  user.attendanceDeviceApproved = Boolean(user.attendanceDeviceId);
   return {
     authUser: { id: session.profileId },
     user,

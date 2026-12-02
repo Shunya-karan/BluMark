@@ -25,6 +25,7 @@ import {
   manualAttendanceSchema,
   correctAttendanceSchema,
   bulkManualAttendanceSchema,
+  bleAttendanceSchema,
 bulkUpdateAttendanceSchema,
 createStudyMaterialSchema,
 updateStudyMaterialSchema,
@@ -250,6 +251,13 @@ router.patch(
   validate(attendanceRecordParamSchema, "params"),
   validate(correctAttendanceSchema),
   controller.correctStudentAttendance,
+);
+
+router.post(
+  "/attendance/sessions/:sessionId/records/ble",
+  validate(attendanceSessionParamSchema, "params"),
+  validate(bleAttendanceSchema),
+  controller.recordBleAttendance,
 );
 
 // Get all students with their attendance status.
