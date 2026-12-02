@@ -143,7 +143,7 @@ class _StudentNearbySessionsScreenState
   }
 
   Future<void> _startScanning({bool rescan = false}) async {
-    if (_scanBusy) {
+    if (_scanBusy || _submittingKey != null) {
       BleAttendanceChannel.log(
         'STUDENT',
         'Scan start ignored because another scan operation is in progress',
@@ -318,6 +318,7 @@ class _StudentNearbySessionsScreenState
   }
 
   Future<void> _markAttendance(String key, Map<String, dynamic> session) async {
+    if (_submittingKey != null || _scanBusy) return;
     final user = ref.read(authProvider).user;
     final seatNumber = user?.studentNumber;
     final deviceAddress = session['deviceAddress']?.toString();
@@ -468,7 +469,9 @@ class _StudentNearbySessionsScreenState
                             ? 'Permission needed'
                             : 'Off',
                         active: _deviceStatus['bluetoothOn'] == true,
-                        onTap: _openBluetoothFlow,
+                        onTap: _submittingKey == null
+                            ? _openBluetoothFlow
+                            : null,
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -486,7 +489,9 @@ class _StudentNearbySessionsScreenState
                             ? 'On'
                             : 'Off',
                         active: _deviceStatus['locationOn'] == true,
-                        onTap: _openLocationFlow,
+                        onTap: _submittingKey == null
+                            ? _openLocationFlow
+                            : null,
                       ),
                     ),
                   ],
@@ -535,7 +540,9 @@ class _StudentNearbySessionsScreenState
                     ),
                     IconButton(
                       tooltip: 'Refresh and rescan',
-                      onPressed: _scanBusy ? null : _refresh,
+                      onPressed: _scanBusy || _submittingKey != null
+                          ? null
+                          : _refresh,
                       icon: const Icon(Icons.refresh_rounded),
                     ),
                   ],
@@ -604,7 +611,12 @@ class _StudentNearbySessionsScreenState
                             : _formatEndTime(endTime),
                         expired: expired,
                         isSubmitting: _submittingKey == entry.key,
-                        canMark: _scanning && recentlySeen && !expired,
+                        canMark:
+                            _submittingKey == null &&
+                            !_scanBusy &&
+                            _scanning &&
+                            recentlySeen &&
+                            !expired,
                         onMark: () => _markAttendance(entry.key, entry.value),
                       ),
                     );
@@ -619,7 +631,7 @@ class _StudentNearbySessionsScreenState
               width: double.infinity,
               height: 54,
               child: FilledButton.icon(
-                onPressed: _scanBusy
+                onPressed: _scanBusy || _submittingKey != null
                     ? null
                     : _scanning
                     ? _stopScanning
@@ -680,7 +692,7 @@ class _StatusTile extends StatelessWidget {
   final String title;
   final String detail;
   final bool active;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => Material(

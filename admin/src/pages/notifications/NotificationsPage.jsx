@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import PageHeader from "../../components/common/PageHeader";
 import Modal from "../../components/common/Modal";
@@ -17,7 +17,12 @@ export default function NotificationsPage() {
       type: "GENERAL",
       target: { scope: "INSTITUTION" },
     });
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState("");
+  const sendingRef = useRef(false);
+
   const load = async () => {
+    setError("");
     try {
       const r = await adminService.notifications.list({
         page: 1,
@@ -37,13 +42,20 @@ export default function NotificationsPage() {
   }, []);
   const submit = async (e) => {
     e.preventDefault();
+    if (sendingRef.current) return;
+    sendingRef.current = true;
+    setSending(true);
+    setSendError("");
     try {
       await adminService.notifications.send(form);
       setShow(false);
       setForm({ title: "", body: "", type: "GENERAL", target: { scope: "INSTITUTION" } });
-      load();
+      void load();
     } catch (e) {
-      setError(errorMessage(e));
+      setSendError(errorMessage(e));
+    } finally {
+      sendingRef.current = false;
+      setSending(false);
     }
   };
   return (
@@ -52,7 +64,14 @@ export default function NotificationsPage() {
         title="Notifications"
         description="Send institution-wide notifications and review delivery history."
         action={
-          <button className="btn-primary" onClick={() => setShow(true)}>
+          <button
+            className="btn-primary disabled:opacity-60"
+            disabled={sending}
+            onClick={() => {
+              setSendError("");
+              setShow(true);
+            }}
+          >
             <Plus size={17} />
             New notification
           </button>
@@ -80,59 +99,71 @@ export default function NotificationsPage() {
         )}
       </div>
       {show && (
-        <Modal title="Send notification" onClose={() => setShow(false)}>
-          <form className="space-y-4" onSubmit={submit}>
-            <label className="label">
-              Title
-              <input
-                className="input mt-1"
-                required
-                value={form.title}
-                onChange={(e) => setForm({ ...form, title: e.target.value })}
-              />
-            </label>
-            <label className="label">
-              Message
-              <textarea
-                className="input mt-1 min-h-28"
-                required
-                value={form.body}
-                onChange={(e) => setForm({ ...form, body: e.target.value })}
-              />
-            </label>
-            <label className="label">
-              Audience
-              <select
-                className="input mt-1"
-                value={form.target.scope}
-                onChange={(e) => {
-                  const scope = e.target.value;
-                  setForm({
-                    ...form,
-                    target: scope === "ROLE" ? { scope, role: "STUDENT" } : { scope },
-                  });
-                }}
-              >
-                <option value="INSTITUTION">Entire institution</option>
-                <option value="ROLE">By role</option>
-              </select>
-            </label>
-            {form.target.scope === "ROLE" && (
+        <Modal title="Send notification" closeDisabled={sending} onClose={() => setShow(false)}>
+          <form onSubmit={submit} aria-busy={sending}>
+            {sendError && (
+              <p className="mb-4 text-sm text-rose-700" role="alert">
+                {sendError}
+              </p>
+            )}
+            <fieldset disabled={sending} className="space-y-4">
               <label className="label">
-                Role
+                Title
+                <input
+                  className="input mt-1"
+                  required
+                  value={form.title}
+                  onChange={(e) => setForm({ ...form, title: e.target.value })}
+                />
+              </label>
+              <label className="label">
+                Message
+                <textarea
+                  className="input mt-1 min-h-28"
+                  required
+                  value={form.body}
+                  onChange={(e) => setForm({ ...form, body: e.target.value })}
+                />
+              </label>
+              <label className="label">
+                Audience
                 <select
                   className="input mt-1"
-                  value={form.target.role}
-                  onChange={(e) =>
-                    setForm({ ...form, target: { ...form.target, role: e.target.value } })
-                  }
+                  value={form.target.scope}
+                  onChange={(e) => {
+                    const scope = e.target.value;
+                    setForm({
+                      ...form,
+                      target: scope === "ROLE" ? { scope, role: "STUDENT" } : { scope },
+                    });
+                  }}
                 >
-                  <option>STUDENT</option>
-                  <option>TEACHER</option>
+                  <option value="INSTITUTION">Entire institution</option>
+                  <option value="ROLE">By role</option>
                 </select>
               </label>
-            )}
-            <button className="btn-primary w-full">Send notification</button>
+              {form.target.scope === "ROLE" && (
+                <label className="label">
+                  Role
+                  <select
+                    className="input mt-1"
+                    value={form.target.role}
+                    onChange={(e) =>
+                      setForm({ ...form, target: { ...form.target, role: e.target.value } })
+                    }
+                  >
+                    <option>STUDENT</option>
+                    <option>TEACHER</option>
+                  </select>
+                </label>
+              )}
+              <button
+                type="submit"
+                className="btn-primary w-full disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {sending ? "Sending…" : "Send notification"}
+              </button>
+            </fieldset>
           </form>
         </Modal>
       )}
