@@ -1,5 +1,6 @@
 
 import { Router } from "express";
+import { notificationsSchema } from "../students/student.validation.js";
 
 import * as controller from "./teacher.controller.js";
 
@@ -35,6 +36,8 @@ const router = Router();
 // TEACHER AUTHORIZATION
 
 router.use(authenticate, authorizeRoles("TEACHER"));
+
+router.get("/notifications", validate(notificationsSchema, "query"), controller.notifications);
 
 
 // TEACHER DASHBOARD

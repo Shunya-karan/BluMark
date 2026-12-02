@@ -188,18 +188,7 @@ export function findStudyMaterial(institutionId, classIds, materialId) {
   });
 }
 
-export function findNotifications({ institutionId, recipientId, unread, skip, take }) {
-  return prisma.notification.findMany({
-    where: { institutionId, recipientId, ...(unread ? { readAt: null } : {}) },
-    orderBy: { createdAt: "desc" },
-    skip, take,
-    select: { id: true, title: true, body: true, type: true, readAt: true, createdAt: true },
-  });
-}
-
-export function countNotifications({ institutionId, recipientId, unread }) {
-  return prisma.notification.count({ where: { institutionId, recipientId, ...(unread ? { readAt: null } : {}) } });
-}
+export { findNotifications } from "../../repositories/notificationInbox.repository.js";
 
 export function findNotification(institutionId, recipientId, id) {
   return prisma.notification.findFirst({

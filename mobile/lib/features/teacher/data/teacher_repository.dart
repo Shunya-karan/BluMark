@@ -12,6 +12,11 @@ class TeacherRepository {
     return token;
   }
 
+  Future<Map<String, dynamic>> getNotifications(int page) async {
+    final token = await _getToken();
+    return _remote.getNotifications(token, page);
+  }
+
   Future<Map<String, dynamic>> getDashboardSummary() async {
     final token = await _getToken();
     return _remote.getDashboardSummary(token);
@@ -53,7 +58,8 @@ class TeacherRepository {
   }
 
   Future<Map<String, dynamic>> getSessionAttendanceRoster(
-      String sessionId) async {
+    String sessionId,
+  ) async {
     final token = await _getToken();
     final data = await _remote.getSessionAttendanceRoster(token, sessionId);
     final students = data['students'];
@@ -77,13 +83,15 @@ class TeacherRepository {
   }
 
   Future<Map<String, dynamic>> createAttendanceSession(
-      Map<String, dynamic> data) async {
+    Map<String, dynamic> data,
+  ) async {
     final token = await _getToken();
     return _remote.createAttendanceSession(token, data);
   }
 
   Future<Map<String, dynamic>> getLiveAttendanceSession(
-      String sessionId) async {
+    String sessionId,
+  ) async {
     final token = await _getToken();
     return _remote.getLiveAttendanceSession(token, sessionId);
   }
@@ -151,9 +159,6 @@ class TeacherRepository {
     String? phone,
   }) async {
     final token = await _getToken();
-    return _remote.updateProfile(token, {
-      'fullName': fullName,
-      'phone': phone,
-    });
+    return _remote.updateProfile(token, {'fullName': fullName, 'phone': phone});
   }
 }

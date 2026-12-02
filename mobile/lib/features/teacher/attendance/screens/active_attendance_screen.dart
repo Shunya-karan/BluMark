@@ -1073,7 +1073,10 @@ class _ActiveAttendanceScreenState
     );
   }
 
-  Future<bool> _saveAttendance(String sessionId) async {
+  Future<bool> _saveAttendance(
+    String sessionId, {
+    bool showSuccess = true,
+  }) async {
     if (_localSelections.isEmpty) {
       return true;
     }
@@ -1121,13 +1124,14 @@ class _ActiveAttendanceScreenState
         );
       }
 
+      if (!mounted) return true;
       // Refresh providers
       setState(() => _hasLoadedInitial = false);
       ref.invalidate(teacherSessionRosterProvider(sessionId));
       ref.invalidate(teacherAttendanceHistoryProvider);
       ref.invalidate(teacherDashboardSummaryProvider);
 
-      if (mounted) {
+      if (showSuccess) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Attendance saved successfully!')),
         );
@@ -1149,11 +1153,20 @@ class _ActiveAttendanceScreenState
   }
 
   Future<void> _confirmEndSession(String sessionId) async {
+    final session = ref
+        .read(teacherSessionRosterProvider(sessionId))
+        .valueOrNull?['session'];
+    final automaticAbsences =
+        session is Map && session['rosterCaptured'] == true;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('End session?'),
-        content: const Text('Save attendance and end this session?'),
+        content: Text(
+          automaticAbsences
+              ? 'Your selections will be saved. Students who are still unmarked will be marked absent automatically.'
+              : 'Save attendance and end this session?',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -1167,7 +1180,7 @@ class _ActiveAttendanceScreenState
       ),
     );
     if (confirmed == true && mounted) {
-      final saved = await _saveAttendance(sessionId);
+      final saved = await _saveAttendance(sessionId, showSuccess: false);
       if (saved && mounted) await _endSession(sessionId);
     }
   }
@@ -1187,29 +1200,32 @@ class _ActiveAttendanceScreenState
           bleStopError = error.toString();
         }
       }
-      if (mounted) {
-        setState(
-          () => _bleState = bleStopError == null
-              ? 'Session ended — Bluetooth is stopped'
-              : 'Session ended, but Bluetooth could not be stopped: $bleStopError',
-        );
-      }
-
+      if (!mounted) return;
       ref.invalidate(teacherSessionRosterProvider(sessionId));
       ref.invalidate(teacherAttendanceHistoryProvider);
       ref.invalidate(teacherDashboardSummaryProvider);
 
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              bleStopError == null
-                  ? 'Session ended successfully'
-                  : 'Session ended, but BLE stop failed: $bleStopError',
-            ),
-            backgroundColor: bleStopError == null ? null : AppColors.error,
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            bleStopError == null
+                ? 'Session ended successfully'
+                : 'Session ended, but BLE stop failed: $bleStopError',
           ),
-        );
+          backgroundColor: bleStopError == null ? null : AppColors.error,
+        ),
+      );
+      if (ModalRoute.of(context)?.isCurrent == true) {
+        final navigator = Navigator.of(context);
+        if (navigator.canPop()) {
+          navigator.pop();
+        } else {
+          context.go(
+            widget.fromHistory
+                ? '/teacher/attendance/history'
+                : '/teacher/attendance',
+          );
+        }
       }
     } catch (e) {
       if (mounted) {

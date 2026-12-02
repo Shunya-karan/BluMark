@@ -248,15 +248,7 @@ export async function getStudyMaterialDownload(user, materialId) {
   return { downloadUrl: await getStudyMaterialSignedUrl(material.storageKey) };
 }
 
-export async function getNotifications(user, query) {
-  const { page, limit, unread } = query;
-  const args = { institutionId: user.institutionId, recipientId: user.id, unread: unread === "true" };
-  const [total, notifications] = await Promise.all([
-    repository.countNotifications(args),
-    repository.findNotifications({ ...args, skip: (page - 1) * limit, take: limit }),
-  ]);
-  return { notifications, pagination: pagination(page, limit, total) };
-}
+export { listNotificationInbox as getNotifications } from "../../repositories/notificationInbox.repository.js";
 
 export async function getNotification(user, notificationId) {
   const notification = await repository.findNotification(user.institutionId, user.id, notificationId);

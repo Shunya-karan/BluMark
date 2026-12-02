@@ -1,5 +1,6 @@
 import 'package:blumark/features/teacher/attendance/screens/active_attendance_screen.dart';
 import 'package:blumark/features/teacher/providers/teacher_providers.dart';
+import 'package:blumark/features/teacher/data/teacher_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:blumark/core/theme/app_theme.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -72,4 +73,84 @@ void main() {
     expect(find.text('Test Student'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('Save and end pops only after both operations succeed', (
+    tester,
+  ) async {
+    final repository = _AttendanceRepository();
+    final router = GoRouter(
+      initialLocation: '/history',
+      routes: [
+        GoRoute(
+          path: '/history',
+          builder: (context, state) => Scaffold(
+            body: TextButton(
+              onPressed: () => context.push('/active/test'),
+              child: const Text('History list'),
+            ),
+          ),
+        ),
+        GoRoute(
+          path: '/active/:sessionId',
+          builder: (_, _) => const ActiveAttendanceScreen(fromHistory: true),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          teacherRepositoryProvider.overrideWithValue(repository),
+          teacherSessionRosterProvider('test').overrideWith(
+            (ref) async => {
+              'session': {'status': 'ACTIVE', 'rosterCaptured': true},
+              'roster': [
+                {
+                  'student': {'id': 'student', 'fullName': 'Test Student'},
+                  'attendance': {'status': 'PRESENT', 'id': 'record'},
+                },
+              ],
+            },
+          ),
+        ],
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.tap(find.text('History list'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Save Attendance'));
+    await tester.pumpAndSettle();
+    expect(find.text('End Session'), findsOneWidget);
+    expect(repository.operations, ['save']);
+
+    await tester.tap(find.text('End'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('marked absent automatically'), findsOneWidget);
+    await tester.tap(find.text('Save and end'));
+    await tester.pumpAndSettle();
+
+    expect(repository.operations, ['save', 'save', 'end']);
+    expect(find.text('History list'), findsOneWidget);
+    expect(find.text('End Session'), findsNothing);
+  });
+}
+
+class _AttendanceRepository extends Fake implements TeacherRepository {
+  final operations = <String>[];
+
+  @override
+  Future<Map<String, dynamic>> bulkUpdateAttendance({
+    required String sessionId,
+    required List<Map<String, dynamic>> records,
+  }) async {
+    operations.add('save');
+    return {};
+  }
+
+  @override
+  Future<Map<String, dynamic>> endAttendanceSession(String sessionId) async {
+    operations.add('end');
+    return {};
+  }
 }

@@ -550,3 +550,7 @@ export const getTeacherStudyMaterialDownloadUrl = catchAsync(
     );
   },
 );
+export const notifications = catchAsync(async (req, res) => {
+  const data = await service.getNotifications(req.user, req.query);
+  return sendResponse(res, 200, "Notifications retrieved successfully", data);
+});

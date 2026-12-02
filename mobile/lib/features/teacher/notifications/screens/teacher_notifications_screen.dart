@@ -1,92 +1,115 @@
 import 'package:blumark/core/widgets/phone_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../core/network/api_client.dart';
-import '../../../../core/storage/secure_storage_service.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../providers/teacher_providers.dart';
 
-final teacherNotificationsProvider = FutureProvider.autoDispose((ref) async {
-  final storage = SecureStorageService();
-  final token = await storage.getAccessToken();
-  final apiClient = ApiClient();
-  final response = await apiClient.get(
-    '/api/v1/teacher/notifications',
-    accessToken: token,
-  );
-  return response;
-});
+final teacherNotificationsProvider = FutureProvider.autoDispose
+    .family<Map<String, dynamic>, int>((ref, page) {
+      return ref.watch(teacherRepositoryProvider).getNotifications(page);
+    });
 
-class TeacherNotificationsScreen extends ConsumerWidget {
+class TeacherNotificationsScreen extends ConsumerStatefulWidget {
   const TeacherNotificationsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final notificationsAsync = ref.watch(teacherNotificationsProvider);
+  ConsumerState<TeacherNotificationsScreen> createState() =>
+      _TeacherNotificationsScreenState();
+}
+
+class _TeacherNotificationsScreenState
+    extends ConsumerState<TeacherNotificationsScreen> {
+  int _page = 1;
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = teacherNotificationsProvider(_page);
+    final inbox = ref.watch(provider);
+    final totalPages =
+        (inbox.valueOrNull?['pagination'] as Map?)?['totalPages'] as int? ?? 1;
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: const Text(
-          'Notifications',
-          style: TextStyle(fontWeight: FontWeight.w700),
-        ),
-      ),
+      appBar: AppBar(title: const Text('Notifications')),
       body: RefreshIndicator(
-        onRefresh: () async {
-          ref.invalidate(teacherNotificationsProvider);
-        },
-        child: notificationsAsync.when(
-          data: (safeData) {
-            final notifications =
-                safeData['notifications'] as List<dynamic>? ?? [];
+        onRefresh: () => ref.refresh(provider.future),
+        child: inbox.when(
+          data: (data) {
+            final notifications = data['notifications'] as List<dynamic>;
             if (notifications.isEmpty) {
-              return _buildEmptyState();
+              return ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: pageInsets(context),
+                children: const [
+                  SizedBox(height: 48),
+                  Text('No notifications yet', textAlign: TextAlign.center),
+                ],
+              );
             }
             return ListView.separated(
+              key: ValueKey(_page),
+              physics: const AlwaysScrollableScrollPhysics(),
               padding: pageInsets(context),
               itemCount: notifications.length,
-              separatorBuilder: (context, index) => const Divider(height: 32),
+              separatorBuilder: (_, _) => const Divider(),
               itemBuilder: (context, index) {
-                final notif = notifications[index];
+                final notification = notifications[index];
                 return ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: const CircleAvatar(
                     backgroundColor: AppColors.lightBlue,
                     child: Icon(
-                      Icons.notifications_active_rounded,
+                      Icons.notifications_outlined,
                       color: AppColors.primary,
                     ),
                   ),
                   title: Text(
-                    notif['title'] ?? 'Notification',
-                    style: const TextStyle(fontWeight: FontWeight.bold),
+                    notification['title'] ?? 'Notification',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
-                  subtitle: Text(notif['message'] ?? ''),
+                  subtitle: Text(notification['body'] ?? ''),
                 );
               },
             );
           },
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, _) =>
-              _buildEmptyState(), // Fallback if endpoint is missing
+          error: (error, _) => ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: pageInsets(context),
+            children: [
+              const SizedBox(height: 48),
+              const Text(
+                'Could not load notifications.',
+                textAlign: TextAlign.center,
+              ),
+              Text(error.toString(), textAlign: TextAlign.center),
+              TextButton(
+                onPressed: () => ref.invalidate(provider),
+                child: const Text('Retry'),
+              ),
+            ],
+          ),
         ),
       ),
-    );
-  }
-
-  Widget _buildEmptyState() {
-    return const Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.notifications_off_outlined, size: 64, color: Colors.grey),
-          SizedBox(height: 16),
-          Text(
-            'No new notifications',
-            style: TextStyle(fontSize: 18, color: Colors.grey),
-          ),
-        ],
-      ),
+      bottomNavigationBar: _page > 1 || totalPages > 1
+          ? SafeArea(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  TextButton(
+                    onPressed: _page > 1 ? () => setState(() => _page--) : null,
+                    child: const Text('Previous'),
+                  ),
+                  TextButton(
+                    onPressed: _page < totalPages
+                        ? () => setState(() => _page++)
+                        : null,
+                    child: const Text('Next'),
+                  ),
+                ],
+              ),
+            )
+          : null,
     );
   }
 }

@@ -59,6 +59,15 @@ export const teacherOpenApi = {
     },
   ],
   paths: {
+    "/api/v1/teacher/notifications": {
+      get: protectedOperation("List notifications for the signed-in teacher", {
+        parameters: [
+          { name: "page", in: "query", schema: { type: "integer", minimum: 1, default: 1 } },
+          { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 100, default: 20 } },
+          { name: "unread", in: "query", schema: { type: "string", enum: ["true", "false"] } },
+        ],
+      }),
+    },
     "/api/v1/teacher/dashboard": {
       get: protectedOperation("Get the authenticated teacher's dashboard"),
     },

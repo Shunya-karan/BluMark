@@ -1240,3 +1240,5 @@ export async function getTeacherStudyMaterialDownloadUrl(user, materialId) {
     expiresIn: Number(process.env.AWS_S3_SIGNED_URL_EXPIRY || 300),
   };
 }
+
+export { listNotificationInbox as getNotifications } from "../../repositories/notificationInbox.repository.js";
