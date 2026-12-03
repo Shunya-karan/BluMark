@@ -3,9 +3,9 @@ import express from "express";
 import request from "supertest";
 
 const db = vi.hoisted(() => ({
-  timetableSlot: { findMany: vi.fn(), findFirst: vi.fn(), create: vi.fn() },
-  classSubject: { findFirst: vi.fn() },
-  auditLog: { create: vi.fn() },
+  timetableSlot: { findMany: vi.fn(), findFirst: vi.fn(), create: vi.fn(), createMany: vi.fn() },
+  classSubject: { findFirst: vi.fn(), findMany: vi.fn() },
+  auditLog: { create: vi.fn(), createMany: vi.fn() },
   $queryRaw: vi.fn(),
   $transaction: vi.fn(),
 }));
@@ -34,9 +34,8 @@ describe("admin timetable", () => {
   });
   it("rejects assignments belonging to another class", async () => {
     db.$transaction.mockImplementation((callback) => callback(db));
-    db.classSubject.findFirst.mockResolvedValue({ classId: "class", teacherId: "teacher" });
-    db.timetableSlot.findFirst.mockResolvedValue(null);
-    db.timetableSlot.create.mockResolvedValue({ id: "slot" });
+    db.classSubject.findMany.mockResolvedValue([]);
+    db.timetableSlot.findMany.mockResolvedValue([]);
     const response = await request(app).post("/timetable/bulk").send({
       classId: "c1812b09-f283-4dc7-a802-90928fed6e48",
       slots: [body, { ...body, weekday: 2 }],
@@ -46,14 +45,26 @@ describe("admin timetable", () => {
 
   it("rejects a later conflicting slot within the transaction", async () => {
     db.$transaction.mockImplementation((callback) => callback(db));
-    db.classSubject.findFirst.mockResolvedValue({ classId: "c1812b09-f283-4dc7-a802-90928fed6e48", teacherId: "teacher" });
-    db.timetableSlot.findFirst.mockReset().mockResolvedValueOnce(null).mockResolvedValueOnce({ id: "slot" });
-    db.timetableSlot.create.mockResolvedValue({ id: "slot" });
+    db.classSubject.findMany.mockResolvedValue([{ id: assignment, teacherId: "teacher" }]);
+    db.timetableSlot.findMany.mockResolvedValue([]);
     const response = await request(app).post("/timetable/bulk").send({
       classId: "c1812b09-f283-4dc7-a802-90928fed6e48", slots: [body, body],
     });
     expect(response.status).toBe(409);
     expect(response.body.message).toContain("Slot 2");
+  });
+
+  it("inserts a valid batch using bulk writes", async () => {
+    db.$transaction.mockImplementation((callback) => callback(db));
+    db.classSubject.findMany.mockResolvedValue([{ id: assignment, teacherId: "teacher" }]);
+    db.timetableSlot.findMany.mockResolvedValue([]);
+    const response = await request(app).post("/timetable/bulk").send({
+      classId: "c1812b09-f283-4dc7-a802-90928fed6e48",
+      slots: [body, { ...body, weekday: 2 }],
+    });
+    expect(response.status).toBe(201);
+    expect(db.timetableSlot.createMany.mock.calls.at(-1)[0].data).toHaveLength(2);
+    expect(db.auditLog.createMany.mock.calls.at(-1)[0].data).toHaveLength(2);
   });
 
   it("creates a slot for a verified assignment", async () => {

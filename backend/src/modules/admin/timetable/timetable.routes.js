@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import prisma from "../../../config/prisma.js";
 import authenticate from "../../../middleware/authenticate.js";
@@ -88,19 +89,62 @@ async function saveSlot(req, res) {
 
 const bulkSchema = z.object({ classId: uuid, slots: z.array(slotSchema).min(1).max(100) }).strict();
 router.post("/timetable/bulk", validate(bulkSchema), catchAsync(async (req, res) => {
+  const { institutionId, id: adminId } = req.user;
+  const { classId, slots: inputs } = req.body;
   const slots = await prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT id FROM institutions WHERE id = ${req.user.institutionId}::uuid FOR UPDATE`;
-    const created = [];
-    for (const [index, input] of req.body.slots.entries()) {
-      try {
-        created.push(await writeSlot(tx, req.user, input, null, req.body.classId));
-      } catch (error) {
-        if (error instanceof AppError) error.message = `Slot ${index + 1}: ${error.message}`;
-        throw error;
-      }
+    await tx.$queryRaw`SELECT id FROM institutions WHERE id = ${institutionId}::uuid FOR UPDATE`;
+
+    const assignments = await tx.classSubject.findMany({
+      where: {
+        id: { in: [...new Set(inputs.map((slot) => slot.classSubjectId))] },
+        institutionId, classId,
+        schoolClass: { isActive: true },
+        subject: { isActive: true },
+        teacher: { isActive: true, role: "TEACHER" },
+      },
+      select: { id: true, teacherId: true },
+    });
+    const assignmentsById = new Map(assignments.map((assignment) => [assignment.id, assignment]));
+    const teacherIds = [...new Set(assignments.map((assignment) => assignment.teacherId))];
+    const existingSlots = await tx.timetableSlot.findMany({
+      where: {
+        institutionId, isActive: true,
+        weekday: { in: [...new Set(inputs.map((slot) => slot.weekday))] },
+        classSubject: { OR: [{ classId }, { teacherId: { in: teacherIds } }] },
+      },
+      select: { weekday: true, startTime: true, endTime: true, classSubject: { select: { classId: true, teacherId: true } } },
+    });
+    const planned = [];
+    for (const [index, input] of inputs.entries()) {
+      const assignment = assignmentsById.get(input.classSubjectId);
+      if (!assignment) throw new AppError(`Slot ${index + 1}: Active class and teacher assignment not found for this class.`, 404);
+
+      const startTime = asTime(input.startTime);
+      const endTime = asTime(input.endTime);
+      const conflict = [...existingSlots, ...planned].some((other) =>
+        other.weekday === input.weekday &&
+        other.startTime < endTime && other.endTime > startTime &&
+        (other.classSubject.classId === classId || other.classSubject.teacherId === assignment.teacherId),
+      );
+      if (conflict) throw new AppError(`Slot ${index + 1}: The class or teacher already has a timetable slot during this time.`, 409);
+
+      planned.push({
+        id: randomUUID(), institutionId, classSubjectId: input.classSubjectId,
+        weekday: input.weekday, startTime, endTime, room: input.room || null,
+        classSubject: { classId, teacherId: assignment.teacherId },
+      });
     }
-    return created;
-  });
+
+    const records = planned.map(({ classSubject, ...slot }) => slot);
+    await tx.timetableSlot.createMany({ data: records });
+    await tx.auditLog.createMany({
+      data: records.map((slot) => ({
+        institutionId, actorId: adminId, action: "TIMETABLE_CREATED",
+        entityType: "TIMETABLE_SLOT", entityId: slot.id, details: {},
+      })),
+    });
+    return records;
+  }, { timeout: 30000, maxWait: 10000 });
   return sendResponse(res, 201, "Timetable slots saved", { slots });
 }));
 
