@@ -21,6 +21,13 @@ const deviceSelect = {
       studentDetails: {
         select: { studentNumber: true },
       },
+      enrollments: {
+        where: { isActive: true },
+        orderBy: { enrolledAt: "desc" },
+        select: {
+          schoolClass: { select: { name: true, division: true } },
+        },
+      },
     },
   },
   reviewer: {
@@ -51,6 +58,13 @@ const replacementSelect = {
       isActive: true,
       studentDetails: {
         select: { studentNumber: true },
+      },
+      enrollments: {
+        where: { isActive: true },
+        orderBy: { enrolledAt: "desc" },
+        select: {
+          schoolClass: { select: { name: true, division: true } },
+        },
       },
     },
   },

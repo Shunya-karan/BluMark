@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/config/app_role.dart';
 import '../../../../core/network/api_client.dart';
+import '../../../../core/network/api_exception.dart';
 import '../../../../core/storage/secure_storage_service.dart';
 import '../../data/datasources/auth_remote_data_source.dart';
 import '../../data/repositories/auth_repository.dart';
@@ -21,12 +22,14 @@ class AuthState {
     this.user,
     this.message,
     this.redirecting = false,
+    this.deviceSetup,
   });
 
   final AuthStatus status;
   final AuthUser? user;
   final String? message;
   final bool redirecting;
+  final String? deviceSetup;
 
   AuthState copyWith({
     AuthStatus? status,
@@ -39,6 +42,7 @@ class AuthState {
       user: user ?? this.user,
       message: message ?? this.message,
       redirecting: redirecting ?? this.redirecting,
+      deviceSetup: deviceSetup,
     );
   }
 }
@@ -106,7 +110,11 @@ class AuthController extends StateNotifier<AuthState> {
       );
       return true;
     } catch (e) {
-      state = AuthState(AuthStatus.error, message: _friendly(e));
+      state = AuthState(
+        AuthStatus.error,
+        message: _friendly(e),
+        deviceSetup: e is ApiException ? e.deviceSetup : null,
+      );
       return false;
     }
   }

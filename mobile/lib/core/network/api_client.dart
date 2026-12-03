@@ -135,7 +135,13 @@ class ApiClient {
                 'Unable to reach the server. Check your connection and try again.',
               _ => 'Something went wrong. Please try again.',
             };
-      throw ApiException(message, statusCode: error.response?.statusCode);
+      final details = data is Map ? data['details'] : null;
+      final deviceSetup = details is Map ? details['deviceSetup'] : null;
+      throw ApiException(
+        message,
+        statusCode: error.response?.statusCode,
+        deviceSetup: deviceSetup is String ? deviceSetup : null,
+      );
     }
   }
 

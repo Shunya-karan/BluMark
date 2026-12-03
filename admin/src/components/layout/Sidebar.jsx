@@ -17,6 +17,7 @@ import {
   UserRoundCog,
 } from "lucide-react";
 import { NavLink } from "react-router-dom";
+import { usePendingDevices } from "../../hooks/usePendingDevices";
 import { useAuth } from "../../hooks/useAuth";
 const nav = [
   { to: "/", icon: LayoutDashboard, label: "Overview" },
@@ -35,6 +36,7 @@ const nav = [
 ];
 export default function Sidebar({ collapsed, toggle }) {
   const { signOut } = useAuth();
+  const { registrations, replacements } = usePendingDevices();
   const [signOutError, setSignOutError] = useState(false);
   return (
     <aside
@@ -62,7 +64,14 @@ export default function Sidebar({ collapsed, toggle }) {
               `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition ${isActive ? "bg-white/15 text-white" : "text-emerald-50/70 hover:bg-white/10 hover:text-white"}`
             }
           >
-            <Icon size={19} />
+            <span className="relative inline-flex">
+              <Icon size={19} />
+              {to === "/devices" && (registrations > 0 || replacements > 0) && (
+                <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-ink">
+                  <span className="sr-only">Pending device requests</span>
+                </span>
+              )}
+            </span>
             {!collapsed && <span>{label}</span>}
           </NavLink>
         ))}
@@ -85,7 +94,11 @@ export default function Sidebar({ collapsed, toggle }) {
           <LogOut size={19} />
           {!collapsed && "Sign out"}
         </button>
-        {signOutError && <p className="px-3 text-xs text-rose-200" role="alert">Could not sign out. Try again.</p>}
+        {signOutError && (
+          <p className="px-3 text-xs text-rose-200" role="alert">
+            Could not sign out. Try again.
+          </p>
+        )}
         <button
           onClick={toggle}
           className="mt-2 flex w-full items-center justify-center rounded-xl p-2 text-emerald-100 hover:bg-white/10"

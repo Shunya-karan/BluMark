@@ -1,8 +1,12 @@
 import prisma from "../../config/prisma.js";
 import AppError from "../../utils/AppError.js";
 
-export function deviceMismatch() {
-  return new AppError("This device is not registered for this user.", 403);
+export function deviceMismatch(deviceSetup) {
+  return new AppError(
+    "This device is not registered for this user.",
+    403,
+    deviceSetup ? { deviceSetup } : undefined,
+  );
 }
 
 export async function verifyStudentDevice(profile, identifier, db = prisma) {
@@ -25,11 +29,16 @@ export async function verifyStudentDevice(profile, identifier, db = prisma) {
   const pending = devices.find((device) => device.profileId === profile.id && device.status === "PENDING");
   const registered = active ?? pending;
   const thisDevice = devices.find((device) => device.deviceIdentifier === identifier);
-  if (
-    (registered && registered.deviceIdentifier !== identifier) ||
-    (thisDevice && (thisDevice.profileId !== profile.id || thisDevice.status === "REVOKED"))
-  ) {
-    throw deviceMismatch();
+  if (thisDevice && thisDevice.profileId !== profile.id) {
+    throw new AppError("This device is already registered to another student.", 403, {
+      deviceSetup: "deviceOwnedByAnotherStudent",
+    });
+  }
+  if (thisDevice?.status === "REVOKED") {
+    throw deviceMismatch("unavailable");
+  }
+  if (registered && registered.deviceIdentifier !== identifier) {
+    throw deviceMismatch(active ? "replacement" : "pendingElsewhere");
   }
   return active?.deviceIdentifier === identifier ? active.id : null;
 }

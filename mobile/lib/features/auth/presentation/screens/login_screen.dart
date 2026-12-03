@@ -7,6 +7,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/auth_header.dart';
 import '../../../../core/widgets/background_orbs.dart';
 import '../providers/auth_provider.dart';
+import '../../../student/device/screens/student_device_setup_screen.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key, this.role});
@@ -24,7 +25,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   bool _obscurePassword = true;
   bool _isSubmitting = false;
-  bool _requestingReplacement = false;
   String? _localErrorMessage;
 
   @override
@@ -45,10 +45,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final isRoleTeacher = effectiveRole == 'TEACHER';
     final accentColor = isRoleTeacher ? AppColors.teal : AppColors.primary;
 
-    final isBusy =
-        _requestingReplacement ||
-        _isSubmitting ||
-        authState.status == AuthStatus.loading;
+    final isBusy = _isSubmitting || authState.status == AuthStatus.loading;
 
     final errorMessage = _localErrorMessage ?? authState.message;
 
@@ -161,17 +158,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         ),
                         if (errorMessage != null)
                           _ErrorMessageBox(message: errorMessage),
-                        if (!isRoleTeacher &&
-                            errorMessage ==
-                                'This device is not registered for this user.')
-                          TextButton(
-                            onPressed: isBusy ? null : _requestReplacement,
-                            child: Text(
-                              _requestingReplacement
-                                  ? 'Sending request…'
-                                  : 'Request device replacement',
-                            ),
-                          ),
                         const SizedBox(height: 12),
                         Align(
                           alignment: Alignment.centerRight,
@@ -241,62 +227,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     );
   }
 
-  Future<void> _requestReplacement() async {
-    if (_requestingReplacement || !_formKey.currentState!.validate()) return;
-
-    var reason = '';
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Request device replacement'),
-        content: TextField(
-          onChanged: (value) => reason = value.trim(),
-          maxLength: 500,
-          decoration: const InputDecoration(labelText: 'Reason'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () {
-              if (reason.length >= 3) Navigator.pop(dialogContext, true);
-            },
-            child: const Text('Submit request'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-
-    setState(() => _requestingReplacement = true);
-    try {
-      await ref
-          .read(authRepositoryProvider)
-          .requestDeviceReplacement(
-            _emailController.text.trim(),
-            _passwordController.text,
-            reason,
-          );
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Request sent. Sign in after your administrator approves this device.',
-          ),
-        ),
-      );
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(error.toString())));
-    } finally {
-      if (mounted) setState(() => _requestingReplacement = false);
-    }
-  }
-
   Future<void> _handleLogin(bool currentlyBusy) async {
     if (currentlyBusy || _isSubmitting) return;
 
@@ -323,6 +253,33 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
       if (!success) {
         final authState = ref.read(authProvider);
+        final deviceSetup =
+            authState.deviceSetup ??
+            (authState.message == 'This device is not registered for this user.'
+                ? 'replacement'
+                : null);
+        if (_effectiveRole == 'STUDENT' && deviceSetup != null) {
+          final email = _emailController.text.trim();
+          final password = _passwordController.text;
+          final repository = ref.read(authRepositoryProvider);
+          await Navigator.of(context).push<void>(
+            MaterialPageRoute(
+              builder: (_) => StudentDeviceSetupScreen(
+                mismatch: deviceSetup,
+                requestReplacement: deviceSetup == 'replacement'
+                    ? (reason) => repository.requestDeviceReplacement(
+                        email,
+                        password,
+                        reason,
+                      )
+                    : null,
+              ),
+            ),
+          );
+          if (!mounted) return;
+          ref.read(authProvider.notifier).clearMessage();
+          return;
+        }
         setState(() {
           _isSubmitting = false;
           _localErrorMessage = authState.message;

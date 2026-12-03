@@ -20,6 +20,7 @@ import '../features/teacher/notifications/screens/teacher_notifications_screen.d
 import '../features/teacher/profile/screens/teacher_profile_screen.dart';
 import '../features/teacher/profile/screens/edit_teacher_profile_screen.dart';
 import '../features/student/device/screens/device_information_screen.dart';
+import '../features/student/device/screens/student_device_setup_screen.dart';
 import '../features/student/notifications/screens/notifications_screen.dart';
 import '../features/student/presentation/student_shell.dart';
 import '../features/student/subjects/screens/subjects_screen.dart';
@@ -61,6 +62,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/change-password',
         builder: (context, state) => const ChangePasswordScreen(),
+      ),
+
+      GoRoute(
+        path: '/student/device-setup',
+        builder: (context, state) => const StudentDeviceSetupScreen(),
       ),
 
       // Student Routes
@@ -221,6 +227,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         }
 
         final homePath = appRole.homePath;
+        const deviceSetupPath = '/student/device-setup';
+        if (appRole == AppRole.student && !user.attendanceDeviceApproved) {
+          return path == deviceSetupPath ? null : deviceSetupPath;
+        }
+        if (path == deviceSetupPath) return homePath;
 
         if (path == '/splash' || isPublic || path == '/change-password') {
           return homePath;

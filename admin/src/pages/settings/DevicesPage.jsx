@@ -49,6 +49,7 @@ export default function DevicesPage() {
       if (action.kind === "approve") await api.approve(action.id);
       else await api[action.kind](action.id, { reason: reason.trim() });
       setAction(null);
+      window.dispatchEvent(new Event("bluemark:devices-changed"));
       setReason("");
       await load();
     } catch (e) {
@@ -96,6 +97,25 @@ export default function DevicesPage() {
             rows={rows}
             columns={[
               { label: "Student", render: (r) => (r.student || r.requester)?.fullName },
+              {
+                label: "Student ID",
+                render: (r) => (r.student || r.requester)?.studentDetails?.studentNumber || "—",
+              },
+              {
+                label: "Class",
+                render: (r) => {
+                  const enrollments = (r.student || r.requester)?.enrollments || [];
+                  return (
+                    enrollments
+                      .map(({ schoolClass }) =>
+                        schoolClass.division
+                          ? `${schoolClass.name} (${schoolClass.division})`
+                          : schoolClass.name
+                      )
+                      .join(", ") || "—"
+                  );
+                },
+              },
               {
                 label: "Identifier",
                 render: (r) => r.deviceIdentifier || r.requestedDeviceIdentifier,
@@ -158,6 +178,20 @@ export default function DevicesPage() {
         <Modal title="Device details" onClose={() => setDetail(null)}>
           <div className="space-y-2 text-sm">
             <p>Student: {(detail.student || detail.requester)?.fullName || "—"}</p>
+            <p>
+              Student ID:{" "}
+              {(detail.student || detail.requester)?.studentDetails?.studentNumber || "—"}
+            </p>
+            <p>
+              Class:{" "}
+              {(detail.student || detail.requester)?.enrollments
+                ?.map(({ schoolClass }) =>
+                  schoolClass.division
+                    ? `${schoolClass.name} (${schoolClass.division})`
+                    : schoolClass.name
+                )
+                .join(", ") || "—"}
+            </p>
             <p>Status: {detail.status}</p>
             <p>Identifier: {detail.deviceIdentifier || detail.requestedDeviceIdentifier}</p>
             <p>Reason: {detail.reason || detail.rejectionReason || "—"}</p>

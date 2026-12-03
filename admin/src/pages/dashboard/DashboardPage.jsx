@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { Activity, CalendarCheck, GraduationCap, UserRoundCheck, Users } from "lucide-react";
+import { Link } from "react-router-dom";
+import { usePendingDevices } from "../../hooks/usePendingDevices";
 import PageHeader from "../../components/common/PageHeader";
 import { Loading, ErrorState } from "../../components/common/DataState";
 import AttendanceChart from "../../components/charts/AttendanceChart";
@@ -21,6 +23,7 @@ const Stat = ({ label, value, icon: Icon, tone }) => (
 );
 export default function DashboardPage() {
   const [data, setData] = useState();
+  const pendingDevices = usePendingDevices();
   const [error, setError] = useState("");
   useEffect(() => {
     dashboardService
@@ -37,6 +40,30 @@ export default function DashboardPage() {
         title={`Good day, ${data.administrator.fullName.split(" ")[0]}`}
         description={`${data.institution.name} · live institution snapshot`}
       />
+      {(pendingDevices.registrations > 0 || pendingDevices.replacements > 0) && (
+        <Link
+          to="/devices"
+          className="card mb-5 flex items-center gap-3 border border-amber-200 bg-amber-50 text-amber-900"
+        >
+          <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-red-500" />
+          <span className="flex-1 text-sm font-medium">
+            {pendingDevices.registrations > 0 &&
+              `${pendingDevices.registrations} new device registration${pendingDevices.registrations === 1 ? "" : "s"} awaiting approval`}
+            {pendingDevices.registrations > 0 && pendingDevices.replacements > 0 && " · "}
+            {pendingDevices.replacements > 0 &&
+              `${pendingDevices.replacements} device replacement request${pendingDevices.replacements === 1 ? "" : "s"} awaiting approval`}
+          </span>
+          <span className="text-sm font-semibold">Review</span>
+        </Link>
+      )}
+      {pendingDevices.error && (
+        <p className="mb-4 text-sm text-amber-700" role="status">
+          Could not refresh device requests.{" "}
+          <button onClick={pendingDevices.refresh} className="underline">
+            Retry
+          </button>
+        </p>
+      )}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat
           label="Total students"
@@ -80,8 +107,11 @@ export default function DashboardPage() {
               ["Active sessions", s.sessions.active],
               ["Total classes", s.academics.classes],
               ["Subjects", s.academics.subjects],
-              ["Pending devices", s.devices.pending],
-              ["Pending replacement requests", s.devices.pendingReplacementRequests],
+              ["Pending devices", pendingDevices.registrations ?? s.devices.pending],
+              [
+                "Pending replacement requests",
+                pendingDevices.replacements ?? s.devices.pendingReplacementRequests,
+              ],
             ].map(([l, v]) => (
               <div
                 key={l}
