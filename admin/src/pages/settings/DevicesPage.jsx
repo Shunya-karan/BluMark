@@ -46,7 +46,7 @@ export default function DevicesPage() {
     setBusy(true);
     setError("");
     try {
-      if (action.kind === "approve") await api.approve(action.id);
+      if (["approve", "reactivate"].includes(action.kind)) await api[action.kind](action.id);
       else await api[action.kind](action.id, { reason: reason.trim() });
       setAction(null);
       window.dispatchEvent(new Event("bluemark:devices-changed"));
@@ -84,7 +84,7 @@ export default function DevicesPage() {
           Replacement requests
         </button>
       </div>
-      {error && (
+      {error && !action && (
         <div className="mb-4">
           <ErrorState message={error} />
         </div>
@@ -118,41 +118,35 @@ export default function DevicesPage() {
               },
               {
                 label: "Identifier",
-                render: (r) => r.deviceIdentifier || r.requestedDeviceIdentifier,
+                render: (r) => r.deviceIdentifier || r.releasedIdentifier || r.requestedDeviceIdentifier,
               },
               { label: "Status", key: "status" },
               {
                 label: "Actions",
                 render: (r) => (
-                  <div className="flex flex-wrap gap-2">
-                    <button className="btn-secondary py-1" onClick={() => showDetail(r.id)}>
-                      Details
-                    </button>
-                    {r.status === "PENDING" && (
-                      <>
-                        <button
-                          className="btn-secondary py-1"
-                          onClick={() => setAction({ id: r.id, kind: "approve" })}
-                        >
-                          Approve
-                        </button>
-                        <button
-                          className="btn-secondary py-1"
-                          onClick={() => setAction({ id: r.id, kind: "reject" })}
-                        >
-                          Reject
-                        </button>
-                      </>
+                  <select
+                    aria-label={`Actions for ${(r.student || r.requester)?.fullName || "device"}`}
+                    className="input w-auto"
+                    value=""
+                    disabled={busy}
+                    onChange={(event) => {
+                      const kind = event.target.value;
+                      setError("");
+                      setReason("");
+                      if (kind === "details") showDetail(r.id);
+                      else setAction({ id: r.id, kind });
+                    }}
+                  >
+                    <option value="" disabled>Actions</option>
+                    <option value="details">View details</option>
+                    {r.status === "PENDING" && <option value="approve">Approve</option>}
+                    {r.status === "PENDING" && <option value="reject">Reject</option>}
+                    {tab === "devices" && r.status === "ACTIVE" && <option value="revoke">Revoke</option>}
+                    {tab === "devices" && r.status === "REVOKED" && <option value="reactivate">Reactivate</option>}
+                    {tab === "devices" && ["REVOKED", "REJECTED"].includes(r.status) && (
+                      <option value="release">Release for registration</option>
                     )}
-                    {tab === "devices" && r.status === "ACTIVE" && (
-                      <button
-                        className="btn-secondary py-1"
-                        onClick={() => setAction({ id: r.id, kind: "revoke" })}
-                      >
-                        Revoke
-                      </button>
-                    )}
-                  </div>
+                  </select>
                 ),
               },
             ]}
@@ -193,7 +187,7 @@ export default function DevicesPage() {
                 .join(", ") || "—"}
             </p>
             <p>Status: {detail.status}</p>
-            <p>Identifier: {detail.deviceIdentifier || detail.requestedDeviceIdentifier}</p>
+            <p>Identifier: {detail.deviceIdentifier || detail.releasedIdentifier || detail.requestedDeviceIdentifier}</p>
             <p>Reason: {detail.reason || detail.rejectionReason || "—"}</p>
             <p>
               Reviewed: {detail.reviewedAt ? new Date(detail.reviewedAt).toLocaleString() : "—"}
@@ -208,10 +202,13 @@ export default function DevicesPage() {
         >
           <form onSubmit={submit} className="space-y-4">
             <p className="text-sm">
-              Confirm this action for the selected{" "}
-              {tab === "devices" ? "device" : "replacement request"}.
+              {action.kind === "release"
+                ? "The same student or another student can register this phone and request approval. Previous attendance stays linked to the original student."
+                : action.kind === "reactivate"
+                  ? "Restore attendance access on this phone for its current student."
+                  : "Confirm this action for the selected registration or request."}
             </p>
-            {action.kind !== "approve" && (
+            {["release", "reject", "revoke"].includes(action.kind) && (
               <label className="label">
                 Reason
                 <textarea
@@ -224,6 +221,7 @@ export default function DevicesPage() {
                 />
               </label>
             )}
+            {error && <ErrorState message={error} />}
             <button disabled={busy} className="btn-primary w-full">
               {busy ? "Saving…" : "Confirm"}
             </button>

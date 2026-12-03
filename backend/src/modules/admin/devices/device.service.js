@@ -100,7 +100,15 @@ async function lockStudent(tx, profileId, institutionId) {
 // APPROVE INITIAL DEVICE REGISTRATION
 // --------------------------------------------------
 
-export async function approveDevice(user, deviceId) {
+export function approveDevice(user, deviceId) {
+  return activateDevice(user, deviceId, "PENDING");
+}
+
+export function reactivateDevice(user, deviceId) {
+  return activateDevice(user, deviceId, "REVOKED");
+}
+
+async function activateDevice(user, deviceId, requiredStatus) {
   const { adminId, institutionId } = adminContext(user);
 
   try {
@@ -130,22 +138,23 @@ export async function approveDevice(user, deviceId) {
 
       if (!device) throw new AppError("Device not found", 404);
 
-      if (device.status !== "PENDING") {
-        throw new AppError("Only pending device registrations can be approved", 409);
+      if (device.status !== requiredStatus) {
+        throw new AppError(`Device must be ${requiredStatus.toLowerCase()} for this action.`, 409);
       }
 
       const activeDevice = await tx.device.findFirst({
         where: {
           institutionId,
           profileId: device.profileId,
-          status: "ACTIVE",
+          id: { not: deviceId },
+          status: requiredStatus === "REVOKED" ? { in: ["ACTIVE", "PENDING"] } : "ACTIVE",
         },
         select: { id: true },
       });
 
       if (activeDevice) {
         throw new AppError(
-          "This student already has an active device. Process a replacement request instead.",
+          "Review the student's existing active or pending device first.",
           409,
         );
       }
@@ -167,7 +176,7 @@ export async function approveDevice(user, deviceId) {
         tx,
         institutionId,
         actorId: adminId,
-        action: "DEVICE_REGISTRATION_APPROVED",
+        action: requiredStatus === "REVOKED" ? "DEVICE_REACTIVATED" : "DEVICE_REGISTRATION_APPROVED",
         entityType: "DEVICE",
         entityId: deviceId,
         details: {
@@ -248,6 +257,34 @@ export async function rejectDevice(user, deviceId, reason) {
 // --------------------------------------------------
 // REVOKE ACTIVE DEVICE
 // --------------------------------------------------
+
+export async function releaseDevice(user, deviceId, reason) {
+  const { adminId, institutionId } = adminContext(user);
+  return prisma.$transaction(async (tx) => {
+    const device = await tx.device.findFirst({ where: { id: deviceId, institutionId } });
+    if (!device) throw new AppError("Device not found", 404);
+
+    await tx.$queryRaw`SELECT id FROM profiles WHERE id = ${device.profileId}::uuid
+      AND institution_id = ${institutionId}::uuid FOR UPDATE`;
+    const result = await tx.device.updateMany({
+      where: { id: deviceId, institutionId, status: { in: ["REVOKED", "REJECTED"] } },
+      data: {
+        status: "RELEASED",
+        releasedIdentifier: device.deviceIdentifier,
+        deviceIdentifier: null,
+        reviewedAt: new Date(),
+        reviewedBy: adminId,
+      },
+    });
+    if (!result.count) throw new AppError("Only revoked or rejected devices can be released.", 409);
+    await createAuditLog({
+      tx, institutionId, actorId: adminId, action: "DEVICE_RELEASED",
+      entityType: "DEVICE", entityId: deviceId,
+      details: { profileId: device.profileId, deviceIdentifier: device.deviceIdentifier, reason },
+    });
+    return { released: true };
+  });
+}
 
 export async function revokeDevice(user, deviceId, reason) {
   const { adminId, institutionId } = adminContext(user);

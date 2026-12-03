@@ -57,6 +57,19 @@ router.patch(
   controller.revokeDevice,
 );
 
+router.patch(
+  "/devices/:deviceId/release",
+  validate(deviceIdParamSchema, "params"),
+  validate(deviceRevocationSchema),
+  controller.releaseDevice,
+);
+
+router.patch(
+  "/devices/:deviceId/reactivate",
+  validate(deviceIdParamSchema, "params"),
+  controller.reactivateDevice,
+);
+
 // DEVICE REPLACEMENT REQUESTS
 
 router.get(

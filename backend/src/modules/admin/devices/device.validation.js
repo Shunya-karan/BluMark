@@ -20,7 +20,7 @@ export const replacementRequestIdParamSchema = z.object({
 
 export const deviceListQuerySchema = z.object({
   ...pagination,
-  status: z.enum(["PENDING", "ACTIVE", "REJECTED", "REVOKED", "all"]).default("all"),
+  status: z.enum(["PENDING", "ACTIVE", "REJECTED", "REVOKED", "RELEASED", "all"]).default("all"),
   profileId: uuid.optional(),
 }).strict();
 

@@ -74,7 +74,7 @@ export const deviceOpenApi = {
             name: "status",
             schema: {
               type: "string",
-              enum: ["PENDING", "ACTIVE", "REJECTED", "REVOKED", "all"],
+              enum: ["PENDING", "ACTIVE", "REJECTED", "REVOKED", "RELEASED", "all"],
             },
           },
         ],
@@ -89,6 +89,19 @@ export const deviceOpenApi = {
 
     "/api/v1/admin/devices/{deviceId}/approve": {
       patch: operation("Approve a pending device registration", {
+        parameters: [deviceId],
+      }),
+    },
+
+    "/api/v1/admin/devices/{deviceId}/release": {
+      patch: operation("Release a device for a new registration", {
+        parameters: [deviceId],
+        requestBody: body("DeviceDecisionReason"),
+      }),
+    },
+
+    "/api/v1/admin/devices/{deviceId}/reactivate": {
+      patch: operation("Reactivate a revoked device", {
         parameters: [deviceId],
       }),
     },

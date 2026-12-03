@@ -32,6 +32,8 @@ export const adminService = {
     get: (id) => api.get(`/admin/devices/${id}`),
     approve: (id) => api.patch(`/admin/devices/${id}/approve`),
     reject: (id, p) => api.patch(`/admin/devices/${id}/reject`, p),
+    release: (id, body) => api.patch(`/admin/devices/${id}/release`, body),
+    reactivate: (id) => api.patch(`/admin/devices/${id}/reactivate`),
     revoke: (id, p) => api.patch(`/admin/devices/${id}/revoke`, p),
   },
   replacements: {

@@ -6,6 +6,7 @@ const deviceSelect = {
   institutionId: true,
   profileId: true,
   deviceIdentifier: true,
+  releasedIdentifier: true,
   status: true,
   registeredAt: true,
   reviewedAt: true,
@@ -85,6 +86,7 @@ function buildDeviceWhere({ institutionId, status, profileId, search }) {
 
   if (search) {
     where.OR = [
+      { releasedIdentifier: { contains: search, mode: "insensitive" } },
       {
         deviceIdentifier: {
           contains: search,

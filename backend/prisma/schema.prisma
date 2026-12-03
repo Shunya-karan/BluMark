@@ -269,7 +269,8 @@ model Device {
   id                String             @id @default(uuid()) @db.Uuid
   institutionId     String             @map("institution_id") @db.Uuid
   profileId         String             @map("profile_id") @db.Uuid
-  deviceIdentifier  String             @map("device_identifier")
+  deviceIdentifier  String?            @map("device_identifier")
+  releasedIdentifier String?           @map("released_identifier")
   publicKey         String?            @map("public_key")
   status            DeviceStatus       @default(PENDING)
   registeredAt      DateTime           @default(now()) @map("registered_at") @db.Timestamptz(3)
@@ -499,6 +500,7 @@ enum DeviceStatus {
   ACTIVE
   REJECTED
   REVOKED
+  RELEASED
 
   @@map("device_status")
 }

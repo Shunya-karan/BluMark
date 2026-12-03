@@ -18,6 +18,16 @@ export const approveDevice = catchAsync(async (req, res) => {
   return sendResponse(res, 200, "Device approved successfully", data);
 });
 
+export const releaseDevice = catchAsync(async (req, res) => {
+  const data = await service.releaseDevice(req.user, req.params.deviceId, req.body.reason);
+  return sendResponse(res, 200, "Device released for registration", data);
+});
+
+export const reactivateDevice = catchAsync(async (req, res) => {
+  const data = await service.reactivateDevice(req.user, req.params.deviceId);
+  return sendResponse(res, 200, "Device reactivated", data);
+});
+
 export const rejectDevice = catchAsync(async (req, res) => {
   const data = await service.rejectDevice(
     req.user,
