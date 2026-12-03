@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/network/api_exception.dart';
 import '../../../../core/storage/secure_storage_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -63,7 +64,17 @@ class _StudentDeviceSetupScreenState
         if (!mounted) return;
         await repository.registerDevice(identifier);
       } else {
-        await widget.requestReplacement!(_reason.text.trim());
+        try {
+          await widget.requestReplacement!(_reason.text.trim());
+        } on ApiException catch (error) {
+          if (error.statusCode != 409 ||
+              (error.deviceSetup != 'registration' &&
+                  error.message != 'No active device is registered.')) {
+            rethrow;
+          }
+          if (mounted) Navigator.of(context).pop(true);
+          return;
+        }
       }
       if (mounted) setState(() => _submitted = true);
     });

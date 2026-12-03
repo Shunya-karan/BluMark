@@ -240,51 +240,42 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       _isSubmitting = true;
     });
 
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+    final role = _effectiveRole;
+    final auth = ref.read(authProvider.notifier);
     try {
-      final success = await ref
-          .read(authProvider.notifier)
-          .login(
-            _emailController.text.trim(),
-            _passwordController.text,
-            _effectiveRole,
-          );
+      final success = await auth.login(email, password, role);
+      if (!mounted || success) return;
 
-      if (!mounted) return;
-
-      if (!success) {
-        final authState = ref.read(authProvider);
-        final deviceSetup =
-            authState.deviceSetup ??
-            (authState.message == 'This device is not registered for this user.'
-                ? 'replacement'
-                : null);
-        if (_effectiveRole == 'STUDENT' && deviceSetup != null) {
-          final email = _emailController.text.trim();
-          final password = _passwordController.text;
-          final repository = ref.read(authRepositoryProvider);
-          await Navigator.of(context).push<void>(
-            MaterialPageRoute(
-              builder: (_) => StudentDeviceSetupScreen(
-                mismatch: deviceSetup,
-                requestReplacement: deviceSetup == 'replacement'
-                    ? (reason) => repository.requestDeviceReplacement(
-                        email,
-                        password,
-                        reason,
-                      )
-                    : null,
-              ),
+      final authState = ref.read(authProvider);
+      final deviceSetup = authState.deviceSetup;
+      if (role == 'STUDENT' && deviceSetup != null) {
+        final repository = ref.read(authRepositoryProvider);
+        final retrySignIn = await Navigator.of(context).push<bool>(
+          MaterialPageRoute<bool>(
+            builder: (_) => StudentDeviceSetupScreen(
+              mismatch: deviceSetup,
+              requestReplacement: deviceSetup == 'replacement'
+                  ? (reason) => repository.requestDeviceReplacement(
+                      email,
+                      password,
+                      reason,
+                    )
+                  : null,
             ),
-          );
-          if (!mounted) return;
-          ref.read(authProvider.notifier).clearMessage();
+          ),
+        );
+        if (!mounted) return;
+        if (retrySignIn != true) {
+          auth.clearMessage();
           return;
         }
-        setState(() {
-          _isSubmitting = false;
-          _localErrorMessage = authState.message;
-        });
+
+        final signedIn = await auth.login(email, password, role);
+        if (!mounted || signedIn) return;
       }
+      setState(() => _localErrorMessage = ref.read(authProvider).message);
     } catch (e) {
       if (!mounted) return;
       setState(() {

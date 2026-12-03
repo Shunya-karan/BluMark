@@ -298,7 +298,11 @@ export async function registerDevice(user, input) {
 export async function requestDeviceReplacement(user, input) {
   const context = await studentContext(user);
   const result = await repository.createReplacementRequest({ institutionId: user.institutionId, profileId: context.profile.id, ...input });
-  if (result.kind === "no_active_device") throw new AppError("No active device is registered.", 409);
+  if (result.kind === "no_active_device") {
+    throw new AppError("No active device is registered.", 409, {
+      deviceSetup: "registration",
+    });
+  }
   if (result.kind === "pending_exists") throw new AppError("A replacement request is already pending.", 409);
   if (result.kind === "identifier_in_use") throw new AppError("This device is already registered.", 409);
   return { id: result.request.id, status: result.request.status, createdAt: result.request.createdAt };
