@@ -32,6 +32,30 @@ describe("admin timetable", () => {
     expect(response.status).toBe(409);
     expect(db.timetableSlot.create).not.toHaveBeenCalled();
   });
+  it("rejects assignments belonging to another class", async () => {
+    db.$transaction.mockImplementation((callback) => callback(db));
+    db.classSubject.findFirst.mockResolvedValue({ classId: "class", teacherId: "teacher" });
+    db.timetableSlot.findFirst.mockResolvedValue(null);
+    db.timetableSlot.create.mockResolvedValue({ id: "slot" });
+    const response = await request(app).post("/timetable/bulk").send({
+      classId: "c1812b09-f283-4dc7-a802-90928fed6e48",
+      slots: [body, { ...body, weekday: 2 }],
+    });
+    expect(response.status).toBe(404);
+  });
+
+  it("rejects a later conflicting slot within the transaction", async () => {
+    db.$transaction.mockImplementation((callback) => callback(db));
+    db.classSubject.findFirst.mockResolvedValue({ classId: "c1812b09-f283-4dc7-a802-90928fed6e48", teacherId: "teacher" });
+    db.timetableSlot.findFirst.mockReset().mockResolvedValueOnce(null).mockResolvedValueOnce({ id: "slot" });
+    db.timetableSlot.create.mockResolvedValue({ id: "slot" });
+    const response = await request(app).post("/timetable/bulk").send({
+      classId: "c1812b09-f283-4dc7-a802-90928fed6e48", slots: [body, body],
+    });
+    expect(response.status).toBe(409);
+    expect(response.body.message).toContain("Slot 2");
+  });
+
   it("creates a slot for a verified assignment", async () => {
     db.$transaction.mockImplementation((callback) => callback(db));
     db.classSubject.findFirst.mockResolvedValue({ classId: "class", teacherId: "teacher" });

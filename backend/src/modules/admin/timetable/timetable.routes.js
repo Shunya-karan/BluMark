@@ -45,40 +45,64 @@ router.get("/timetable", validate(querySchema, "query"), catchAsync(async (req, 
   return sendResponse(res, 200, "Timetable retrieved", { slots });
 }));
 
+async function writeSlot(tx, user, input, slotId, classId) {
+  const { institutionId, id: adminId } = user;
+  const { classSubjectId, weekday, room } = input;
+  const startTime = asTime(input.startTime);
+  const endTime = asTime(input.endTime);
+  const assignment = await tx.classSubject.findFirst({
+    where: { id: classSubjectId, institutionId, schoolClass: { isActive: true }, subject: { isActive: true }, teacher: { isActive: true, role: "TEACHER" } },
+    select: { classId: true, teacherId: true },
+  });
+  if (!assignment || (classId && assignment.classId !== classId)) {
+    throw new AppError("Active class and teacher assignment not found for this class", 404);
+  }
+  if (slotId) {
+    const existing = await tx.timetableSlot.findFirst({ where: { id: slotId, institutionId, isActive: true } });
+    if (!existing) throw new AppError("Timetable slot not found", 404);
+  }
+  const conflict = await tx.timetableSlot.findFirst({
+    where: {
+      institutionId, isActive: true, weekday,
+      ...(slotId ? { id: { not: slotId } } : {}),
+      startTime: { lt: endTime }, endTime: { gt: startTime },
+      classSubject: { OR: [{ classId: assignment.classId }, { teacherId: assignment.teacherId }] },
+    },
+  });
+  if (conflict) throw new AppError("The class or teacher already has a timetable slot during this time.", 409);
+  const data = { classSubjectId, weekday, startTime, endTime, room: room || null };
+  const result = slotId
+    ? await tx.timetableSlot.update({ where: { id: slotId }, data, select: selection })
+    : await tx.timetableSlot.create({ data: { ...data, institutionId }, select: selection });
+  await createAuditLog({ tx, institutionId, actorId: adminId, action: slotId ? "TIMETABLE_UPDATED" : "TIMETABLE_CREATED", entityType: "TIMETABLE_SLOT", entityId: result.id });
+  return result;
+}
+
 async function saveSlot(req, res) {
-  const { institutionId, id: adminId } = req.user;
-  const { classSubjectId, weekday, room } = req.body;
-  const startTime = asTime(req.body.startTime);
-  const endTime = asTime(req.body.endTime);
   const slot = await prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT id FROM institutions WHERE id = ${institutionId}::uuid FOR UPDATE`;
-    const assignment = await tx.classSubject.findFirst({
-      where: { id: classSubjectId, institutionId, schoolClass: { isActive: true }, subject: { isActive: true }, teacher: { isActive: true, role: "TEACHER" } },
-      select: { classId: true, teacherId: true },
-    });
-    if (!assignment) throw new AppError("Active class and teacher assignment not found", 404);
-    if (req.params.id) {
-      const existing = await tx.timetableSlot.findFirst({ where: { id: req.params.id, institutionId, isActive: true } });
-      if (!existing) throw new AppError("Timetable slot not found", 404);
-    }
-    const conflict = await tx.timetableSlot.findFirst({
-      where: {
-        institutionId, isActive: true, weekday,
-        ...(req.params.id ? { id: { not: req.params.id } } : {}),
-        startTime: { lt: endTime }, endTime: { gt: startTime },
-        classSubject: { OR: [{ classId: assignment.classId }, { teacherId: assignment.teacherId }] },
-      },
-    });
-    if (conflict) throw new AppError("The class or teacher already has a timetable slot during this time.", 409);
-    const data = { classSubjectId, weekday, startTime, endTime, room: room || null };
-    const result = req.params.id
-      ? await tx.timetableSlot.update({ where: { id: req.params.id }, data, select: selection })
-      : await tx.timetableSlot.create({ data: { ...data, institutionId }, select: selection });
-    await createAuditLog({ tx, institutionId, actorId: adminId, action: req.params.id ? "TIMETABLE_UPDATED" : "TIMETABLE_CREATED", entityType: "TIMETABLE_SLOT", entityId: result.id });
-    return result;
+    await tx.$queryRaw`SELECT id FROM institutions WHERE id = ${req.user.institutionId}::uuid FOR UPDATE`;
+    return writeSlot(tx, req.user, req.body, req.params.id);
   });
   return sendResponse(res, req.params.id ? 200 : 201, "Timetable saved", slot);
 }
+
+const bulkSchema = z.object({ classId: uuid, slots: z.array(slotSchema).min(1).max(100) }).strict();
+router.post("/timetable/bulk", validate(bulkSchema), catchAsync(async (req, res) => {
+  const slots = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM institutions WHERE id = ${req.user.institutionId}::uuid FOR UPDATE`;
+    const created = [];
+    for (const [index, input] of req.body.slots.entries()) {
+      try {
+        created.push(await writeSlot(tx, req.user, input, null, req.body.classId));
+      } catch (error) {
+        if (error instanceof AppError) error.message = `Slot ${index + 1}: ${error.message}`;
+        throw error;
+      }
+    }
+    return created;
+  });
+  return sendResponse(res, 201, "Timetable slots saved", { slots });
+}));
 
 router.post("/timetable", validate(slotSchema), catchAsync(saveSlot));
 router.patch("/timetable/:id", validate(idSchema, "params"), validate(slotSchema), catchAsync(saveSlot));

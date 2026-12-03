@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import BulkTimetableForm from "./BulkTimetableForm";
 import PageHeader from "../../components/common/PageHeader";
 import Modal from "../../components/common/Modal";
 import SimpleTable from "../../components/tables/SimpleTable";
@@ -31,6 +32,7 @@ export default function TimetablePage() {
   const [formError, setFormError] = useState("");
   const [form, setForm] = useState(null);
   const [editing, setEditing] = useState(null);
+  const [bulkOpen, setBulkOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -92,6 +94,7 @@ export default function TimetablePage() {
             </select>
           </label>
           <button className="btn-primary" disabled={!classId || loading} onClick={() => openForm(null)}>Add timetable slot</button>
+          <button className="btn-secondary" disabled={!classId || loading} onClick={() => setBulkOpen(true)}>Add multiple slots</button>
         </div>
         {error && <ErrorState message={error} />}
         {loading ? <Loading /> : classId && <SimpleTable rows={slots} columns={[
@@ -104,6 +107,13 @@ export default function TimetablePage() {
         ]} />}
         {classId && !loading && !error && slots.length === 0 && <p>No timetable slots for this class yet.</p>}
       </div>
+      {bulkOpen && <BulkTimetableForm classId={classId} assignments={assignments} onClose={() => setBulkOpen(false)} onSaved={async () => {
+        setBulkOpen(false);
+        try {
+          const response = await adminService.timetable.list(classId);
+          setSlots(response.data.slots || []);
+        } catch (err) { setError(errorMessage(err)); }
+      }} />}
       {form && <Modal title={editing ? "Edit timetable slot" : "Add timetable slot"} closeDisabled={busy} onClose={() => setForm(null)}>
         <form onSubmit={save} className="space-y-4">
           {formError && <ErrorState message={formError} />}

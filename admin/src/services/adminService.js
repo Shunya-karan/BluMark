@@ -25,6 +25,7 @@ export const adminService = {
   timetable: {
     list: (classId) => api.get("/admin/timetable", { params: { classId } }),
     create: (body) => api.post("/admin/timetable", body),
+    createBulk: (body) => api.post("/admin/timetable/bulk", body),
     update: (id, body) => api.patch(`/admin/timetable/${id}`, body),
   },
   notifications: {
