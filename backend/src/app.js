@@ -9,6 +9,7 @@ import studentRoutes from "./modules/students/student.routes.js";
 import teacherRoutes from "./modules/teachers/teacher.routes.js";
 import adminRoutes from "./modules/admin/admin.routes.js";
 import academicRoutes from "./modules/admin/academics/academic.routes.js";
+import timetableRoutes from "./modules/admin/timetable/timetable.routes.js";
 import userRoutes from "./modules/admin/users/user.routes.js";
 import deviceRoutes from "./modules/admin/devices/device.routes.js";
 import notificationRoutes from "./modules/admin/notifications/notification.routes.js";
@@ -57,6 +58,7 @@ app.use("/api/v1/teacher", teacherRoutes);
 
 app.use("/api/v1/admin", adminRoutes);
 app.use("/api/v1/admin", academicRoutes);
+app.use("/api/v1/admin", timetableRoutes);
 app.use("/api/v1/admin", userRoutes);
 app.use("/api/v1/admin", deviceRoutes);
 app.use("/api/v1/admin", notificationRoutes);

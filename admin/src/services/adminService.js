@@ -22,6 +22,11 @@ export const adminService = {
     create: (p) => api.post("/admin/assignments", p),
     reassign: (id, p) => api.patch(`/admin/assignments/${id}/teacher`, p),
   },
+  timetable: {
+    list: (classId) => api.get("/admin/timetable", { params: { classId } }),
+    create: (body) => api.post("/admin/timetable", body),
+    update: (id, body) => api.patch(`/admin/timetable/${id}`, body),
+  },
   notifications: {
     list: (params) => api.get("/admin/notifications", { params }),
     stats: () => api.get("/admin/notifications/stats"),
