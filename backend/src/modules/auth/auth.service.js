@@ -417,7 +417,7 @@ export async function resendCredentials(admin, profileId) {
     throw new AppError("Account not found", 404);
   }
 
-  if (!credential.mustChangePassword) {
+  if (!credential.mustChangePassword && credential.passwordChangedAt !== null) {
     throw new AppError("Account has already been fully activated by the user and no longer uses a temporary password.", 400);
   }
 
