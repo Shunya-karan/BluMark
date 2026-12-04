@@ -18,6 +18,7 @@ import {
   incrementFailedLogin,
   revokeSessionFamily,
   rotateRefreshToken,
+  rotateTemporaryPassword,
 } from "./auth.repository.js";
 import { sanitizeProfile } from "./auth.mapper.js";
 import { getAccessTokenTtl, signAccessToken, verifyAccessToken } from "../../config/jwt.js";
@@ -420,11 +421,14 @@ export async function resendCredentials(admin, profileId) {
     throw new AppError("Account has already been fully activated by the user and no longer uses a temporary password.", 400);
   }
 
+  assertEmailConfigured();
   const tempPassword = generateTemporaryPassword();
   const hashedTempPassword = await hashPassword(tempPassword);
 
   // Re-hash and store new password, and revoke any stray sessions
-  await updatePassword(profileId, hashedTempPassword, null); // Keep passwordChangedAt null as they still must change it
+  if (!(await rotateTemporaryPassword(profileId, hashedTempPassword, new Date()))) {
+    throw new AppError("The account password has already been changed.", 409);
+  }
 
   try {
     await sendProvisionedUserCredentials(credential.profile.email, {

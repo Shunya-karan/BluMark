@@ -373,4 +373,19 @@ export function changePassword(profileId, passwordHash, now) {
   });
 }
 
+export function rotateTemporaryPassword(profileId, passwordHash, now) {
+  return prisma.$transaction(async (tx) => {
+    const updated = await tx.userCredential.updateMany({
+      where: { profileId, mustChangePassword: true },
+      data: { passwordHash, passwordChangedAt: null, mustChangePassword: true, failedLoginCount: 0, lockedUntil: null },
+    });
+    if (updated.count !== 1) return false;
+    await tx.authSession.updateMany({
+      where: { profileId, revokedAt: null },
+      data: { revokedAt: now, revocationReason: "PASSWORD_CHANGED" },
+    });
+    return true;
+  });
+}
+
 
