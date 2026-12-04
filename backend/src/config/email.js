@@ -26,7 +26,12 @@ export function createEmailTransport() {
       body: new URLSearchParams({ client_id: process.env.GMAIL_CLIENT_ID, client_secret: process.env.GMAIL_CLIENT_SECRET, refresh_token: process.env.GMAIL_REFRESH_TOKEN, grant_type: "refresh_token" }),
       signal: AbortSignal.timeout(15000),
     });
-    if (!tokenResponse.ok) throw new Error(`Gmail authorization failed (${tokenResponse.status}).`);
+    if (!tokenResponse.ok) {
+      const details = await tokenResponse.json().catch(() => ({}));
+      const error = new Error("Gmail authorization failed.");
+      error.code = details.error === "invalid_grant" ? "GMAIL_INVALID_GRANT" : `GMAIL_AUTH_HTTP_${tokenResponse.status}`;
+      throw error;
+    }
     const { access_token: token } = await tokenResponse.json();
     if (!token) throw new Error("Gmail authorization returned no access token.");
     const composer = nodemailer.createTransport({ streamTransport: true, buffer: true, newline: "windows" });
@@ -37,14 +42,18 @@ export function createEmailTransport() {
       body: JSON.stringify({ raw: compiled.message.toString("base64url") }),
       signal: AbortSignal.timeout(15000),
     });
-    if (!response.ok) throw new Error(`Gmail delivery failed (${response.status}).`);
+    if (!response.ok) {
+      const error = new Error("Gmail delivery failed.");
+      error.code = `GMAIL_SEND_HTTP_${response.status}`;
+      throw error;
+    }
   } };
 }
 
 async function sendLink({ email, subject, path, rawToken, intro }) {
   const transport = createEmailTransport();
   const frontend = process.env.FRONTEND_URL?.split(",")[0]?.trim();
-  if (!frontend) throw new Error("FRONTEND_URL must be set for authentication emails.");
+  if (!frontend) { const error = new Error("FRONTEND_URL is missing."); error.code = "EMAIL_FRONTEND_URL_MISSING"; throw error; }
   const url = new URL(path, frontend);
   url.searchParams.set("token", rawToken);
   await transport.sendMail({
@@ -78,7 +87,7 @@ export function sendPasswordResetEmail(email, rawToken) {
 export async function sendProvisionedUserCredentials(email, { fullName, temporaryPassword }) {
   const transport = createEmailTransport();
   const frontend = process.env.FRONTEND_URL?.split(",")[0]?.trim();
-  if (!frontend) throw new Error("FRONTEND_URL must be set for authentication emails.");
+  if (!frontend) { const error = new Error("FRONTEND_URL is missing."); error.code = "EMAIL_FRONTEND_URL_MISSING"; throw error; }
   const url = new URL("/auth/login", frontend);
 
   const text = `Hello ${fullName},
