@@ -86,46 +86,56 @@ export function sendPasswordResetEmail(email, rawToken) {
 
 export async function sendProvisionedUserCredentials(email, { fullName, temporaryPassword }) {
   const transport = createEmailTransport();
-  const frontend = process.env.FRONTEND_URL?.split(",")[0]?.trim();
-  if (!frontend) { const error = new Error("FRONTEND_URL is missing."); error.code = "EMAIL_FRONTEND_URL_MISSING"; throw error; }
-  const url = new URL("/auth/login", frontend);
+  const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  })[character]);
 
   const text = `Hello ${fullName},
 
-Your Blu-Mark account has been successfully created by your institution administrator.
+Your institution administrator has created your BluMark account.
 
-Your login credentials are:
+Open your BluMark Student or Teacher app and sign in using these credentials:
 
 Email: ${email}
 
 Temporary Password: ${temporaryPassword}
 
-Login URL: ${url.toString()}
-
-For security reasons, you must change your temporary password immediately after your first login.
+After signing in, change your temporary password when prompted.
 
 Please do not share your credentials with anyone.
 
 Regards,
-Blu-Mark Team`;
+BluMark Team`;
 
   const html = `
-    <p>Hello ${fullName},</p>
-    <p>Your Blu-Mark account has been successfully created by your institution administrator.</p>
-    <p>Your login credentials are:</p>
-    <ul>
-      <li><strong>Email:</strong> ${email}</li>
-      <li><strong>Temporary Password:</strong> ${temporaryPassword}</li>
-    </ul>
-    <p><a href="${url.toString()}">Login URL</a></p>
-    <p>For security reasons, you must change your temporary password immediately after your first login.</p>
-    <p>Please do not share your credentials with anyone.</p>
-    <p>Regards,<br/>Blu-Mark Team</p>
-  `;
+    <div style="margin:0;padding:32px 16px;background:#eaf7f7;font-family:Arial,sans-serif;color:#164e63;line-height:1.6">
+      <div style="max-width:560px;margin:auto;background:#ffffff;border:1px solid #b6e5df;border-radius:14px;overflow:hidden">
+        <div style="background:#0f766e;color:#ffffff;padding:24px 28px">
+          <div style="font-size:22px;font-weight:bold;letter-spacing:.3px">BluMark</div>
+          <div style="font-size:13px;color:#d4f8f4">Your institution attendance account</div>
+        </div>
+        <div style="padding:28px">
+          <h1 style="font-size:22px;line-height:1.3;margin:0 0 16px;color:#164e63">Welcome to BluMark</h1>
+          <p>Hello ${escapeHtml(fullName)},</p>
+          <p>Your institution administrator has created your account. Open your BluMark Student or Teacher app and sign in using the credentials below.</p>
+          <div style="background:#f0fcfa;border:1px solid #b6e5df;border-radius:10px;padding:16px 20px;margin:24px 0">
+            <div style="font-size:12px;color:#526e78;text-transform:uppercase">Email address</div>
+            <div style="font-weight:bold;overflow-wrap:anywhere">${escapeHtml(email)}</div>
+            <div style="font-size:12px;color:#526e78;text-transform:uppercase;margin-top:12px">Temporary password</div>
+            <div style="font-weight:bold;overflow-wrap:anywhere">${escapeHtml(temporaryPassword)}</div>
+          </div>
+          <div style="background:#fff8e8;border-left:4px solid #d97706;padding:12px 16px;color:#713f12">
+            <strong>Change your password:</strong> After signing in, change your temporary password when prompted. Do not share your credentials.
+          </div>
+          <p style="margin-top:24px">Regards,<br><strong>The BluMark team</strong></p>
+        </div>
+        <div style="padding:16px 28px;background:#f0fcfa;color:#526e78;font-size:12px">If you did not expect this account, please contact your institution administrator.</div>
+      </div>
+    </div>`;
 
   await transport.sendMail({
     to: email,
-    subject: "Your Blu-Mark Account Has Been Created",
+    subject: "Your BluMark account is ready",
     text,
     html,
   });
