@@ -39,7 +39,7 @@ export default function DashboardPage() {
   const s = data.summary;
   return (
     <>
-      <PageHeader
+      <div className="dashboard-heading"><PageHeader
         title="Overview"
         description={new Intl.DateTimeFormat(undefined, {
           weekday: "long",
@@ -48,7 +48,7 @@ export default function DashboardPage() {
           year: "numeric",
           timeZone: "UTC",
         }).format(new Date())}
-      />
+      /></div>
       {(pendingDevices.registrations > 0 || pendingDevices.replacements > 0) && (
         <Link
           to="/devices"

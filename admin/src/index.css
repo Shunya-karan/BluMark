@@ -35,7 +35,7 @@
 }
 
 :root {
-  --sidebar: #0f172a;
+  --sidebar: #edf5f3;
   --primary: #0f766e;
   --accent: #0d9488;
   --highlight: #14b8a6;
@@ -103,7 +103,12 @@ button:disabled {
 html[data-theme="dark"] {
   color-scheme: dark;
   --canvas: #0f172a;
-  --surface: #1e293b;
+  --surface: #1c2937;
+  --raised: #273849;
+  --field: #142330;
+  --table-head: #253440;
+  --metrics: #193336;
+  --muted: #afc0cb;
   --text: #f1f5f9;
   --line: #475569;
 }
@@ -125,7 +130,12 @@ html[data-theme="dark"] .text-brand {
   html[data-theme="system"] {
     color-scheme: dark;
     --canvas: #0f172a;
-    --surface: #1e293b;
+    --surface: #1c2937;
+    --raised: #273849;
+    --field: #142330;
+    --table-head: #253440;
+    --metrics: #193336;
+    --muted: #afc0cb;
     --text: #f1f5f9;
     --line: #475569;
   }
@@ -301,3 +311,143 @@ aside nav p {
     border-bottom: 1px solid var(--line);
   }
 }
+
+.workspace-sidebar {
+  background: var(--sidebar);
+  color: #233b39;
+  border-right: 1px solid #cbded9;
+  color-scheme: light;
+}
+.workspace-sidebar .sidebar-caption {
+  color: #536e68;
+}
+.workspace-sidebar .sidebar-divider {
+  border-color: #cbded9;
+}
+.workspace-sidebar nav a:hover,
+.workspace-sidebar button:hover {
+  background: #ddece7;
+}
+.workspace-sidebar nav a[aria-current="page"] {
+  background: #cde7df;
+  color: #134e46;
+  box-shadow: inset 3px 0 #0f766e;
+  font-weight: 600;
+}
+.workspace-sidebar nav {
+  scrollbar-width: thin;
+  scrollbar-color: #adc6bf transparent;
+}
+.account-trigger {
+  display: grid;
+  place-items: center;
+  list-style: none;
+  cursor: pointer;
+  border-radius: 50%;
+  background: #def0eb;
+  width: 2.5rem;
+  height: 2.5rem;
+  font-size: 1.2rem;
+}
+.account-trigger::-webkit-details-marker {
+  display: none;
+}
+.account-panel {
+  margin-top: 0.5rem;
+  padding: 0.35rem;
+  box-shadow: 0 0.5rem 1.25rem rgb(15 23 42 / 0.14);
+}
+.account-panel :is(a, button) {
+  display: block;
+  width: 100%;
+  border-radius: 0.3rem;
+  padding: 0.55rem 0.75rem;
+  text-align: left;
+  font-size: 0.875rem;
+}
+.account-panel :is(a, button):hover {
+  background: var(--canvas);
+}
+html[data-theme] .overview-strip {
+  background: var(--metrics, var(--surface));
+}
+html[data-theme] thead {
+  background: var(--table-head, var(--canvas));
+}
+html[data-theme] :is(dialog, .account-panel) {
+  background: var(--raised, var(--surface));
+}
+html[data-theme] .input {
+  background: var(--field, var(--surface));
+}
+/* BluMark theme */
+:root {
+  --signature: #21c2bc;
+  --sidebar: linear-gradient(160deg, #075985, #087f8c, #119a99);
+  --page-background: linear-gradient(135deg, #e1f5f4, #e6f4f8, #edf5ff);
+  --dashboard-header: linear-gradient(120deg, #075985, #0d9488, #21c2bc);
+  --topbar: #cdedeb;
+  --surface: #f0fcfa;
+  --canvas: #e6f4f8;
+  --raised: #e7f8f5;
+  --field: #f7fffe;
+  --table-head: #dcefeb;
+  --text: #164e63;
+  --muted: #456878;
+  --line: #b6e5df;
+  --primary: #086c70;
+  --accent: #087f83;
+  --link: #075985;
+  --highlight: #21c2bc;
+  --kpi-students: #d0f4ee;
+  --kpi-teachers: #dbeefa;
+  --kpi-attendance: #d9f3e1;
+  --kpi-devices: #fff0c9;
+  --kpi-classes: #ece6fb;
+  --kpi-notifications: #fce7ed;
+}
+body { background: var(--page-background); background-attachment: fixed; color: var(--text); }
+.workspace-sidebar { background: var(--sidebar); color: #f2ffff; border-color: var(--line); }
+.workspace-sidebar .sidebar-caption { color: #e2f9f7; }
+.workspace-sidebar .sidebar-divider { border-color: #ffffff52; }
+.workspace-sidebar nav a:hover, .workspace-sidebar button:hover { background: #ffffff25; }
+.workspace-sidebar nav a[aria-current="page"] { background: #c4f5ee; color: #164e63; box-shadow: inset 3px 0 #075985; }
+header { background: var(--topbar) !important; color: var(--text); border-color: var(--line) !important; }
+.card, dialog, .account-panel { background: var(--surface); color: var(--text); border-color: var(--line); }
+.input, html[data-theme] .input { background: var(--field); color: var(--text); border-color: var(--line); }
+.btn-secondary { background: var(--raised); color: var(--text); border-color: var(--line); }
+.btn-primary { background: var(--primary); color: #fff; }
+thead, html[data-theme] thead { background: var(--table-head); }
+.dashboard-heading { background: var(--dashboard-header); border-radius: .65rem; padding: 1.25rem 1.5rem; margin-bottom: 1.25rem; }
+.dashboard-heading > div { margin: 0; }
+.dashboard-heading :is(h1,p,a) { color: #fff; }
+.overview-stat:nth-child(1) { background: var(--kpi-students); }
+.overview-stat:nth-child(2) { background: var(--kpi-teachers); }
+.overview-stat:nth-child(3) { background: var(--kpi-attendance); }
+.overview-stat:nth-child(4) { background: var(--kpi-devices); }
+.overview-stat { color: var(--text); }
+.signin-shell { background: var(--page-background); }
+html[data-theme="dark"] {
+  --sidebar: linear-gradient(160deg, #0b1120, #103d48, #134e4a);
+  --page-background: #0b1120; --canvas: #0b1120; --topbar: #103d48;
+  --surface: #162233; --raised: #203446; --field: #101d2b; --table-head: #203342;
+  --text: #f1f5f9; --muted: #c0d0d9; --line: #263548;
+  --primary: #087b79; --accent: #21c2bc; --link: #7ee4df; --highlight: #21c2bc;
+  --kpi-students: #174349; --kpi-teachers: #1b3b56; --kpi-attendance: #1a4134;
+  --kpi-devices: #4a3b25; --kpi-classes: #393451; --kpi-notifications: #493340;
+}
+@media (prefers-color-scheme: dark) {
+  html[data-theme="system"] {
+    --sidebar: linear-gradient(160deg, #0b1120, #103d48, #134e4a);
+    --page-background: #0b1120; --canvas: #0b1120; --topbar: #103d48;
+    --surface: #162233; --raised: #203446; --field: #101d2b; --table-head: #203342;
+    --text: #f1f5f9; --muted: #c0d0d9; --line: #263548;
+    --primary: #087b79; --accent: #21c2bc; --link: #7ee4df; --highlight: #21c2bc;
+    --kpi-students: #174349; --kpi-teachers: #1b3b56; --kpi-attendance: #1a4134;
+    --kpi-devices: #4a3b25; --kpi-classes: #393451; --kpi-notifications: #493340;
+  }
+}
+html[data-theme] :is(dialog,.account-panel) { background: var(--raised); color: var(--text); }
+html[data-theme] .overview-strip { background: var(--surface); }
+.overview-stat span { color: var(--text); opacity: .86; }
+.overview-stat svg { color: var(--link); }
