@@ -64,6 +64,7 @@ export function sendActivationEmail(email, rawToken) {
   });
 }
 
+
 export function sendPasswordResetEmail(email, rawToken) {
   return sendLink({
     email,
