@@ -4,11 +4,10 @@ import AppError from "../utils/AppError.js";
 
 export function isEmailConfigured() {
   return Boolean(
-    process.env.SMTP_HOST &&
-    process.env.SMTP_PORT &&
-    process.env.SMTP_FROM &&
-    process.env.SMTP_USER &&
-    process.env.SMTP_PASSWORD,
+    process.env.GMAIL_CLIENT_ID &&
+    process.env.GMAIL_CLIENT_SECRET &&
+    process.env.GMAIL_REFRESH_TOKEN &&
+    process.env.GMAIL_SENDER_EMAIL,
   );
 }
 
@@ -20,20 +19,26 @@ export function assertEmailConfigured() {
 
 export function createEmailTransport() {
   assertEmailConfigured();
-  const secure = process.env.SMTP_SECURE === "true";
-  const port = Number(process.env.SMTP_PORT);
-  if (!Number.isInteger(port) || port < 1 || port > 65535) {
-    throw new Error("SMTP_PORT must be a valid TCP port.");
-  }
-  return nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port,
-    secure,
-    requireTLS: !secure,
-    auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD },
-    logger: false,
-    debug: false,
-  });
+  return { async sendMail(message) {
+    const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ client_id: process.env.GMAIL_CLIENT_ID, client_secret: process.env.GMAIL_CLIENT_SECRET, refresh_token: process.env.GMAIL_REFRESH_TOKEN, grant_type: "refresh_token" }),
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!tokenResponse.ok) throw new Error(`Gmail authorization failed (${tokenResponse.status}).`);
+    const { access_token: token } = await tokenResponse.json();
+    if (!token) throw new Error("Gmail authorization returned no access token.");
+    const composer = nodemailer.createTransport({ streamTransport: true, buffer: true, newline: "windows" });
+    const compiled = await composer.sendMail({ ...message, from: { name: process.env.GMAIL_SENDER_NAME || "BluMark", address: process.env.GMAIL_SENDER_EMAIL } });
+    const response = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ raw: compiled.message.toString("base64url") }),
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!response.ok) throw new Error(`Gmail delivery failed (${response.status}).`);
+  } };
 }
 
 async function sendLink({ email, subject, path, rawToken, intro }) {
@@ -43,7 +48,6 @@ async function sendLink({ email, subject, path, rawToken, intro }) {
   const url = new URL(path, frontend);
   url.searchParams.set("token", rawToken);
   await transport.sendMail({
-    from: process.env.SMTP_FROM,
     to: email,
     subject,
     text: `${intro}\n\n${url.toString()}\n\nIf you did not request this, ignore this message.`,
@@ -110,7 +114,6 @@ Blu-Mark Team`;
   `;
 
   await transport.sendMail({
-    from: process.env.SMTP_FROM,
     to: email,
     subject: "Your Blu-Mark Account Has Been Created",
     text,

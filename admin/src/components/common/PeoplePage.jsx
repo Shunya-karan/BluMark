@@ -6,6 +6,7 @@ import BulkProvisionModal from "./BulkProvisionModal";
 import SimpleTable from "../tables/SimpleTable";
 import { Loading, ErrorState } from "./DataState";
 import { errorMessage } from "../../services/api";
+import { authService } from "../../services/authService";
 import { adminService } from "../../services/adminService";
 
 export default function PeoplePage({ type, service }) {
@@ -27,7 +28,8 @@ export default function PeoplePage({ type, service }) {
     [editingItem, setEditingItem] = useState(null),
     [form, setForm] = useState({ role: isStudent ? "STUDENT" : "TEACHER" }),
     [editForm, setEditForm] = useState({}),
-    [submitting, setSubmitting] = useState(false);
+    [submitting, setSubmitting] = useState(false),
+    [resendingId, setResendingId] = useState(null);
 
   // Load auxiliary data (classes for students, departments for teachers)
   useEffect(() => {
@@ -200,6 +202,26 @@ export default function PeoplePage({ type, service }) {
     }
   };
 
+  const resend = async (row) => {
+    if (resendingId) return;
+    if (!window.confirm(`Send new sign-in credentials to ${row.email}? The previous temporary password will stop working.`)) return;
+    setResendingId(row.id);
+    setError("");
+    setSuccessMsg("");
+    try {
+      const response = await authService.resendCredentials(row.id);
+      if (response.data.emailDelivery === "sent") {
+        setSuccessMsg("The email provider accepted the new sign-in credentials.");
+      } else {
+        setError("The new credentials could not be delivered. The previous temporary password has been replaced. Please try resending.");
+      }
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setResendingId(null);
+    }
+  };
+
   const cols = [
     { label: "Name", key: "fullName" },
     { label: "Email", key: "email" },
@@ -240,6 +262,7 @@ export default function PeoplePage({ type, service }) {
     {
       label: "Actions",
       render: (r) => (
+        <div className="flex flex-wrap gap-2">
         <button
           onClick={() => openEdit(r)}
           className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 hover:text-emerald-700"
@@ -247,6 +270,10 @@ export default function PeoplePage({ type, service }) {
           <Pencil size={13} />
           Edit
         </button>
+        <button className="btn-secondary py-1 text-xs" disabled={!!resendingId} onClick={() => resend(r)}>
+          {resendingId === r.id ? "Sending…" : "Resend credentials"}
+        </button>
+        </div>
       ),
     },
   ];
