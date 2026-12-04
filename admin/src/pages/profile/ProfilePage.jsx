@@ -58,7 +58,8 @@ export default function ProfilePage() {
             <input className="input mt-1 bg-slate-50" disabled value={form.email || ""} />
           </label>
         </div>
-        {saved && <p className="mt-4 text-sm text-emerald-700">Profile saved.</p>}
+        <p className="mt-4 text-sm">{form.institution?.name} · Institution administrator</p><a href="/change-password" className="my-3 block text-brand underline">Change password</a>
+        {saved && <p className="mt-4 text-sm text-emerald-700">Your profile has been updated successfully.</p>}
         <button className="btn-primary mt-5">Save changes</button>
       </form>
     </>

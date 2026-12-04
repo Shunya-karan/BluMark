@@ -140,9 +140,14 @@ export async function getDashboard(user) {
   const [
     summary,
     recentActivity,
+    todaySchedule,
   ] = await Promise.all([
     repository.getAdminDashboardSummary(institutionId),
     repository.findRecentInstitutionActivity(institutionId, 10),
+    prisma.timetableSlot.findMany({
+      where:{institutionId,isActive:true,weekday:new Date().getUTCDay() || 7},orderBy:{startTime:"asc"},
+      select:{id:true,startTime:true,endTime:true,room:true,classSubject:{select:{schoolClass:{select:{name:true,division:true}},subject:{select:{name:true}},teacher:{select:{fullName:true}}}}},
+    }),
   ]);
 
   return {
@@ -152,6 +157,7 @@ export async function getDashboard(user) {
       email: profile.email,
     },
     institution: profile.institution,
+    todaySchedule,
     summary,
     recentActivity,
   };

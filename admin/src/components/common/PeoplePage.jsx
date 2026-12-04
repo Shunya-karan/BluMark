@@ -21,7 +21,7 @@ export default function PeoplePage({ type, service }) {
     [filterDepartmentId, setFilterDepartmentId] = useState(""),
     [classes, setClasses] = useState([]),
     [departments, setDepartments] = useState([]),
-    [showAdd, setShowAdd] = useState(false),
+    [showAdd, setShowAdd] = useState(() => new URLSearchParams(location.search).get("action") === "create"),
     [showBulk, setShowBulk] = useState(false),
     [showEdit, setShowEdit] = useState(false),
     [editingItem, setEditingItem] = useState(null),
@@ -255,7 +255,7 @@ export default function PeoplePage({ type, service }) {
     <>
       <PageHeader
         title={label}
-        description={`Manage institution ${label.toLowerCase()} with live backend records.`}
+        description={`Manage institution ${label.toLowerCase()} and their account details.`}
         action={
           <div className="flex flex-wrap gap-2">
             <button className="btn-secondary" onClick={() => setShowBulk(true)}>
@@ -402,8 +402,7 @@ export default function PeoplePage({ type, service }) {
             )}
 
             <p className="text-xs leading-5 text-slate-400">
-              The backend provisions a temporary password and delivers credentials using its
-              configured email service.
+              The account holder receives sign-in instructions by email.
             </p>
             <button className="btn-primary w-full" disabled={submitting}>
               {submitting ? "Creating..." : "Create account"}

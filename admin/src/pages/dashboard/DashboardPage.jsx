@@ -1,26 +1,29 @@
 import { useEffect, useState } from "react";
-import { Activity, CalendarCheck, GraduationCap, UserRoundCheck, Users } from "lucide-react";
+import {
+  ArrowUpRight,
+  Activity,
+  CalendarCheck,
+  GraduationCap,
+  UserRoundCheck,
+  Users,
+} from "lucide-react";
 import { Link } from "react-router-dom";
 import { usePendingDevices } from "../../hooks/usePendingDevices";
 import PageHeader from "../../components/common/PageHeader";
 import { Loading, ErrorState } from "../../components/common/DataState";
-import AttendanceChart from "../../components/charts/AttendanceChart";
+import { readable, dateTime } from "../../utils/format";
 import SimpleTable from "../../components/tables/SimpleTable";
 import { dashboardService } from "../../services/dashboardService";
 import { errorMessage } from "../../services/api";
-const Stat = ({ label, value, icon: Icon, tone }) => (
-  <div className="card">
-    <div className="flex items-start justify-between">
-      <div>
-        <p className="text-sm text-slate-500">{label}</p>
-        <p className="mt-2 text-3xl font-bold text-ink">{value}</p>
-      </div>
-      <div className={`rounded-xl p-3 ${tone}`}>
-        <Icon size={21} />
-      </div>
-    </div>
-  </div>
-);
+function Stat({ label, value, to }) {
+  return (
+    <Link to={to} className="overview-stat">
+      <span>{label}</span>
+      <strong>{value}</strong>
+      <ArrowUpRight aria-hidden="true" size={16} />
+    </Link>
+  );
+}
 export default function DashboardPage() {
   const [data, setData] = useState();
   const pendingDevices = usePendingDevices();
@@ -37,8 +40,14 @@ export default function DashboardPage() {
   return (
     <>
       <PageHeader
-        title={`Good day, ${data.administrator.fullName.split(" ")[0]}`}
-        description={`${data.institution.name} · live institution snapshot`}
+        title="Overview"
+        description={new Intl.DateTimeFormat(undefined, {
+          weekday: "long",
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+          timeZone: "UTC",
+        }).format(new Date())}
       />
       {(pendingDevices.registrations > 0 || pendingDevices.replacements > 0) && (
         <Link
@@ -64,84 +73,143 @@ export default function DashboardPage() {
           </button>
         </p>
       )}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="overview-strip">
         <Stat
-          label="Total students"
+          to="/students"
+          label="Students"
           value={s.users.students}
           icon={GraduationCap}
           tone="bg-emerald-50 text-emerald-700"
         />
         <Stat
-          label="Total teachers"
+          to="/teachers"
+          label="Teachers"
           value={s.users.teachers}
           icon={Users}
           tone="bg-cyan-50 text-cyan-700"
         />
         <Stat
-          label="Present records"
-          value={s.attendance.present}
+          to="/attendance"
+          label="Active sessions"
+          value={s.sessions.active}
           icon={UserRoundCheck}
           tone="bg-violet-50 text-violet-700"
         />
         <Stat
-          label="Attendance rate"
-          value={`${s.attendance.attendancePercentage}%`}
+          to="/devices"
+          label="Pending device requests"
+          value={s.devices.pending + s.devices.pendingReplacementRequests}
           icon={CalendarCheck}
           tone="bg-amber-50 text-amber-700"
         />
       </div>
-      <div className="mt-5 grid gap-5 xl:grid-cols-5">
-        <section className="card xl:col-span-3">
-          <div>
-            <h2 className="font-bold text-ink">Attendance overview</h2>
-            <p className="mt-1 text-sm text-slate-500">
-              Aggregate records available from the backend.
-            </p>
-          </div>
-          <AttendanceChart attendance={s.attendance} />
-        </section>
-        <section className="card xl:col-span-2">
-          <h2 className="font-bold text-ink">Operational summary</h2>
-          <div className="mt-5 space-y-4 text-sm">
-            {[
-              ["Active sessions", s.sessions.active],
-              ["Total classes", s.academics.classes],
-              ["Subjects", s.academics.subjects],
-              ["Pending devices", pendingDevices.registrations ?? s.devices.pending],
-              [
-                "Pending replacement requests",
-                pendingDevices.replacements ?? s.devices.pendingReplacementRequests,
-              ],
-            ].map(([l, v]) => (
-              <div
-                key={l}
-                className="flex justify-between border-b border-slate-100 pb-3 last:border-0"
-              >
-                <span className="text-slate-500">{l}</span>
-                <span className="font-bold text-ink">{v}</span>
+      <div className="overview-layout">
+        <div className="min-w-0">
+          <section className="card">
+            <div className="schedule-heading">
+              <h2 className="font-bold">Today’s schedule</h2>
+              <Link to="/timetable">View timetable</Link>
+            </div>
+            <SimpleTable
+              empty="No classes scheduled today."
+              rows={data.todaySchedule}
+              columns={[
+                {
+                  label: "Time",
+                  render: (r) => r.startTime.slice(11, 16) + " – " + r.endTime.slice(11, 16),
+                },
+                {
+                  label: "Class",
+                  render: (r) =>
+                    [r.classSubject.schoolClass.name, r.classSubject.schoolClass.division]
+                      .filter(Boolean)
+                      .join(" · "),
+                },
+                { label: "Subject", render: (r) => r.classSubject.subject.name },
+                { label: "Teacher", render: (r) => r.classSubject.teacher.fullName },
+              ]}
+            />
+          </section>
+          <section className="card mt-5">
+            <div className="mb-3 flex items-center gap-2">
+              <Activity className="text-emerald-700" size={19} />
+              <div>
+                <h2 className="font-bold text-ink">Recent administrative activity</h2>
               </div>
-            ))}
-          </div>
-        </section>
-      </div>
-      <section className="card mt-5">
-        <div className="mb-3 flex items-center gap-2">
-          <Activity className="text-emerald-700" size={19} />
-          <div>
-            <h2 className="font-bold text-ink">Recent activity</h2>
-            <p className="text-sm text-slate-500">Institution audit events</p>
-          </div>
+            </div>
+            <SimpleTable
+              rows={data.recentActivity}
+              columns={[
+                { label: "Action", render: (r) => readable(r.action) },
+                { label: "Entity", render: (r) => readable(r.entityType) },
+                { label: "Performed by", render: (r) => r.actor?.fullName || "System" },
+                { label: "When", render: (r) => dateTime(r.createdAt) },
+              ]}
+            />
+          </section>
+        </div>{" "}
+        <div className="overview-rail">
+          <section className="card">
+            <h2 className="font-bold">Quick actions</h2>
+            <div className="operation-links">
+              {[
+                ["Add students", "students"],
+                ["Add teachers", "teachers"],
+                ["Create a class", "classes"],
+                ["Assign a teacher", "courses"],
+                ["Plan a timetable", "timetable"],
+                ["Send a notification", "notifications"],
+              ].map(([label, path]) => (
+                <Link className="operation-link" key={path} to={`/${path}?action=create`}>
+                  {label}
+                  <ArrowUpRight size={14} />
+                </Link>
+              ))}
+            </div>
+            <details className="mt-4 border-t pt-3">
+              <summary className="cursor-pointer text-sm font-semibold">Getting started</summary>
+              <ul className="mt-2 space-y-1 text-sm">
+                {[
+                  ["Departments", s.academics.departments],
+                  ["Classes", s.academics.classes],
+                  ["Subjects", s.academics.subjects],
+                  ["Teachers", s.users.teachers],
+                  ["Students", s.users.students],
+                  ["Approved devices", s.devices.active],
+                  ["Attendance sessions", s.sessions.total],
+                ].map(([label, count]) => (
+                  <li key={label}>
+                    {label} · {count > 0 ? "Complete" : "Awaiting setup"}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          </section>
+          <section className="card">
+            <h2 className="font-bold text-ink">Institution summary</h2>
+            <div className="mt-5 space-y-4 text-sm">
+              {[
+                ["Active sessions", s.sessions.active],
+                ["Total classes", s.academics.classes],
+                ["Subjects", s.academics.subjects],
+                ["Pending devices", pendingDevices.registrations ?? s.devices.pending],
+                [
+                  "Pending replacement requests",
+                  pendingDevices.replacements ?? s.devices.pendingReplacementRequests,
+                ],
+              ].map(([l, v]) => (
+                <div
+                  key={l}
+                  className="flex justify-between border-b border-slate-100 pb-3 last:border-0"
+                >
+                  <span className="text-slate-500">{l}</span>
+                  <span className="font-bold text-ink">{v}</span>
+                </div>
+              ))}
+            </div>
+          </section>
         </div>
-        <SimpleTable
-          rows={data.recentActivity}
-          columns={[
-            { label: "Action", key: "action" },
-            { label: "Entity", key: "entityType" },
-            { label: "Performed by", render: (r) => r.actor?.fullName || "System" },
-            { label: "When", render: (r) => new Date(r.createdAt).toLocaleString() },
-          ]}
-        />
-      </section>
+      </div>
     </>
   );
 }

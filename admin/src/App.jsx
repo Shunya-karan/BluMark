@@ -1,6 +1,8 @@
 import { Routes, Route } from "react-router-dom";
+import HelpPage from "./pages/help/HelpPage";
 import ProtectedRoute from "./routes/ProtectedRoute";
 import AppLayout from "./components/layout/AppLayout";
+import ChangePasswordPage from "./pages/auth/ChangePasswordPage";
 import LoginPage from "./pages/auth/LoginPage";
 import DashboardPage from "./pages/dashboard/DashboardPage";
 import StudentsPage from "./pages/students/StudentsPage";
@@ -21,8 +23,10 @@ const Page = ({ children }) => <AppLayout>{children}</AppLayout>;
 export default function App() {
   return (
     <Routes>
+      <Route path="/help" element={<HelpPage/>} />
       <Route path="/login" element={<LoginPage />} />
       <Route element={<ProtectedRoute />}>
+        <Route path="/change-password" element={<ChangePasswordPage />} />
         <Route
           path="/"
           element={

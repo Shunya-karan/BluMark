@@ -1,39 +1,17 @@
-import { Bell, Menu, Search, UserRoundCog } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Bell, Menu } from "lucide-react";
+import { Link, useLocation } from "react-router-dom";
+import { nav } from "./Sidebar";
+import { useState } from "react";
 import { useAuth } from "../../hooks/useAuth";
 export default function Topbar({ onMenu }) {
-  const { user } = useAuth();
-  return (
-    <header className="sticky top-0 z-20 flex h-20 items-center justify-between border-b border-slate-100 bg-white/90 px-5 backdrop-blur">
-      <button
-        onClick={onMenu}
-        className="rounded-xl p-2 text-slate-500 hover:bg-slate-100 lg:hidden"
-      >
-        <Menu />
-      </button>
-      <div className="hidden max-w-sm flex-1 items-center gap-2 rounded-xl bg-slate-100 px-3 py-2 text-slate-400 md:flex">
-        <Search size={17} />
-        <span className="text-sm">Search records from each module</span>
-      </div>
-      <div className="ml-auto flex items-center gap-3">
-        <Link
-          to="/notifications"
-          className="relative rounded-xl p-2 text-slate-500 hover:bg-slate-100"
-        >
-          <Bell size={20} />
-        </Link>
-        <Link to="/profile" className="flex items-center gap-2 rounded-xl p-1.5 hover:bg-slate-100">
-          <div className="grid h-8 w-8 place-items-center rounded-full bg-emerald-100 text-emerald-700">
-            <UserRoundCog size={17} />
-          </div>
-          <div className="hidden text-left sm:block">
-            <p className="max-w-36 truncate text-sm font-semibold text-slate-700">
-              {user?.fullName}
-            </p>
-            <p className="text-xs text-slate-400">Administrator</p>
-          </div>
-        </Link>
-      </div>
-    </header>
-  );
+ const { user, signOut } = useAuth();
+ const { pathname } = useLocation();
+ const [query,setQuery] = useState("");
+ const hour = new Date().getHours();
+ return <header className="relative z-20 flex min-h-16 items-center gap-3 border-b bg-white px-4 py-2">
+ <button aria-label="Open navigation" onClick={onMenu} className="lg:hidden"><Menu/></button>
+ <div className="min-w-0 flex-1"><p className="truncate text-xs text-slate-600">Good {hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"}, {user?.fullName?.split(" ")[0]}</p><strong>{user?.institution?.name || "BluMark"} / {nav.find(item=>item.to===pathname)?.label || "Account"}</strong></div>
+ <div className="relative hidden sm:block"><input className="input" aria-label="Find a page" placeholder="Find a page…" value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==="Escape")setQuery("")}}/>{query && <div className="card absolute right-0 w-56">{nav.filter(n=>n.label.toLowerCase().includes(query.toLowerCase())).map(n=><Link onClick={()=>setQuery("")} className="block py-1" key={n.to} to={n.to}>{n.label}</Link>)}{!nav.some(n=>n.label.toLowerCase().includes(query.toLowerCase())) && "No matching pages"}</div>}</div>
+ <Link aria-label="Notifications" to="/notifications"><Bell size={20}/></Link>
+ <details className="relative"><summary className="cursor-pointer rounded-full bg-teal-100 p-2 text-sm font-bold text-teal-900" aria-label="Account menu">{user?.fullName?.slice(0,1)}</summary><div className="card absolute right-0 w-48 space-y-2">{[["Profile","/profile"],["Settings","/settings"],["Change password","/change-password"],["Help & support","/help"]].map(([l,to])=><Link className="block" key={to} to={to}>{l}</Link>)}<button onClick={()=>signOut().catch(()=>window.alert("Could not sign out. Try again."))}>Sign out</button></div></details></header>;
 }

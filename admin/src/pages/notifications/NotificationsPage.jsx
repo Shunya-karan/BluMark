@@ -10,7 +10,7 @@ export default function NotificationsPage() {
   const [rows, setRows] = useState([]),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(""),
-    [show, setShow] = useState(false),
+    [show, setShow] = useState(() => new URLSearchParams(location.search).get("action") === "create"),
     [form, setForm] = useState({
       title: "",
       body: "",

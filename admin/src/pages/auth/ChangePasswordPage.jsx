@@ -34,7 +34,7 @@ export default function ChangePasswordPage() {
   return (
     <main className="grid min-h-screen place-items-center bg-slate-50 p-6">
       <form onSubmit={submit} className="card w-full max-w-md p-6">
-        <h1 className="text-2xl font-bold text-ink">Change your temporary password</h1>
+        <h1 className="text-2xl font-bold text-ink">Change your password</h1>
         <p className="mt-2 text-sm text-slate-600">Use at least 12 characters. Sign in again after saving.</p>
         {error && <p className="mt-4 text-sm text-rose-700" role="alert">{error}</p>}
         <label className="label mt-5">

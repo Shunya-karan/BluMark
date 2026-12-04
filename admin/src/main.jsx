@@ -14,3 +14,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
     </BrowserRouter>
   </React.StrictMode>
 );
+
+document.documentElement.dataset.density = localStorage.getItem("blumark-density") || "comfortable";
+
+document.documentElement.dataset.theme=localStorage.getItem("blumark-theme")||"system";

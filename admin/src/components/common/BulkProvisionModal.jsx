@@ -64,7 +64,7 @@ export default function BulkProvisionModal({ isStudent, service, onClose, onComp
         ) : (
           <form onSubmit={submit} className="space-y-4">
             <p className="text-sm text-slate-500">
-              Add up to 100 accounts. Credentials are sent by the backend email service. Student
+              Add up to 100 accounts. Sign-in instructions are sent by email. Student
               class enrollment can be assigned after creation.
             </p>
             {rows.map((row, index) => (

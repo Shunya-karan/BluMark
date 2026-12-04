@@ -18,7 +18,7 @@ export default function CoursesPage() {
     [successMsg, setSuccessMsg] = useState(""),
     [search, setSearch] = useState(""),
     [classFilter, setClassFilter] = useState(""),
-    [showAdd, setShowAdd] = useState(false),
+    [showAdd, setShowAdd] = useState(() => new URLSearchParams(location.search).get("action") === "create"),
     [showReassign, setShowReassign] = useState(false),
     [reassignItem, setReassignItem] = useState(null),
     [form, setForm] = useState({ classId: "", subjectId: "", teacherId: "" }),
@@ -155,7 +155,7 @@ export default function CoursesPage() {
   return (
     <>
       <PageHeader
-        title="Course & Teacher assignments"
+        title="Teaching assignments"
         description="Assign teachers to class subjects and manage curriculum assignments."
         action={
           <button className="btn-primary" onClick={() => setShowAdd(true)}>

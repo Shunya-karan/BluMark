@@ -21,7 +21,7 @@ export default function DirectoryPage({
     [error, setError] = useState(""),
     [successMsg, setSuccessMsg] = useState(""),
     [search, setSearch] = useState(""),
-    [modal, setModal] = useState(false),
+    [modal, setModal] = useState(() => new URLSearchParams(location.search).get("action") === "create"),
     [editModal, setEditModal] = useState(false),
     [editingItem, setEditingItem] = useState(null),
     [form, setForm] = useState({}),
