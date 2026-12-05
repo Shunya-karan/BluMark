@@ -23,4 +23,4 @@ Open the backend's HTTPS `/api/health/db` endpoint and confirm its response, the
 
 If a browser reports a network error, inspect the failed request URL and status in developer tools and check the backend logs. Do not copy passwords, cookies, tokens, or personal information into documentation.
 
-Password-reset emails still require an implemented, publicly reachable reset page. `FRONTEND_URL` is also used for CORS; review both uses before changing it.
+Password-reset emails use the first `FRONTEND_URL` origin and open the public `/auth/reset-password` page. Deploy the frontend, ensure its rewrite is configured, and test a reset link on a phone. `FRONTEND_URL` is also used for CORS; review both uses before changing it.

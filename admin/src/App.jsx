@@ -4,6 +4,7 @@ import ProtectedRoute from "./routes/ProtectedRoute";
 import AppLayout from "./components/layout/AppLayout";
 import ChangePasswordPage from "./pages/auth/ChangePasswordPage";
 import LoginPage from "./pages/auth/LoginPage";
+import ResetPasswordPage from "./pages/auth/ResetPasswordPage";
 import DashboardPage from "./pages/dashboard/DashboardPage";
 import StudentsPage from "./pages/students/StudentsPage";
 import TeachersPage from "./pages/teachers/TeachersPage";
@@ -25,6 +26,7 @@ export default function App() {
     <Routes>
       <Route path="/help" element={<HelpPage/>} />
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/auth/reset-password" element={<ResetPasswordPage />} />
       <Route element={<ProtectedRoute />}>
         <Route path="/change-password" element={<ChangePasswordPage />} />
         <Route

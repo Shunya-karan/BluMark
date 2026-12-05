@@ -12,3 +12,7 @@
 Important: the password is rotated before email delivery. If delivery fails, the previous password is no longer valid. Improving this flow requires careful handling of concurrency and delivery failures.
 
 Other flows, including BLE and account creation, should be documented after tracing their actual implementations.
+
+## Password reset
+
+The backend emails a one-time link to `/auth/reset-password?token=...` on the first `FRONTEND_URL` origin. `admin/src/pages/auth/ResetPasswordPage.jsx` accepts the token and posts it with the new password to the existing `/auth/reset-password` API. The backend validates and consumes the token. Students and teachers return to their app to sign in. The deployed flow and expiry behavior still require end-to-end testing.
