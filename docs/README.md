@@ -10,5 +10,6 @@ These files are a starting point for understanding and maintaining BluMark. Upda
 - [Testing](TEST-CHECKLIST.md): commands and manual checks.
 - [Rollback](ROLLBACK.md): safe recovery guidance.
 - [Email issue](issues/CREDENTIAL-EMAIL.md): investigation and outstanding work.
+- [Render deployment](RENDER.md): configuration and troubleshooting.
 
 Do not put real credentials, tokens, private student data, production database URLs, or sensitive logs in these files.

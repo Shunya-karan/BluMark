@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
-import { LockKeyhole, Mail } from "lucide-react";
+import { CalendarCheck, GraduationCap, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
 import api, { errorMessage } from "../../services/api";
 export default function LoginPage() {
@@ -33,6 +33,23 @@ export default function LoginPage() {
   };
   return (
     <main className="signin-shell">
+      <aside className="signin-intro" aria-label="About BluMark">
+        <div className="signin-intro-brand">
+          <img src="/images/logo.png" alt="" />
+          <div><strong>BluMark</strong><span>Institution administration</span></div>
+        </div>
+        <div className="signin-intro-content">
+          <p className="signin-eyebrow">A clearer view of your institution</p>
+          <h1>Attendance and academics, together.</h1>
+          <p>Manage the people, classes and attendance records that keep your institution moving.</p>
+          <ul className="signin-features">
+            <li><GraduationCap aria-hidden="true" /><span><strong>People and academics</strong>Manage students, teachers and class assignments.</span></li>
+            <li><CalendarCheck aria-hidden="true" /><span><strong>Attendance at a glance</strong>Review sessions and attendance records in one place.</span></li>
+            <li><ShieldCheck aria-hidden="true" /><span><strong>Device management</strong>Review student device registrations and requests.</span></li>
+          </ul>
+        </div>
+        <p className="signin-intro-footer">Built for your institution’s daily work.</p>
+      </aside>
       <section className="signin-panel">
         <div className="signin-brand">
           <img src="/images/logo.png" alt="" />
@@ -45,7 +62,7 @@ export default function LoginPage() {
           <h2 className="text-3xl font-bold text-ink">
             {recovery ? "Reset your password" : "Welcome back"}
           </h2>
-          <p className="mt-2 text-slate-500">Sign in to manage your institution.</p>
+          <p className="mt-2 text-slate-500">{recovery ? "Enter your email to request reset instructions." : "Sign in to manage your institution."}</p>
           {error && (
             <div className="mt-5 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</div>
           )}

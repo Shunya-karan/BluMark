@@ -451,3 +451,42 @@ html[data-theme] :is(dialog,.account-panel) { background: var(--raised); color: 
 html[data-theme] .overview-strip { background: var(--surface); }
 .overview-stat span { color: var(--text); opacity: .86; }
 .overview-stat svg { color: var(--link); }
+
+/* Login keeps the explanatory panel and form distinct at desktop sizes. */
+.app-loading { display: grid; min-height: 100dvh; place-items: center; padding: 2rem; background: var(--page-background); color: var(--text); }
+.app-loading-content { width: min(100%, 17rem); text-align: center; }
+.app-loading-logo { display: inline-flex; padding: .45rem; border: 1px solid var(--line); border-radius: 1.2rem; background: #e7fbfa; box-shadow: 0 10px 28px rgb(7 89 133 / 10%); }
+.app-loading-logo img { width: 4.75rem; height: 4.75rem; border-radius: .8rem; }
+.app-loading-name { margin-top: 1.1rem; font-size: 1.6rem; line-height: 1.2; font-weight: 700; letter-spacing: -.035em; }
+.app-loading-subtitle { margin-top: .3rem; color: var(--muted); font-size: .875rem; }
+.app-loading-progress { height: .25rem; margin: 1.75rem auto 0; width: 8.5rem; overflow: hidden; border-radius: 999px; background: var(--line); }
+.app-loading-progress span { display: block; height: 100%; width: 40%; border-radius: inherit; background: #0d9488; animation: app-loading-slide 1.3s ease-in-out infinite alternate; }
+.app-loading-message { margin-top: .75rem; color: var(--muted); font-size: .8rem; }
+@keyframes app-loading-slide { from { transform: translateX(0); } to { transform: translateX(150%); } }
+@media (prefers-reduced-motion: reduce) { .app-loading-progress span { animation: none; width: 100%; } }
+.brand-wordmark { display: inline-flex; padding: .4rem; border-radius: .5rem; background: #f0fcfa; }
+.signin-shell { grid-template-columns: minmax(0, 1fr) minmax(22rem, 0.85fr); gap: 0; padding: 0; place-items: stretch; }
+.signin-intro { display: flex; flex-direction: column; justify-content: space-between; min-height: 100dvh; padding: clamp(2rem, 5vw, 5rem); color: #fff; background: linear-gradient(145deg, #075985, #087f83 65%, #119a99); }
+.signin-intro-brand { display: flex; align-items: center; gap: .85rem; }
+.signin-intro-brand img { width: 3rem; height: 3rem; border-radius: .7rem; }
+.signin-intro-brand strong, .signin-intro-brand span { display: block; }
+.signin-intro-brand strong { font-size: 1.15rem; }
+.signin-intro-brand span { font-size: .8rem; color: #ddf8f6; }
+.signin-intro-content { max-width: 35rem; padding: 3rem 0; }
+.signin-eyebrow { font-size: .78rem; letter-spacing: .09em; text-transform: uppercase; font-weight: 700; color: #c5f4ed; }
+.signin-intro-content h1 { margin: .8rem 0 1rem; font-size: clamp(2rem, 3.5vw, 3.2rem); line-height: 1.13; font-weight: 700; letter-spacing: -.035em; }
+.signin-intro-content > p:not(.signin-eyebrow) { max-width: 30rem; color: #e3f8f6; line-height: 1.7; }
+.signin-features { display: grid; gap: 1.35rem; margin-top: 2.5rem; }
+.signin-features li { display: flex; align-items: flex-start; gap: .9rem; color: #ddf8f6; font-size: .9rem; }
+.signin-features svg { flex: none; width: 1.3rem; height: 1.3rem; margin-top: .1rem; color: #b9f4e9; }
+.signin-features strong { display: block; margin-bottom: .12rem; color: #fff; }
+.signin-intro-footer { font-size: .8rem; color: #d2f5f1; }
+.signin-panel { align-self: center; justify-self: center; width: min(calc(100% - 3rem), 27rem); margin: 2rem 0; }
+@media (max-width: 768px) {
+  .signin-shell { grid-template-columns: 1fr; }
+  .signin-intro { min-height: auto; padding: 1.5rem; }
+  .signin-intro-content { padding: 1.5rem 0 0; }
+  .signin-intro-content h1 { font-size: 1.7rem; }
+  .signin-features, .signin-intro-footer { display: none; }
+  .signin-panel { margin: 1.5rem 0 2rem; }
+}
