@@ -14,7 +14,7 @@ const shortcuts = {
 };
 export default function SettingsPage(){
  const [section,setSection]=useState("Institution"),[info,setInfo]=useState(null),[message,setMessage]=useState(""),[busy,setBusy]=useState(false);
- const [theme,setTheme]=useState(localStorage.getItem("blumark-theme")||"system");
+ const [theme,setTheme]=useState(localStorage.getItem("blumark-theme")||"light");
  const [density,setDensity]=useState(localStorage.getItem("blumark-density")||"comfortable");
  const [clock,setClock]=useState(localStorage.getItem("blumark-clock")||"system");
  useEffect(()=>{adminService.profile().then(r=>setInfo(r.data.institution)).catch(e=>setMessage(errorMessage(e)))},[]);

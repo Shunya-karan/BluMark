@@ -17,4 +17,4 @@ ReactDOM.createRoot(document.getElementById("root")).render(
 
 document.documentElement.dataset.density = localStorage.getItem("blumark-density") || "comfortable";
 
-document.documentElement.dataset.theme=localStorage.getItem("blumark-theme")||"system";
+document.documentElement.dataset.theme=localStorage.getItem("blumark-theme")||"light";
