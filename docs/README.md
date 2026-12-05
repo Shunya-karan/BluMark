@@ -1,0 +1,14 @@
+# BluMark developer documentation
+
+These files are a starting point for understanding and maintaining BluMark. Update them when code or deployment behavior changes. Source code and verified tests remain the authority.
+
+- [Architecture](ARCHITECTURE.md): system overview.
+- [Flow](FLOW.md): a traced credential email flow.
+- [Decisions](DECISIONS.md): known decisions and limitations.
+- [Handover](HANDOVER.md): current state and next steps.
+- [Constraints](CONSTRAINTS.md): project boundaries.
+- [Testing](TEST-CHECKLIST.md): commands and manual checks.
+- [Rollback](ROLLBACK.md): safe recovery guidance.
+- [Email issue](issues/CREDENTIAL-EMAIL.md): investigation and outstanding work.
+
+Do not put real credentials, tokens, private student data, production database URLs, or sensitive logs in these files.
