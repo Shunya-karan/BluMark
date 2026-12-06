@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/student_theme.dart';
 
 class ProfileInformationCard extends StatelessWidget {
   const ProfileInformationCard({super.key, required this.rows});
@@ -18,15 +18,17 @@ class ProfileInformationCard extends StatelessWidget {
                     Expanded(
                       child: Text(
                         entry.key,
-                        style: const TextStyle(color: AppColors.textSecondary),
+                        style: TextStyle(
+                          color: StudentPalette.of(context).textSecondary,
+                        ),
                       ),
                     ),
                     Expanded(
                       child: Text(
                         entry.value,
                         textAlign: TextAlign.right,
-                        style: const TextStyle(
-                          color: AppColors.textPrimary,
+                        style: TextStyle(
+                          color: StudentPalette.of(context).textPrimary,
                           fontWeight: FontWeight.w700,
                         ),
                       ),

@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/storage/secure_storage_service.dart';
-import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/student_theme.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../providers/student_providers.dart';
 
@@ -131,7 +131,7 @@ class _StudentDeviceSetupScreenState
           };
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: StudentPalette.of(context).background,
       appBar: AppBar(title: const Text('Attendance device')),
       body: SafeArea(
         child: Center(
@@ -153,7 +153,7 @@ class _StudentDeviceSetupScreenState
                             pending
                                 ? Icons.schedule
                                 : Icons.phonelink_lock_outlined,
-                            color: AppColors.teal,
+                            color: StudentPalette.of(context).teal,
                             size: 32,
                           ),
                         ),

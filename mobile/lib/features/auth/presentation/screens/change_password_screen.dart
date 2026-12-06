@@ -2,13 +2,16 @@ import 'package:blumark/core/widgets/phone_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/student_theme.dart';
 import '../../../../core/widgets/auth_header.dart';
 import '../../../../core/widgets/background_orbs.dart';
 import '../providers/auth_provider.dart';
 import '../widgets/password_requirements_widget.dart';
 
 class ChangePasswordScreen extends ConsumerStatefulWidget {
-  const ChangePasswordScreen({super.key});
+  const ChangePasswordScreen({super.key, this.fromSettings = false});
+
+  final bool fromSettings;
 
   @override
   ConsumerState<ChangePasswordScreen> createState() =>
@@ -58,17 +61,24 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
     final isRedirecting = authState.redirecting;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor:
+          (Theme.of(context).extension<StudentPalette>()?.background ??
+          AppColors.background),
       extendBodyBehindAppBar: true,
       appBar: AuthHeader(
-        onBack: isBusy ? null : _handleSignOut,
-        backLabel: 'Sign out',
+        onBack: isBusy
+            ? null
+            : widget.fromSettings
+            ? () => Navigator.of(context).pop()
+            : _handleSignOut,
+        backLabel: widget.fromSettings ? 'Back' : 'Sign out',
         isLoading: _isSigningOut,
         showLogo: false,
       ),
       body: Stack(
         children: [
-          const BackgroundOrbs(),
+          if (Theme.of(context).extension<StudentPalette>() == null)
+            const BackgroundOrbs(),
           SafeArea(
             child: Center(
               child: ConstrainedBox(
@@ -82,27 +92,42 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
                       children: [
                         Center(
                           child: Image.asset(
-                            'assets/images/logo2.png',
+                            Theme.of(
+                                      context,
+                                    ).extension<StudentPalette>()?.dark ==
+                                    true
+                                ? 'assets/images/logo.png'
+                                : 'assets/images/logo2.png',
                             height: 60,
                             fit: BoxFit.contain,
                             filterQuality: FilterQuality.high,
                           ),
                         ),
                         const SizedBox(height: 24),
-                        const Text(
+                        Text(
                           'Create a New Password',
                           style: TextStyle(
-                            color: AppColors.textPrimary,
+                            color:
+                                (Theme.of(
+                                  context,
+                                ).extension<StudentPalette>()?.textPrimary ??
+                                AppColors.textPrimary),
                             fontSize: 28,
                             fontWeight: FontWeight.w800,
                             letterSpacing: -0.5,
                           ),
                         ),
                         const SizedBox(height: 8),
-                        const Text(
-                          'For your account security, please update your temporary password before continuing.',
+                        Text(
+                          widget.fromSettings
+                              ? 'Enter your current password and choose a new one.'
+                              : 'Change your temporary password before continuing.',
                           style: TextStyle(
-                            color: AppColors.textSecondary,
+                            color:
+                                (Theme.of(
+                                  context,
+                                ).extension<StudentPalette>()?.textSecondary ??
+                                AppColors.textSecondary),
                             fontSize: 15,
                             height: 1.45,
                           ),
@@ -231,9 +256,17 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
                               ? null
                               : () => _handleSubmit(isBusy),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primary,
-                            disabledBackgroundColor: AppColors.primary
-                                .withValues(alpha: 0.6),
+                            backgroundColor:
+                                (Theme.of(
+                                  context,
+                                ).extension<StudentPalette>()?.button ??
+                                AppColors.primary),
+                            disabledBackgroundColor:
+                                (Theme.of(
+                                          context,
+                                        ).extension<StudentPalette>()?.button ??
+                                        AppColors.primary)
+                                    .withValues(alpha: 0.6),
                             minimumSize: const Size(double.infinity, 54),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(16),
@@ -319,6 +352,11 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
           _isSubmitting = false;
           _errorMessage = error;
         });
+      } else if (widget.fromSettings) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Your password has been updated.')),
+        );
+        Navigator.of(context).pop();
       }
     } catch (e) {
       if (!mounted) return;
@@ -364,23 +402,35 @@ class _ErrorBox extends StatelessWidget {
       margin: const EdgeInsets.only(top: 16),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.error.withValues(alpha: 0.08),
+        color:
+            (Theme.of(context).extension<StudentPalette>()?.error ??
+                    AppColors.error)
+                .withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.error.withValues(alpha: 0.25)),
+        border: Border.all(
+          color:
+              (Theme.of(context).extension<StudentPalette>()?.error ??
+                      AppColors.error)
+                  .withValues(alpha: 0.25),
+        ),
       ),
       child: Row(
         children: [
-          const Icon(
+          Icon(
             Icons.error_outline_rounded,
-            color: AppColors.error,
+            color:
+                (Theme.of(context).extension<StudentPalette>()?.error ??
+                AppColors.error),
             size: 20,
           ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               message,
-              style: const TextStyle(
-                color: AppColors.error,
+              style: TextStyle(
+                color:
+                    (Theme.of(context).extension<StudentPalette>()?.error ??
+                    AppColors.error),
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
               ),

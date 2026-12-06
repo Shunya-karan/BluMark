@@ -1,88 +1,87 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/student_theme.dart';
 
 class QuickActions extends StatelessWidget {
   const QuickActions({super.key, required this.onTab});
   final ValueChanged<int> onTab;
-  @override
-  Widget build(BuildContext context) => Wrap(
-    spacing: 10,
-    runSpacing: 10,
-    children: [
-      _Action(
-        icon: Icons.fact_check_rounded,
-        label: 'Attendance',
-        color: AppColors.primary,
-        onTap: () => onTab(1),
-      ),
-      _Action(
-        icon: Icons.calendar_month_rounded,
-        label: 'Timetable',
-        color: AppColors.teal,
-        onTap: () => onTab(3),
-      ),
-      _Action(
-        icon: Icons.folder_rounded,
-        label: 'Materials',
-        color: AppColors.cyan,
-        onTap: () => context.push('/student/materials'),
-      ),
-      _Action(
-        icon: Icons.menu_book_rounded,
-        label: 'Subjects',
-        color: AppColors.deepBlue,
-        onTap: () => context.push('/student/subjects'),
-      ),
-      _Action(
-        icon: Icons.notifications_rounded,
-        label: 'Alerts',
-        color: AppColors.warning,
-        onTap: () => context.push('/student/notifications'),
-      ),
-    ],
-  );
-}
 
-class _Action extends StatelessWidget {
-  const _Action({
-    required this.icon,
-    required this.label,
-    required this.color,
-    required this.onTap,
-  });
-  final IconData icon;
-  final String label;
-  final Color color;
-  final VoidCallback onTap;
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 102,
-    child: InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: Column(
-          children: [
-            Icon(icon, color: color),
-            const SizedBox(height: 7),
-            Text(
-              label,
-              style: const TextStyle(
-                color: AppColors.textPrimary,
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
-        ),
+  Widget build(BuildContext context) {
+    final palette = StudentPalette.of(context);
+    final items = [
+      (
+        'My subjects',
+        Icons.menu_book_outlined,
+        palette.lightBlue,
+        () => context.push('/student/subjects'),
       ),
-    ),
-  );
+      (
+        'Study materials',
+        Icons.folder_open_rounded,
+        palette.lightTeal,
+        () => context.push('/student/materials'),
+      ),
+      (
+        'Timetable',
+        Icons.calendar_month_outlined,
+        palette.lavender,
+        () => onTab(3),
+      ),
+      (
+        'Notifications',
+        Icons.notifications_outlined,
+        palette.rose,
+        () => context.push('/student/notifications'),
+      ),
+    ];
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns =
+            constraints.maxWidth < 340 ||
+                MediaQuery.textScalerOf(context).scale(1) > 1.3
+            ? 2
+            : 4;
+        return Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final (label, icon, tint, action) in items)
+              SizedBox(
+                width: (constraints.maxWidth - 8 * (columns - 1)) / columns,
+                child: Card(
+                  color: tint,
+                  margin: EdgeInsets.zero,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: action,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 14,
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(icon, color: palette.primary),
+                          const SizedBox(height: 8),
+                          Text(
+                            label,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
 }

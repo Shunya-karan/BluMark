@@ -6,59 +6,97 @@ import '../../providers/student_providers.dart';
 import '../widgets/material_card.dart';
 import '../widgets/material_search_bar.dart';
 
-class StudyMaterialsScreen extends ConsumerWidget {
+class StudyMaterialsScreen extends ConsumerStatefulWidget {
   const StudyMaterialsScreen({super.key});
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<StudyMaterialsScreen> createState() =>
+      _StudyMaterialsScreenState();
+}
+
+class _StudyMaterialsScreenState extends ConsumerState<StudyMaterialsScreen> {
+  String? _openingId;
+
+  @override
+  Widget build(BuildContext context) {
     final query = ref.watch(materialsQueryProvider);
-    return StudentAsyncPage(
-      value: ref.watch(materialsProvider),
-      onRefresh: () async => ref.invalidate(materialsProvider),
-      builder: (data) {
-        final items = studentMaps(data['materials']);
-        return StudentPage(
-          title: 'Study materials',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              MaterialSearchBar(
-                onChanged: (value) =>
-                    ref.read(materialsQueryProvider.notifier).state = value,
-              ),
-              const SizedBox(height: 20),
-              if (items.isEmpty)
-                StudentEmptyCard(
-                  icon: Icons.folder_open_outlined,
-                  title: query.isEmpty
-                      ? 'No study materials available'
-                      : 'No matching materials',
-                  message: query.isEmpty
-                      ? 'Materials shared with your class will appear here.'
-                      : 'Try a different search term.',
-                )
-              else
-                ...items.map(
-                  (item) => MaterialCard(
-                    material: item,
-                    onOpen: () => _openMaterial(context, ref, item),
+    final materials = ref.watch(materialsProvider);
+    return RefreshIndicator(
+      onRefresh: () async {
+        ref.invalidate(materialsProvider);
+        try {
+          await ref.read(materialsProvider.future);
+        } catch (_) {
+          // The provider's error state displays the retry action.
+        }
+      },
+      child: StudentPage(
+        title: 'Study materials',
+        showBack: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            MaterialSearchBar(
+              onChanged: (value) =>
+                  ref.read(materialsQueryProvider.notifier).state = value,
+            ),
+            const SizedBox(height: 20),
+            ...materials.when(
+              loading: () => [
+                const Center(
+                  child: CircularProgressIndicator(
+                    semanticsLabel: 'Loading study materials',
                   ),
                 ),
-            ],
-          ),
-        );
-      },
+              ],
+              error: (error, stack) => [
+                StudentErrorRetry(
+                  onRetry: () async => ref.invalidate(materialsProvider),
+                ),
+              ],
+              data: (data) {
+                final items = studentMaps(data['materials']);
+                if (items.isEmpty) {
+                  return [
+                    StudentEmptyCard(
+                      icon: Icons.folder_open_outlined,
+                      title: query.isEmpty
+                          ? 'No study materials available'
+                          : 'No matching materials',
+                      message: query.isEmpty
+                          ? 'Materials shared with your class will appear here.'
+                          : 'Try a different search term.',
+                    ),
+                  ];
+                }
+                return items
+                    .map(
+                      (item) => MaterialCard(
+                        material: item,
+                        opening: _openingId == studentString(item['id']),
+                        onOpen: _openingId == null
+                            ? () => _openMaterial(item)
+                            : null,
+                      ),
+                    )
+                    .toList();
+              },
+            ),
+          ],
+        ),
+      ),
     );
   }
 
-  Future<void> _openMaterial(
-    BuildContext context,
-    WidgetRef ref,
-    Map<String, dynamic> material,
-  ) async {
+  Future<void> _openMaterial(Map<String, dynamic> material) async {
+    if (_openingId != null) return;
+    final id = studentString(material['id']);
+    setState(() => _openingId = id);
     try {
       final data = await ref
           .read(studentRepositoryProvider)
-          .materialDownload(studentString(material['id']));
+          .materialDownload(id);
+      if (!mounted) return;
       final url = Uri.tryParse(studentString(data['downloadUrl']));
       if (url == null ||
           !await launchUrl(url, mode: LaunchMode.externalApplication)) {
@@ -72,6 +110,8 @@ class StudyMaterialsScreen extends ConsumerWidget {
           ),
         );
       }
+    } finally {
+      if (mounted) setState(() => _openingId = null);
     }
   }
 }

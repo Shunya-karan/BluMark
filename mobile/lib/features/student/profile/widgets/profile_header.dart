@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/student_theme.dart';
 
 class ProfileHeader extends StatelessWidget {
   const ProfileHeader({super.key, required this.name});
@@ -18,11 +18,11 @@ class ProfileHeader extends StatelessWidget {
         children: [
           CircleAvatar(
             radius: 38,
-            backgroundColor: AppColors.lightBlue,
+            backgroundColor: StudentPalette.of(context).lightBlue,
             child: Text(
               initials,
-              style: const TextStyle(
-                color: AppColors.primary,
+              style: TextStyle(
+                color: StudentPalette.of(context).primary,
                 fontSize: 24,
                 fontWeight: FontWeight.w800,
               ),
@@ -31,8 +31,8 @@ class ProfileHeader extends StatelessWidget {
           const SizedBox(height: 12),
           Text(
             name,
-            style: const TextStyle(
-              color: AppColors.textPrimary,
+            style: TextStyle(
+              color: StudentPalette.of(context).textPrimary,
               fontSize: 21,
               fontWeight: FontWeight.w800,
             ),

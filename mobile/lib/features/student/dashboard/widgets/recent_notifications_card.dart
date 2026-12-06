@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/student_theme.dart';
 import '../../presentation/widgets/student_ui.dart';
 
 class RecentNotificationsCard extends StatelessWidget {
@@ -11,12 +11,14 @@ class RecentNotificationsCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
-        color: unread ? AppColors.lightBlue : AppColors.surface,
+        color: unread
+            ? StudentPalette.of(context).lightBlue
+            : StudentPalette.of(context).surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: unread
-              ? AppColors.primary.withValues(alpha: .25)
-              : AppColors.border,
+              ? StudentPalette.of(context).primary.withValues(alpha: .25)
+              : StudentPalette.of(context).border,
         ),
       ),
       child: ListTile(
@@ -24,7 +26,9 @@ class RecentNotificationsCard extends StatelessWidget {
           unread
               ? Icons.notifications_active_rounded
               : Icons.notifications_none_rounded,
-          color: unread ? AppColors.primary : AppColors.textMuted,
+          color: unread
+              ? StudentPalette.of(context).primary
+              : StudentPalette.of(context).textMuted,
         ),
         title: Text(
           studentString(notification['title']),
@@ -39,7 +43,10 @@ class RecentNotificationsCard extends StatelessWidget {
         ),
         trailing: Text(
           studentDate(notification['createdAt']),
-          style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
+          style: TextStyle(
+            color: StudentPalette.of(context).textMuted,
+            fontSize: 11,
+          ),
         ),
       ),
     );

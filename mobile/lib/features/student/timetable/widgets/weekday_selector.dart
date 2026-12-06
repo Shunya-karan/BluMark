@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/student_theme.dart';
 
 class WeekdaySelector extends StatelessWidget {
   const WeekdaySelector({
@@ -25,9 +25,11 @@ class WeekdaySelector extends StatelessWidget {
           ),
           selected: selectedDay,
           onSelected: (_) => onChanged(day),
-          selectedColor: AppColors.lightBlue,
+          selectedColor: StudentPalette.of(context).lightBlue,
           labelStyle: TextStyle(
-            color: selectedDay ? AppColors.primary : AppColors.textSecondary,
+            color: selectedDay
+                ? StudentPalette.of(context).primary
+                : StudentPalette.of(context).textSecondary,
             fontWeight: FontWeight.w700,
           ),
         );

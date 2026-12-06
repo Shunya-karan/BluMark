@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/student_theme.dart';
 import '../../presentation/widgets/student_ui.dart';
 
 class AttendanceRecordCard extends StatelessWidget {
@@ -8,20 +8,20 @@ class AttendanceRecordCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final status = studentString(record['status']);
-    final color = status == 'PRESENT'
-        ? AppColors.success
-        : status == 'LATE' || status == 'EXCUSED'
-        ? AppColors.warning
-        : AppColors.error;
+    final palette = StudentPalette.of(context);
+    final (label, color, icon) = switch (status) {
+      'PRESENT' => ('Present', palette.success, Icons.check_rounded),
+      'ABSENT' => ('Absent', palette.error, Icons.close_rounded),
+      'LATE' => ('Late', palette.warning, Icons.schedule),
+      'EXCUSED' => ('Excused', palette.primary, Icons.info_outline),
+      _ => ('Unknown', palette.textMuted, Icons.help_outline),
+    };
     final subject = studentMap(record['subject']);
     return Card(
       child: ListTile(
         leading: CircleAvatar(
           backgroundColor: color.withValues(alpha: .12),
-          child: Icon(
-            status == 'PRESENT' ? Icons.check_rounded : Icons.close_rounded,
-            color: color,
-          ),
+          child: Icon(icon, color: color),
         ),
         title: Text(
           studentString(subject['name'], 'Class'),
@@ -29,7 +29,7 @@ class AttendanceRecordCard extends StatelessWidget {
         ),
         subtitle: Text(studentDate(record['date'])),
         trailing: Text(
-          status,
+          label,
           style: TextStyle(
             color: color,
             fontWeight: FontWeight.w800,

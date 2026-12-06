@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/student_theme.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../presentation/widgets/student_ui.dart';
 import '../../providers/student_providers.dart';
@@ -49,8 +49,24 @@ class StudentProfileScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 16),
             ListTile(
-              leading: const Icon(Icons.edit_rounded, color: AppColors.primary),
-              title: const Text('Edit profile', style: TextStyle(fontWeight: FontWeight.w600)),
+              leading: const Icon(Icons.settings_outlined),
+              title: const Text('Settings'),
+              onTap: () => context.push('/student/settings'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.help_outline),
+              title: const Text('Help & support'),
+              onTap: () => context.push('/student/help'),
+            ),
+            ListTile(
+              leading: Icon(
+                Icons.edit_rounded,
+                color: StudentPalette.of(context).primary,
+              ),
+              title: const Text(
+                'Edit profile',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () => context.push('/student/profile/edit'),
             ),
@@ -67,9 +83,41 @@ class StudentProfileScreen extends ConsumerWidget {
               onTap: () => context.push('/student/subjects'),
             ),
             ListTile(
-              leading: const Icon(Icons.logout_rounded, color: AppColors.error),
-              title: const Text('Sign out', style: TextStyle(color: AppColors.error, fontWeight: FontWeight.w600)),
-              onTap: () => ref.read(authProvider.notifier).logout(),
+              leading: Icon(
+                Icons.logout_rounded,
+                color: StudentPalette.of(context).error,
+              ),
+              title: Text(
+                'Sign out',
+                style: TextStyle(
+                  color: StudentPalette.of(context).error,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              onTap: () async {
+                final confirmed = await showDialog<bool>(
+                  context: context,
+                  builder: (context) => AlertDialog(
+                    title: const Text('Sign out?'),
+                    content: const Text(
+                      'You will need to sign in to access your account again.',
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(context, false),
+                        child: const Text('Cancel'),
+                      ),
+                      FilledButton(
+                        onPressed: () => Navigator.pop(context, true),
+                        child: const Text('Sign out'),
+                      ),
+                    ],
+                  ),
+                );
+                if (confirmed == true && context.mounted) {
+                  await ref.read(authProvider.notifier).logout();
+                }
+              },
             ),
           ],
         ),

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/student_theme.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../presentation/widgets/student_ui.dart';
 import '../../providers/student_providers.dart';
@@ -72,7 +72,10 @@ class _EditStudentProfileScreenState
       if (mounted) {
         final msg = e.toString().replaceFirst('ApiException: ', '');
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(msg), backgroundColor: AppColors.error),
+          SnackBar(
+            content: Text(msg),
+            backgroundColor: StudentPalette.of(context).error,
+          ),
         );
       }
     } finally {
@@ -88,10 +91,12 @@ class _EditStudentProfileScreenState
     final user = ref.watch(authProvider).user;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: StudentPalette.of(context).background,
       appBar: AppBar(
-        title: const Text('Edit Student Profile',
-            style: TextStyle(fontWeight: FontWeight.w700)),
+        title: const Text(
+          'Edit Student Profile',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
       ),
       body: profileAsync.when(
         data: (data) {
@@ -102,7 +107,10 @@ class _EditStudentProfileScreenState
               : studentMap(enrollments.first['schoolClass']);
 
           final email = studentString(data['email'], user?.email ?? 'N/A');
-          final studentNo = studentString(data['studentNumber'], 'Not available');
+          final studentNo = studentString(
+            data['studentNumber'],
+            'Not available',
+          );
           final instName = studentString(institution['name'], 'Not available');
           final className = studentString(schoolClass['name'], 'Not enrolled');
 
@@ -113,12 +121,13 @@ class _EditStudentProfileScreenState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Editable Personal Information',
                     style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.textPrimary),
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: StudentPalette.of(context).textPrimary,
+                    ),
                   ),
                   const SizedBox(height: 16),
                   TextFormField(
@@ -147,61 +156,76 @@ class _EditStudentProfileScreenState
                     ),
                   ),
                   const SizedBox(height: 32),
-                  const Text(
+                  Text(
                     'Read-Only Academic Details',
                     style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.textPrimary),
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: StudentPalette.of(context).textPrimary,
+                    ),
                   ),
                   const SizedBox(height: 12),
                   _ReadOnlyField(
-                      label: 'Email Address',
-                      value: email,
-                      icon: Icons.email_outlined),
+                    label: 'Email Address',
+                    value: email,
+                    icon: Icons.email_outlined,
+                  ),
                   const SizedBox(height: 12),
                   _ReadOnlyField(
-                      label: 'Student Number',
-                      value: studentNo,
-                      icon: Icons.badge_outlined),
+                    label: 'Student Number',
+                    value: studentNo,
+                    icon: Icons.badge_outlined,
+                  ),
                   const SizedBox(height: 12),
                   _ReadOnlyField(
-                      label: 'Institution',
-                      value: instName,
-                      icon: Icons.account_balance_outlined),
+                    label: 'Institution',
+                    value: instName,
+                    icon: Icons.account_balance_outlined,
+                  ),
                   const SizedBox(height: 12),
                   _ReadOnlyField(
-                      label: 'Class',
-                      value: className,
-                      icon: Icons.class_outlined),
+                    label: 'Class',
+                    value: className,
+                    icon: Icons.class_outlined,
+                  ),
                   const SizedBox(height: 48),
                   ElevatedButton(
                     onPressed: _isLoading ? null : _saveProfile,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
+                      backgroundColor: StudentPalette.of(context).button,
                       foregroundColor: Colors.white,
                       minimumSize: const Size(double.infinity, 54),
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14)),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
                     ),
                     child: _isLoading
                         ? const SizedBox(
                             height: 20,
                             width: 20,
                             child: CircularProgressIndicator(
-                                color: Colors.white, strokeWidth: 2.5),
+                              color: Colors.white,
+                              strokeWidth: 2.5,
+                            ),
                           )
-                        : const Text('Save Profile Changes',
+                        : const Text(
+                            'Save Profile Changes',
                             style: TextStyle(
-                                fontSize: 16, fontWeight: FontWeight.bold)),
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                   ),
                 ],
               ),
             ),
           );
         },
-        loading: () => const Center(
-            child: CircularProgressIndicator(color: AppColors.primary)),
+        loading: () => Center(
+          child: CircularProgressIndicator(
+            color: StudentPalette.of(context).primary,
+          ),
+        ),
         error: (error, _) =>
             Center(child: Text('Failed to load profile: $error')),
       ),
@@ -225,32 +249,42 @@ class _ReadOnlyField extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
-        color: AppColors.secondarySurface,
+        color: StudentPalette.of(context).secondarySurface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: StudentPalette.of(context).border),
       ),
       child: Row(
         children: [
-          Icon(icon, color: AppColors.textMuted, size: 20),
+          Icon(icon, color: StudentPalette.of(context).textMuted, size: 20),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label,
-                    style: const TextStyle(
-                        fontSize: 12, color: AppColors.textMuted)),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: StudentPalette.of(context).textMuted,
+                  ),
+                ),
                 const SizedBox(height: 2),
-                Text(value,
-                    style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textSecondary)),
+                Text(
+                  value,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: StudentPalette.of(context).textSecondary,
+                  ),
+                ),
               ],
             ),
           ),
-          const Icon(Icons.lock_outline_rounded,
-              size: 16, color: AppColors.textMuted),
+          Icon(
+            Icons.lock_outline_rounded,
+            size: 16,
+            color: StudentPalette.of(context).textMuted,
+          ),
         ],
       ),
     );

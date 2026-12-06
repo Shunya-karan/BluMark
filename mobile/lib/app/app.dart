@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/config/app_role.dart';
 import '../core/theme/app_theme.dart';
+import '../core/theme/student_theme.dart';
 import '../core/widgets/phone_layout.dart';
 import 'router.dart';
 
@@ -11,12 +12,17 @@ class BluMarkApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final appRole = ref.watch(appRoleProvider);
-    final theme = AppTheme.lightTheme;
+    final isStudent = appRole == AppRole.student;
+    final theme = isStudent
+        ? studentTheme(Brightness.light)
+        : AppTheme.lightTheme;
     final compactTeacher =
         appRole == AppRole.teacher && isCompactPhone(context);
     return MaterialApp.router(
       title: appRole.appTitle,
       debugShowCheckedModeBanner: false,
+      darkTheme: isStudent ? studentTheme(Brightness.dark) : null,
+      themeMode: isStudent ? ref.watch(studentThemeProvider) : ThemeMode.light,
       theme: compactTeacher
           ? theme.copyWith(
               appBarTheme: theme.appBarTheme.copyWith(

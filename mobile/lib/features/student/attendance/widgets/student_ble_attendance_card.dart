@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/student_theme.dart';
 
 class StudentBleAttendanceCard extends StatelessWidget {
   const StudentBleAttendanceCard({
@@ -28,10 +28,10 @@ class StudentBleAttendanceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Card(
     elevation: 0,
-    color: AppColors.surface,
+    color: StudentPalette.of(context).surface,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(16),
-      side: const BorderSide(color: AppColors.border),
+      side: BorderSide(color: StudentPalette.of(context).border),
     ),
     child: Padding(
       padding: const EdgeInsets.all(15),
@@ -44,12 +44,12 @@ class StudentBleAttendanceCard extends StatelessWidget {
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
-                  color: AppColors.lightBlue,
+                  color: StudentPalette.of(context).lightBlue,
                   borderRadius: BorderRadius.circular(13),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.bluetooth_connected_rounded,
-                  color: AppColors.primary,
+                  color: StudentPalette.of(context).primary,
                 ),
               ),
               const SizedBox(width: 12),
@@ -57,10 +57,10 @@ class StudentBleAttendanceCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Session code',
                       style: TextStyle(
-                        color: AppColors.textSecondary,
+                        color: StudentPalette.of(context).textSecondary,
                         fontSize: 11,
                       ),
                     ),
@@ -69,8 +69,8 @@ class StudentBleAttendanceCard extends StatelessWidget {
                       sessionCode,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppColors.textPrimary,
+                      style: TextStyle(
+                        color: StudentPalette.of(context).textPrimary,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 0.6,
                       ),
@@ -81,8 +81,8 @@ class StudentBleAttendanceCard extends StatelessWidget {
               if (rssi != null)
                 Text(
                   '${rssi!} dBm',
-                  style: const TextStyle(
-                    color: AppColors.textMuted,
+                  style: TextStyle(
+                    color: StudentPalette.of(context).textMuted,
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                   ),
@@ -92,17 +92,17 @@ class StudentBleAttendanceCard extends StatelessWidget {
           const SizedBox(height: 12),
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.schedule_rounded,
                 size: 17,
-                color: AppColors.textSecondary,
+                color: StudentPalette.of(context).textSecondary,
               ),
               const SizedBox(width: 7),
               Expanded(
                 child: Text(
                   'Ends: $endTime',
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
+                  style: TextStyle(
+                    color: StudentPalette.of(context).textSecondary,
                     fontSize: 13,
                   ),
                 ),
@@ -111,8 +111,8 @@ class StudentBleAttendanceCard extends StatelessWidget {
                 deviceName,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: AppColors.textMuted,
+                style: TextStyle(
+                  color: StudentPalette.of(context).textMuted,
                   fontSize: 11,
                 ),
               ),
@@ -126,8 +126,8 @@ class StudentBleAttendanceCard extends StatelessWidget {
                   ? null
                   : onMark,
               style: FilledButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: AppColors.white,
+                backgroundColor: StudentPalette.of(context).button,
+                foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -138,7 +138,7 @@ class StudentBleAttendanceCard extends StatelessWidget {
                       height: 18,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: AppColors.white,
+                        color: Colors.white,
                       ),
                     )
                   : Text(

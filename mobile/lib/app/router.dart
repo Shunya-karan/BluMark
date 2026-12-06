@@ -27,6 +27,7 @@ import '../features/student/subjects/screens/subjects_screen.dart';
 import '../features/student/profile/screens/edit_student_profile_screen.dart';
 import '../features/student/attendance/screens/student_nearby_sessions_screen.dart';
 import '../features/student/study_materials/screens/study_materials_screen.dart';
+import '../features/student/profile/screens/student_preferences_screen.dart';
 
 class RouterNotifier extends ChangeNotifier {
   RouterNotifier(this._ref) {
@@ -74,6 +75,19 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/student',
         builder: (context, state) => const StudentShell(),
         routes: [
+          GoRoute(
+            path: 'settings',
+            builder: (context, state) => const StudentPreferencesScreen(),
+          ),
+          GoRoute(
+            path: 'settings/password',
+            builder: (context, state) =>
+                const ChangePasswordScreen(fromSettings: true),
+          ),
+          GoRoute(
+            path: 'help',
+            builder: (context, state) => const StudentHelpScreen(),
+          ),
           GoRoute(
             path: 'profile/edit',
             builder: (context, state) => const EditStudentProfileScreen(),

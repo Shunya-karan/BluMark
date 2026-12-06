@@ -10,13 +10,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 void main() {
-  testWidgets('starts on the Blu-Mark splash screen', (
+  testWidgets('starts on the BluMark Student splash screen', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(const ProviderScope(child: BluMarkApp()));
     await tester.pump();
 
-    // Verify that our counter has incremented.
-    expect(find.text('Smart Attendance System'), findsOneWidget);
+    expect(find.text('BluMark Student'), findsOneWidget);
   });
 }

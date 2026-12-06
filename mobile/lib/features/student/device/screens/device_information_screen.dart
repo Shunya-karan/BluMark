@@ -36,8 +36,9 @@ class _DeviceInformationScreenState
             ),
             TextButton(
               onPressed: () {
-                if (controller.text.trim().length >= 3)
+                if (controller.text.trim().length >= 3) {
                   Navigator.pop(context, controller.text.trim());
+                }
               },
               child: const Text('Request'),
             ),
@@ -50,14 +51,15 @@ class _DeviceInformationScreenState
     setState(() => busy = true);
     try {
       final id = await SecureStorageService().deviceIdentifier();
+      if (!mounted) return;
       final repository = ref.read(studentRepositoryProvider);
       if (replacement) {
         await repository.requestReplacement(id, reason!);
       } else {
         await repository.registerDevice(id);
       }
-      ref.invalidate(deviceProvider);
-      if (mounted)
+      if (mounted) {
+        ref.invalidate(deviceProvider);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -67,11 +69,17 @@ class _DeviceInformationScreenState
             ),
           ),
         );
-    } catch (e) {
-      if (mounted)
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(e.toString())));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Unable to submit your device request. Check your connection and device status, then try again.',
+            ),
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -99,16 +107,11 @@ class _DeviceInformationScreenState
             Text(
               device.isEmpty
                   ? 'No device registered'
-                  : 'Status: ${studentString(device['status'])}',
+                  : active.isNotEmpty
+                  ? 'Approved device'
+                  : 'Approval pending',
               style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
             ),
-            if (device.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Text(
-                'Identifier: ••••${studentString(device['identifierSuffix'])}',
-              ),
-              const SizedBox(height: 8),
-            ],
             const SizedBox(height: 16),
             if (device.isEmpty)
               ElevatedButton(

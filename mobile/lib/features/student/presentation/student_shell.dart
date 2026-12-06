@@ -15,7 +15,11 @@ class StudentShell extends ConsumerStatefulWidget {
 
 class _StudentShellState extends ConsumerState<StudentShell> {
   var _index = 0;
-  void _select(int index) => setState(() => _index = index);
+  var _nearbyOpened = false;
+  void _select(int index) => setState(() {
+    _index = index;
+    if (index == 2) _nearbyOpened = true;
+  });
   @override
   Widget build(BuildContext context) => Scaffold(
     body: IndexedStack(
@@ -23,7 +27,10 @@ class _StudentShellState extends ConsumerState<StudentShell> {
       children: [
         StudentDashboardScreen(onTab: _select),
         AttendanceScreen(onNavigateToNearby: () => _select(2)),
-        const StudentNearbySessionsScreen(embedded: true),
+        if (_nearbyOpened)
+          const StudentNearbySessionsScreen(embedded: true)
+        else
+          const SizedBox.shrink(),
         const TimetableScreen(),
         const StudentProfileScreen(),
       ],

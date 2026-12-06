@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/config/app_role.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/student_theme.dart';
 import '../../../../core/widgets/auth_header.dart';
 import '../../../../core/widgets/background_orbs.dart';
 import '../providers/auth_provider.dart';
@@ -43,19 +44,27 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final appRole = ref.watch(appRoleProvider);
     final effectiveRole = (widget.role ?? appRole.apiRole).toUpperCase();
     final isRoleTeacher = effectiveRole == 'TEACHER';
-    final accentColor = isRoleTeacher ? AppColors.teal : AppColors.primary;
+    final studentPalette = isRoleTeacher ? null : StudentPalette.of(context);
+    final accentColor = isRoleTeacher ? AppColors.teal : studentPalette!.button;
 
     final isBusy = _isSubmitting || authState.status == AuthStatus.loading;
 
     final errorMessage = _localErrorMessage ?? authState.message;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: studentPalette?.background ?? AppColors.background,
       extendBodyBehindAppBar: true,
       appBar: AuthHeader(showLogo: false, isLoading: isBusy),
       body: Stack(
         children: [
-          const BackgroundOrbs(),
+          if (studentPalette == null)
+            const BackgroundOrbs()
+          else
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(gradient: studentPalette.canvas),
+              ),
+            ),
           SafeArea(
             child: Center(
               child: ConstrainedBox(
@@ -69,7 +78,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       children: [
                         Center(
                           child: Image.asset(
-                            'assets/images/logo2.png',
+                            studentPalette?.dark == true
+                                ? 'assets/images/logo.png'
+                                : 'assets/images/logo2.png',
                             height: 60,
                             fit: BoxFit.contain,
                             filterQuality: FilterQuality.high,
@@ -79,7 +90,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         Text(
                           'Welcome back',
                           style: TextStyle(
-                            color: AppColors.textPrimary,
+                            color:
+                                studentPalette?.textPrimary ??
+                                AppColors.textPrimary,
                             fontSize: isCompactPhone(context) ? 24 : 28,
                             fontWeight: FontWeight.w800,
                             letterSpacing: -0.5,
@@ -88,8 +101,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         const SizedBox(height: 6),
                         Text(
                           'Sign in to continue to your ${isRoleTeacher ? 'BluMark Teacher' : 'BluMark Student'} account.',
-                          style: const TextStyle(
-                            color: AppColors.textSecondary,
+                          style: TextStyle(
+                            color:
+                                studentPalette?.textSecondary ??
+                                AppColors.textSecondary,
                             fontSize: 15,
                             height: 1.45,
                           ),

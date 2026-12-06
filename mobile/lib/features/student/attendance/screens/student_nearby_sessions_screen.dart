@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/ble/ble_attendance_channel.dart';
-import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/student_theme.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../widgets/student_ble_attendance_card.dart';
 import '../../providers/student_providers.dart';
@@ -100,7 +100,8 @@ class _StudentNearbySessionsScreenState
       if (!mounted) return;
       setState(() {
         _loadingStatus = false;
-        _message = 'Unable to read Bluetooth and Location status: $error';
+        _message =
+            'Unable to check Bluetooth and Location settings. Please try again.';
       });
     }
   }
@@ -170,7 +171,8 @@ class _StudentNearbySessionsScreenState
         _availabilityTimer = null;
         setState(() {
           _scanning = false;
-          _message = 'Bluetooth scanning failed: $error';
+          _message =
+              'Bluetooth scanning stopped. Check Bluetooth and try again.';
         });
       },
     );
@@ -260,7 +262,8 @@ class _StudentNearbySessionsScreenState
       if (mounted) {
         setState(() {
           _scanning = false;
-          _message = 'Could not start Bluetooth scanning: $error';
+          _message =
+              'Could not start scanning. Check Bluetooth and its permissions, then try again.';
         });
       }
     } finally {
@@ -290,7 +293,8 @@ class _StudentNearbySessionsScreenState
       }
     } catch (error) {
       BleAttendanceChannel.log('STUDENT', 'Could not stop scanning: $error');
-      if (mounted) setState(() => _message = 'Could not stop scanning: $error');
+      if (mounted)
+        setState(() => _message = 'Could not stop scanning. Please try again.');
     } finally {
       if (mounted) setState(() => _scanBusy = false);
     }
@@ -321,7 +325,10 @@ class _StudentNearbySessionsScreenState
       await _refreshDeviceStatus();
     } catch (error) {
       if (mounted) {
-        setState(() => _message = 'Unable to open Bluetooth settings: $error');
+        setState(
+          () =>
+              _message = 'Open Bluetooth settings on your phone and try again.',
+        );
       }
     }
   }
@@ -346,7 +353,10 @@ class _StudentNearbySessionsScreenState
       await _refreshDeviceStatus();
     } catch (error) {
       if (mounted) {
-        setState(() => _message = 'Unable to open Location settings: $error');
+        setState(
+          () =>
+              _message = 'Open Location settings on your phone and try again.',
+        );
       }
     }
   }
@@ -423,7 +433,10 @@ class _StudentNearbySessionsScreenState
       if (mounted && ref.read(authProvider).user?.id == user?.id) {
         final submitted = ref.read(_submittedSessionsProvider.notifier);
         submitted.state = {...submitted.state, key};
-        setState(() => _message = 'Attendance request sent to the teacher.');
+        setState(
+          () => _message =
+              'Attendance request sent. Check Attendance after your teacher saves the session.',
+        );
       }
     } catch (error) {
       BleAttendanceChannel.log(
@@ -431,7 +444,10 @@ class _StudentNearbySessionsScreenState
         'Attendance request failed sessionCode=$sessionCode error=$error',
       );
       if (mounted) {
-        setState(() => _message = 'Attendance request failed: $error');
+        setState(
+          () => _message =
+              'Could not send attendance. Move closer to your teacher and try again.',
+        );
       }
     } finally {
       if (mounted) setState(() => _submittingKey = null);
@@ -475,10 +491,10 @@ class _StudentNearbySessionsScreenState
         });
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: StudentPalette.of(context).background,
       appBar: AppBar(
         title: const Text(
-          'Nearby Sessions',
+          'Mark attendance',
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
         automaticallyImplyLeading: !widget.embedded,
@@ -535,23 +551,25 @@ class _StudentNearbySessionsScreenState
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: AppColors.lightBlue,
+                    color: StudentPalette.of(context).lightBlue,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: AppColors.border),
+                    border: Border.all(
+                      color: StudentPalette.of(context).border,
+                    ),
                   ),
-                  child: const Row(
+                  child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Icon(
                         Icons.info_outline_rounded,
-                        color: AppColors.primary,
+                        color: StudentPalette.of(context).primary,
                       ),
                       SizedBox(width: 10),
                       Expanded(
                         child: Text(
                           'Enter the session code from your teacher and start scanning. You must be near the teacher’s device to find the session and send your attendance request.',
                           style: TextStyle(
-                            color: AppColors.textPrimary,
+                            color: StudentPalette.of(context).textPrimary,
                             fontSize: 12,
                             height: 1.4,
                           ),
@@ -563,11 +581,11 @@ class _StudentNearbySessionsScreenState
                 const SizedBox(height: 20),
                 Row(
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Text(
                         'Discovered sessions',
                         style: TextStyle(
-                          color: AppColors.textPrimary,
+                          color: StudentPalette.of(context).textPrimary,
                           fontSize: 19,
                           fontWeight: FontWeight.w800,
                         ),
@@ -589,14 +607,18 @@ class _StudentNearbySessionsScreenState
                     hintText: 'Enter session code',
                     prefixIcon: const Icon(Icons.search_rounded),
                     filled: true,
-                    fillColor: AppColors.surface,
+                    fillColor: StudentPalette.of(context).surface,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(color: AppColors.border),
+                      borderSide: BorderSide(
+                        color: StudentPalette.of(context).border,
+                      ),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(color: AppColors.border),
+                      borderSide: BorderSide(
+                        color: StudentPalette.of(context).border,
+                      ),
                     ),
                     contentPadding: const EdgeInsets.symmetric(vertical: 14),
                   ),
@@ -619,8 +641,8 @@ class _StudentNearbySessionsScreenState
                             _message!.contains('failed') ||
                                 _message!.contains('Unable') ||
                                 _message!.contains('Could not')
-                            ? AppColors.error
-                            : AppColors.textSecondary,
+                            ? StudentPalette.of(context).error
+                            : StudentPalette.of(context).textSecondary,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -682,9 +704,9 @@ class _StudentNearbySessionsScreenState
                     : _startScanning,
                 style: FilledButton.styleFrom(
                   backgroundColor: _scanning
-                      ? AppColors.error
-                      : AppColors.primary,
-                  foregroundColor: AppColors.white,
+                      ? StudentPalette.of(context).error
+                      : StudentPalette.of(context).button,
+                  foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
                   ),
@@ -695,7 +717,7 @@ class _StudentNearbySessionsScreenState
                         height: 18,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: AppColors.white,
+                          color: Colors.white,
                         ),
                       )
                     : Icon(
@@ -707,8 +729,8 @@ class _StudentNearbySessionsScreenState
                   _scanBusy
                       ? 'Please wait…'
                       : _scanning
-                      ? 'Stop Scanning'
-                      : 'Start Scanning',
+                      ? 'Stop scanning'
+                      : 'Start scanning',
                   style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
@@ -740,7 +762,7 @@ class _StatusTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: AppColors.surface,
+    color: StudentPalette.of(context).surface,
     borderRadius: BorderRadius.circular(15),
     child: InkWell(
       onTap: onTap,
@@ -750,13 +772,15 @@ class _StatusTile extends StatelessWidget {
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(15),
-          border: Border.all(color: AppColors.border),
+          border: Border.all(color: StudentPalette.of(context).border),
         ),
         child: Row(
           children: [
             Icon(
               icon,
-              color: active ? AppColors.success : AppColors.textMuted,
+              color: active
+                  ? StudentPalette.of(context).success
+                  : StudentPalette.of(context).textMuted,
               size: 23,
             ),
             const SizedBox(width: 9),
@@ -767,8 +791,8 @@ class _StatusTile extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(
-                      color: AppColors.textSecondary,
+                    style: TextStyle(
+                      color: StudentPalette.of(context).textSecondary,
                       fontSize: 11,
                     ),
                   ),
@@ -777,8 +801,8 @@ class _StatusTile extends StatelessWidget {
                     detail,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppColors.textPrimary,
+                    style: TextStyle(
+                      color: StudentPalette.of(context).textPrimary,
                       fontWeight: FontWeight.w800,
                       fontSize: 13,
                     ),
@@ -786,9 +810,9 @@ class _StatusTile extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(
+            Icon(
               Icons.chevron_right_rounded,
-              color: AppColors.textMuted,
+              color: StudentPalette.of(context).textMuted,
               size: 18,
             ),
           ],
@@ -809,9 +833,9 @@ class _EmptySessions extends StatelessWidget {
     margin: const EdgeInsets.only(top: 8),
     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 30),
     decoration: BoxDecoration(
-      color: AppColors.surface,
+      color: StudentPalette.of(context).surface,
       borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: AppColors.border),
+      border: Border.all(color: StudentPalette.of(context).border),
     ),
     child: Column(
       children: [
@@ -820,21 +844,24 @@ class _EmptySessions extends StatelessWidget {
               ? Icons.bluetooth_searching_rounded
               : Icons.bluetooth_disabled,
           size: 38,
-          color: AppColors.primary,
+          color: StudentPalette.of(context).primary,
         ),
         const SizedBox(height: 10),
         Text(
           scanning ? 'Searching nearby…' : 'No sessions discovered yet',
-          style: const TextStyle(
-            color: AppColors.textPrimary,
+          style: TextStyle(
+            color: StudentPalette.of(context).textPrimary,
             fontWeight: FontWeight.w800,
           ),
         ),
         const SizedBox(height: 4),
-        const Text(
+        Text(
           'Start scanning when your teacher opens an attendance session.',
           textAlign: TextAlign.center,
-          style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+          style: TextStyle(
+            color: StudentPalette.of(context).textSecondary,
+            fontSize: 12,
+          ),
         ),
       ],
     ),

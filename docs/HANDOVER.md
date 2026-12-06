@@ -1,5 +1,9 @@
 # Handover
 
+The Student UI now uses a role-specific theme and retains the existing API,
+authentication, and BLE paths. See [Student interface](STUDENT-UI.md) for the
+colour mapping, navigation, and device verification checklist.
+
 Last updated: 2026-12-05.
 
 - The user reported that Gmail email delivery started working after configuring Google OAuth.

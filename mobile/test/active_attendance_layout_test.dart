@@ -72,7 +72,8 @@ void main() {
     );
     expect(find.text('Test Student'), findsOneWidget);
     final absent = find.widgetWithText(FilledButton, 'A');
-    await tester.ensureVisible(absent);
+    await Scrollable.ensureVisible(tester.element(absent), alignment: 0.5);
+    await tester.pump();
     await tester.tap(absent);
     await tester.pump();
     expect(find.widgetWithText(FilledButton, 'P'), findsOneWidget);

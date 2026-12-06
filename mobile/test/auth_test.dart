@@ -76,11 +76,13 @@ void main() {
   });
 
   group('UI & Widget Tests', () {
-    testWidgets('App renders splash screen initially', (WidgetTester tester) async {
+    testWidgets('App renders splash screen initially', (
+      WidgetTester tester,
+    ) async {
       await tester.pumpWidget(const ProviderScope(child: BluMarkApp()));
       await tester.pump();
 
-      expect(find.text('Smart Attendance System'), findsOneWidget);
+      expect(find.text('BluMark Student'), findsOneWidget);
     });
   });
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/config/app_role.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/student_theme.dart';
 import '../../../../core/widgets/background_orbs.dart';
 import '../providers/auth_provider.dart';
 
@@ -53,6 +54,47 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
   @override
   Widget build(BuildContext context) {
     final appRole = ref.watch(appRoleProvider);
+
+    if (appRole == AppRole.student) {
+      final palette = StudentPalette.of(context);
+      return Scaffold(
+        body: DecoratedBox(
+          decoration: BoxDecoration(gradient: palette.canvas),
+          child: SafeArea(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(studentSpacing),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(studentRadius),
+                      child: Image.asset(
+                        'assets/images/logo.png',
+                        width: 80,
+                        height: 80,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'BluMark Student',
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                    const SizedBox(height: 20),
+                    const SizedBox(
+                      width: 76,
+                      child: LinearProgressIndicator(
+                        semanticsLabel: 'Opening BluMark Student',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: AppColors.background,

@@ -33,7 +33,41 @@ class AttendanceScreen extends ConsumerWidget {
           ref
               .watch(attendanceSummaryProvider)
               .when(
-                data: (summary) => AttendanceOverviewCard(attendance: summary),
+                data: (summary) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AttendanceOverviewCard(attendance: summary),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Present, late and excused sessions count toward your attendance rate.',
+                    ),
+                    if (studentMaps(summary['subjects']).isNotEmpty)
+                      Card(
+                        child: ExpansionTile(
+                          title: const Text('Attendance by subject'),
+                          children: [
+                            for (final subject in studentMaps(
+                              summary['subjects'],
+                            ))
+                              ListTile(
+                                title: Text(
+                                  studentString(
+                                    subject['subjectName'],
+                                    'Subject',
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  '${studentInt(subject['presentSessions'])} attended of ${studentInt(subject['totalSessions'])} sessions',
+                                ),
+                                trailing: Text(
+                                  '${subject['attendancePercentage']}%',
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
                 loading: () => const Card(
                   child: SizedBox(
                     height: 120,
@@ -54,11 +88,6 @@ class AttendanceScreen extends ConsumerWidget {
           const SizedBox(height: 16),
           const StudentSectionTitle(title: 'Attendance history'),
           AttendanceHistoryList(records: studentMaps(history['records'])),
-          const SizedBox(height: 16),
-          const Text(
-            'Attendance marking is managed through the institution’s secure workflow.',
-            style: TextStyle(fontSize: 12),
-          ),
         ],
       ),
     ),

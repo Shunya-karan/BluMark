@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/student_theme.dart';
 import '../../presentation/widgets/student_ui.dart';
 
 class SubjectCard extends StatelessWidget {
@@ -12,9 +12,12 @@ class SubjectCard extends StatelessWidget {
     final schoolClass = studentMap(subject['schoolClass']);
     return Card(
       child: ListTile(
-        leading: const CircleAvatar(
-          backgroundColor: AppColors.lightBlue,
-          child: Icon(Icons.menu_book_rounded, color: AppColors.primary),
+        leading: CircleAvatar(
+          backgroundColor: StudentPalette.of(context).lightBlue,
+          child: Icon(
+            Icons.menu_book_rounded,
+            color: StudentPalette.of(context).primary,
+          ),
         ),
         title: Text(
           studentString(data['name']),
@@ -25,7 +28,10 @@ class SubjectCard extends StatelessWidget {
         ),
         trailing: Text(
           studentString(schoolClass['name']),
-          style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+          style: TextStyle(
+            color: StudentPalette.of(context).textMuted,
+            fontSize: 12,
+          ),
         ),
       ),
     );

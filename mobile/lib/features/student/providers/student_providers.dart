@@ -46,6 +46,17 @@ final materialsProvider = FutureProvider.autoDispose<Map<String, dynamic>>(
 final notificationsProvider = FutureProvider.autoDispose<Map<String, dynamic>>(
   (ref) => ref.watch(studentRepositoryProvider).notifications(),
 );
+final unreadNotificationsProvider = FutureProvider.autoDispose<int>((
+  ref,
+) async {
+  final inbox = await ref
+      .watch(studentRepositoryProvider)
+      .notifications(unreadOnly: true);
+  final pagination = inbox['pagination'];
+  return pagination is Map && pagination['total'] is int
+      ? pagination['total'] as int
+      : 0;
+});
 final profileProvider = FutureProvider.autoDispose<Map<String, dynamic>>(
   (ref) => ref.watch(studentRepositoryProvider).profile(),
 );

@@ -23,7 +23,10 @@ class NotificationsScreen extends ConsumerWidget {
                     await ref
                         .read(studentRepositoryProvider)
                         .readAllNotifications();
+                    if (!context.mounted) return;
                     ref.invalidate(notificationsProvider);
+                    ref.invalidate(unreadNotificationsProvider);
+                    ref.invalidate(studentDashboardProvider);
                   },
             child: const Text('Mark all read'),
           ),
@@ -43,7 +46,10 @@ class NotificationsScreen extends ConsumerWidget {
                             await ref
                                 .read(studentRepositoryProvider)
                                 .readNotification(studentString(item['id']));
+                            if (!context.mounted) return;
                             ref.invalidate(notificationsProvider);
+                            ref.invalidate(unreadNotificationsProvider);
+                            ref.invalidate(studentDashboardProvider);
                           }
                         },
                         child: NotificationCard(notification: item),

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/student_theme.dart';
 
 Map<String, dynamic> studentMap(Object? value) =>
     value is Map ? Map<String, dynamic>.from(value) : {};
@@ -42,31 +42,34 @@ class StudentPage extends StatelessWidget {
   final bool showBack;
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: CustomScrollView(
-        slivers: [
-          SliverAppBar(
-            pinned: true,
-            leading: showBack
-                ? IconButton(
-                    icon: const Icon(Icons.arrow_back_rounded),
-                    onPressed: Navigator.of(context).pop,
-                  )
-                : null,
-            title: Text(
-              title,
-              style: const TextStyle(
-                color: AppColors.textPrimary,
-                fontWeight: FontWeight.w800,
+    body: DecoratedBox(
+      decoration: BoxDecoration(gradient: StudentPalette.of(context).canvas),
+      child: SafeArea(
+        child: CustomScrollView(
+          slivers: [
+            SliverAppBar(
+              pinned: true,
+              leading: showBack
+                  ? IconButton(
+                      icon: const Icon(Icons.arrow_back_rounded),
+                      onPressed: Navigator.of(context).pop,
+                    )
+                  : null,
+              title: Text(
+                title,
+                style: TextStyle(
+                  color: StudentPalette.of(context).textPrimary,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
+              actions: actions,
             ),
-            actions: actions,
-          ),
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 100),
-            sliver: SliverToBoxAdapter(child: child),
-          ),
-        ],
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 100),
+              sliver: SliverToBoxAdapter(child: child),
+            ),
+          ],
+        ),
       ),
     ),
   );
@@ -109,12 +112,12 @@ class StudentEmptyCard extends StatelessWidget {
       child: Center(
         child: Column(
           children: [
-            Icon(icon, size: 35, color: AppColors.teal),
+            Icon(icon, size: 35, color: StudentPalette.of(context).teal),
             const SizedBox(height: 10),
             Text(
               title,
-              style: const TextStyle(
-                color: AppColors.textPrimary,
+              style: TextStyle(
+                color: StudentPalette.of(context).textPrimary,
                 fontWeight: FontWeight.w800,
               ),
             ),
@@ -122,7 +125,7 @@ class StudentEmptyCard extends StatelessWidget {
             Text(
               message,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.textSecondary),
+              style: TextStyle(color: StudentPalette.of(context).textSecondary),
             ),
           ],
         ),
@@ -139,15 +142,15 @@ class StudentErrorRetry extends StatelessWidget {
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const Icon(
+        Icon(
           Icons.cloud_off_rounded,
-          color: AppColors.textMuted,
+          color: StudentPalette.of(context).textMuted,
           size: 44,
         ),
         const SizedBox(height: 12),
-        const Text(
+        Text(
           'We couldn’t load this information.',
-          style: TextStyle(color: AppColors.textPrimary),
+          style: TextStyle(color: StudentPalette.of(context).textPrimary),
         ),
         TextButton(onPressed: onRetry, child: const Text('Try again')),
       ],
@@ -171,8 +174,8 @@ class StudentSectionTitle extends StatelessWidget {
       Expanded(
         child: Text(
           title,
-          style: const TextStyle(
-            color: AppColors.textPrimary,
+          style: TextStyle(
+            color: StudentPalette.of(context).textPrimary,
             fontSize: 19,
             fontWeight: FontWeight.w800,
           ),

@@ -1,10 +1,40 @@
 import 'package:blumark/features/student/presentation/widgets/student_bottom_navigation.dart';
 import 'package:blumark/features/teacher/presentation/widgets/teacher_bottom_navigation.dart';
+import 'package:blumark/core/theme/student_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
 void main() {
+  testWidgets(
+    'student navigation fits a compact phone with dark mode and large text',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: studentTheme(Brightness.dark),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: const TextScaler.linear(1.6)),
+            child: child!,
+          ),
+          home: Scaffold(
+            bottomNavigationBar: StudentBottomNavigation(
+              index: 2,
+              onChanged: (_) {},
+            ),
+          ),
+        ),
+      );
+      expect(find.byType(NavigationDestination), findsNWidgets(5));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('Bluetooth is the central student action and opens index 2', (
     tester,
   ) async {
