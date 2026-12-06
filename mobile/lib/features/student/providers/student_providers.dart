@@ -38,10 +38,14 @@ final subjectsProvider = FutureProvider.autoDispose<Map<String, dynamic>>(
   (ref) => ref.watch(studentRepositoryProvider).subjects(),
 );
 final materialsQueryProvider = StateProvider<String>((ref) => '');
+final materialsSubjectFilterProvider = StateProvider<String?>((ref) => null);
 final materialsProvider = FutureProvider.autoDispose<Map<String, dynamic>>(
   (ref) => ref
       .watch(studentRepositoryProvider)
-      .materials(search: ref.watch(materialsQueryProvider)),
+      .materials(
+        search: ref.watch(materialsQueryProvider),
+        subjectId: ref.watch(materialsSubjectFilterProvider),
+      ),
 );
 final notificationsProvider = FutureProvider.autoDispose<Map<String, dynamic>>(
   (ref) => ref.watch(studentRepositoryProvider).notifications(),

@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/theme/student_theme.dart';
+import '../../presentation/widgets/student_ui.dart';
 
 class QuickActions extends StatelessWidget {
-  const QuickActions({super.key, required this.onTab});
+  const QuickActions({super.key, required this.onTab, this.unreadCount = 0});
+
   final ValueChanged<int> onTab;
+  final int unreadCount;
 
   @override
   Widget build(BuildContext context) {
@@ -12,70 +15,118 @@ class QuickActions extends StatelessWidget {
     final items = [
       (
         'My subjects',
-        Icons.menu_book_outlined,
+        Icons.menu_book_rounded,
+        palette.blueAccent,
         palette.lightBlue,
+        false,
         () => context.push('/student/subjects'),
       ),
       (
         'Study materials',
-        Icons.folder_open_rounded,
+        Icons.folder_copy_rounded,
+        palette.teal,
         palette.lightTeal,
+        false,
         () => context.push('/student/materials'),
       ),
       (
         'Timetable',
-        Icons.calendar_month_outlined,
+        Icons.calendar_month_rounded,
+        palette.indigoAccent,
         palette.lavender,
+        false,
         () => onTab(3),
       ),
       (
         'Notifications',
-        Icons.notifications_outlined,
-        palette.rose,
+        Icons.notifications_rounded,
+        palette.coralAccent,
+        palette.coral,
+        unreadCount > 0,
         () => context.push('/student/notifications'),
       ),
     ];
+
     return LayoutBuilder(
       builder: (context, constraints) {
-        final columns =
-            constraints.maxWidth < 340 ||
-                MediaQuery.textScalerOf(context).scale(1) > 1.3
-            ? 2
-            : 4;
+        final scale = MediaQuery.textScalerOf(context).scale(1);
+        final columns = constraints.maxWidth < 310 || scale > 1.25 ? 2 : 4;
+        const spacing = 10.0;
+        final tileWidth =
+            (constraints.maxWidth - spacing * (columns - 1)) / columns;
+
         return Wrap(
-          spacing: 8,
-          runSpacing: 8,
+          spacing: spacing,
+          runSpacing: spacing,
           children: [
-            for (final (label, icon, tint, action) in items)
+            for (final (label, icon, iconColor, badgeBg, hasDot, action) in items)
               SizedBox(
-                width: (constraints.maxWidth - 8 * (columns - 1)) / columns,
-                child: Card(
-                  color: tint,
-                  margin: EdgeInsets.zero,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(16),
-                    onTap: action,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 14,
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
+                width: tileWidth,
+                child: StudentSurfaceCard(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 12,
+                  ),
+                  radius: 16,
+                  onTap: action,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Stack(
+                        clipBehavior: Clip.none,
                         children: [
-                          Icon(icon, color: palette.primary),
-                          const SizedBox(height: 8),
-                          Text(
-                            label,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
+                          Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: badgeBg,
+                              borderRadius: BorderRadius.circular(12),
                             ),
+                            child: Icon(icon, color: iconColor, size: 21),
                           ),
+                          if (hasDot)
+                            Positioned(
+                              right: -2,
+                              top: -2,
+                              child: Container(
+                                width: 10,
+                                height: 10,
+                                decoration: BoxDecoration(
+                                  color: palette.error,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: palette.surface,
+                                    width: 1.5,
+                                  ),
+                                ),
+                              ),
+                            ),
                         ],
                       ),
-                    ),
+                      const SizedBox(height: 8),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 30),
+                        child: Center(
+                          child: Text(
+                            columns == 4 &&
+                                    constraints.maxWidth < 355 &&
+                                    label == 'Notifications'
+                                ? 'Alerts'
+                                : label,
+                            semanticsLabel: label,
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: StudentTypography.secondaryInfo.copyWith(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: palette.textPrimary,
+                              height: 1.2,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../core/theme/student_theme.dart';
+import '../../presentation/widgets/student_ui.dart';
 
 class StudentBleAttendanceCard extends StatelessWidget {
   const StudentBleAttendanceCard({
@@ -26,30 +27,48 @@ class StudentBleAttendanceCard extends StatelessWidget {
   final VoidCallback onMark;
 
   @override
-  Widget build(BuildContext context) => Card(
-    elevation: 0,
-    color: StudentPalette.of(context).surface,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(16),
-      side: BorderSide(color: StudentPalette.of(context).border),
-    ),
-    child: Padding(
-      padding: const EdgeInsets.all(15),
+  Widget build(BuildContext context) {
+    final palette = StudentPalette.of(context);
+    final bars = _signalBars(rssi);
+
+    return StudentSurfaceCard(
+      padding: const EdgeInsets.all(16),
+      radius: 18,
+      borderColor: submitted
+          ? palette.info.withValues(alpha: 0.45)
+          : expired
+          ? palette.error.withValues(alpha: 0.3)
+          : canMark
+          ? palette.teal.withValues(alpha: 0.45)
+          : null,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
               Container(
-                width: 42,
-                height: 42,
+                width: 44,
+                height: 44,
                 decoration: BoxDecoration(
-                  color: StudentPalette.of(context).lightBlue,
+                  color: submitted
+                      ? palette.lightBlue
+                      : expired
+                      ? palette.rose
+                      : palette.lightTeal,
                   borderRadius: BorderRadius.circular(13),
                 ),
                 child: Icon(
-                  Icons.bluetooth_connected_rounded,
-                  color: StudentPalette.of(context).primary,
+                  submitted
+                      ? Icons.mark_email_read_outlined
+                      : expired
+                      ? Icons.timer_off_outlined
+                      : Icons.bluetooth_connected_rounded,
+                  color: submitted
+                      ? palette.info
+                      : expired
+                      ? palette.error
+                      : palette.teal,
+                  size: 22,
                 ),
               ),
               const SizedBox(width: 12),
@@ -59,9 +78,9 @@ class StudentBleAttendanceCard extends StatelessWidget {
                   children: [
                     Text(
                       'Session code',
-                      style: TextStyle(
-                        color: StudentPalette.of(context).textSecondary,
-                        fontSize: 11,
+                      style: StudentTypography.secondaryInfo.copyWith(
+                        color: palette.textSecondary,
+                        fontSize: 11.5,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -69,92 +88,156 @@ class StudentBleAttendanceCard extends StatelessWidget {
                       sessionCode,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: StudentPalette.of(context).textPrimary,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.6,
+                      style: StudentTypography.cardTitle.copyWith(
+                        fontSize: 16.5,
+                        color: palette.textPrimary,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.5,
                       ),
                     ),
                   ],
                 ),
               ),
-              if (rssi != null)
-                Text(
-                  '${rssi!} dBm',
-                  style: TextStyle(
-                    color: StudentPalette.of(context).textMuted,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                  ),
+              if (rssi != null) ...[
+                const SizedBox(width: 8),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    _SignalBars(bars: bars, palette: palette),
+                    const SizedBox(height: 3),
+                    Text(
+                      '${rssi!} dBm',
+                      style: StudentTypography.secondaryInfo.copyWith(
+                        fontSize: 11,
+                        color: palette.textMuted,
+                      ),
+                    ),
+                  ],
                 ),
+              ],
             ],
           ),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              Icon(
-                Icons.schedule_rounded,
-                size: 17,
-                color: StudentPalette.of(context).textSecondary,
-              ),
-              const SizedBox(width: 7),
-              Expanded(
-                child: Text(
-                  'Ends: $endTime',
-                  style: TextStyle(
-                    color: StudentPalette.of(context).textSecondary,
-                    fontSize: 13,
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            decoration: BoxDecoration(
+              color: palette.field,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: palette.border.withValues(alpha: 0.7)),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.schedule_rounded,
+                  size: 15,
+                  color: palette.textSecondary,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'Ends: $endTime',
+                    style: StudentTypography.secondaryInfo.copyWith(
+                      color: palette.textSecondary,
+                      fontSize: 12.5,
+                    ),
                   ),
                 ),
-              ),
-              Text(
-                deviceName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: StudentPalette.of(context).textMuted,
-                  fontSize: 11,
+                const SizedBox(width: 8),
+                Icon(
+                  Icons.smartphone_rounded,
+                  size: 14,
+                  color: palette.textMuted,
                 ),
-              ),
-            ],
+                const SizedBox(width: 4),
+                Flexible(
+                  child: Text(
+                    deviceName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: StudentTypography.secondaryInfo.copyWith(
+                      color: palette.textMuted,
+                      fontSize: 11.5,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 14),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: expired || !canMark || isSubmitting || submitted
-                  ? null
-                  : onMark,
-              style: FilledButton.styleFrom(
-                backgroundColor: StudentPalette.of(context).button,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
+          FilledButton(
+            onPressed: expired || !canMark || isSubmitting || submitted
+                ? null
+                : onMark,
+            style: FilledButton.styleFrom(
+              backgroundColor: palette.button,
+              foregroundColor: Colors.white,
+              minimumSize: const Size(double.infinity, 48),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(13),
               ),
-              child: isSubmitting
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : Text(
-                      submitted
-                          ? 'Attendance Sent'
-                          : expired
-                          ? 'Session Expired'
-                          : canMark
-                          ? 'Mark Attendance'
-                          : 'Rescan to Mark',
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
             ),
+            child: isSubmitting
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : Text(
+                    submitted
+                        ? 'Attendance Sent'
+                        : expired
+                        ? 'Session Expired'
+                        : canMark
+                        ? 'Mark Attendance'
+                        : 'Rescan to Mark',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
           ),
         ],
       ),
-    ),
-  );
+    );
+  }
+
+  static int _signalBars(int? rssi) {
+    if (rssi == null) return 0;
+    if (rssi >= -60) return 4;
+    if (rssi >= -72) return 3;
+    if (rssi >= -85) return 2;
+    return 1;
+  }
+}
+
+class _SignalBars extends StatelessWidget {
+  const _SignalBars({required this.bars, required this.palette});
+
+  final int bars;
+  final StudentPalette palette;
+
+  @override
+  Widget build(BuildContext context) {
+    final activeColor = bars >= 3
+        ? palette.success
+        : bars == 2
+        ? palette.warning
+        : palette.error;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 1; i <= 4; i++)
+          Container(
+            width: 3.5,
+            height: 4.0 + i * 3.0,
+            margin: const EdgeInsets.only(left: 2),
+            decoration: BoxDecoration(
+              color: i <= bars ? activeColor : palette.border,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+      ],
+    );
+  }
 }

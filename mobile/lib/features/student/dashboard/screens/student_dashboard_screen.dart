@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../../core/theme/student_theme.dart';
 import '../../presentation/widgets/student_ui.dart';
 import '../../providers/student_providers.dart';
 import '../widgets/attendance_summary_card.dart';
@@ -12,13 +13,18 @@ import '../widgets/today_timetable_card.dart';
 
 class StudentDashboardScreen extends ConsumerWidget {
   const StudentDashboardScreen({super.key, required this.onTab});
+
   final ValueChanged<int> onTab;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authProvider).user;
     final unread = ref.watch(unreadNotificationsProvider).asData?.value;
+    final palette = StudentPalette.of(context);
+
     return StudentAsyncPage(
       value: ref.watch(studentDashboardProvider),
+      skeleton: const Scaffold(body: StudentDashboardSkeleton()),
       onRefresh: () async {
         ref.invalidate(unreadNotificationsProvider);
         ref.invalidate(studentDashboardProvider);
@@ -38,61 +44,247 @@ class StudentDashboardScreen extends ConsumerWidget {
         final schoolClass = studentMap(
           studentMap(data['enrollment'])['schoolClass'],
         );
+
+        final unreadCount =
+            unread ??
+            notifications.where((item) => item['readAt'] == null).length;
+
+        final rawName = studentString(
+          profile['fullName'],
+          user?.fullName ?? 'Student',
+        );
+        final formattedName = studentDisplayName(rawName);
+        final className = studentDisplayName(studentString(schoolClass['name']));
+        final semester = schoolClass['semester'] != null
+            ? 'Semester ${schoolClass['semester']}'
+            : '';
+        final academicLine = [
+          className,
+          semester,
+        ].where((label) => label.isNotEmpty).join(' · ');
+        final institutionName = studentDisplayName(
+          studentString(institution['shortName'] ?? institution['name']),
+        );
+
         return StudentPage(
           title: 'BluMark Student',
-          actions: [
-            IconButton(
-              tooltip: unread != null && unread > 0
-                  ? 'Notifications, $unread unread'
-                  : 'Notifications',
-              onPressed: () => context.push('/student/notifications'),
-              icon: Badge(
-                isLabelVisible: unread != null
-                    ? unread > 0
-                    : notifications.any((item) => item['readAt'] == null),
-                child: const Icon(Icons.notifications_outlined),
-              ),
-            ),
-            IconButton(
-              tooltip: 'Profile',
-              onPressed: () => onTab(4),
-              icon: const Icon(Icons.account_circle_outlined),
-            ),
-          ],
+          showAppBar: false,
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              DashboardHeader(
-                details: [
-                  studentString(institution['name']),
-                  studentString(schoolClass['name']),
-                  if (schoolClass['semester'] != null)
-                    'Semester ${schoolClass['semester']}',
-                ].where((label) => label.isNotEmpty).join(' · '),
-                name: studentString(
-                  profile['fullName'],
-                  user?.fullName ?? 'Student',
+              // Refined Brand Top Bar
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: palette.surface,
+                        borderRadius: BorderRadius.circular(11),
+                        border: Border.all(
+                          color: palette.border.withValues(alpha: 0.7),
+                        ),
+                        boxShadow: palette.cardShadow,
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(7),
+                        child: Image.asset(
+                          'assets/images/logo.png',
+                          width: 28,
+                          height: 28,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'BluMark',
+                        style: StudentTypography.largePageTitle.copyWith(
+                          fontSize: 21,
+                          color: palette.textPrimary,
+                          letterSpacing: -0.5,
+                        ),
+                      ),
+                    ),
+                    _TopBarIconButton(
+                      tooltip: unreadCount > 0
+                          ? 'Notifications, $unreadCount unread'
+                          : 'Notifications',
+                      onTap: () => context.push('/student/notifications'),
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Icon(
+                            Icons.notifications_outlined,
+                            size: 21,
+                            color: palette.textPrimary,
+                          ),
+                          if (unreadCount > 0)
+                            Positioned(
+                              right: -5,
+                              top: -5,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                  vertical: 1,
+                                ),
+                                constraints: const BoxConstraints(
+                                  minWidth: 16,
+                                  minHeight: 16,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: palette.error,
+                                  borderRadius: BorderRadius.circular(99),
+                                  border: Border.all(
+                                    color: palette.surface,
+                                    width: 1.5,
+                                  ),
+                                ),
+                                child: Center(
+                                  child: Text(
+                                    unreadCount > 99 ? '99+' : '$unreadCount',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 9.5,
+                                      fontWeight: FontWeight.w700,
+                                      height: 1.1,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Semantics(
+                      button: true,
+                      label: 'Profile',
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(99),
+                        onTap: () => onTab(4),
+                        child: Container(
+                          width: 38,
+                          height: 38,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: palette.secondarySurface,
+                            border: Border.all(
+                              color: studentSignature.withValues(alpha: 0.65),
+                              width: 1.6,
+                            ),
+                          ),
+                          child: Center(
+                            child: Text(
+                              _initials(rawName),
+                              style: StudentTypography.secondaryInfo.copyWith(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: palette.primary,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 20),
+              DashboardHeader(
+                institution: institutionName,
+                details: academicLine,
+                name: formattedName,
+              ),
+              const SizedBox(height: 14),
               AttendanceSummaryCard(
                 attendance: studentMap(data['attendance']),
                 onDetails: () => onTab(1),
               ),
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  icon: const Icon(Icons.bluetooth_searching),
-                  label: const Text('Mark attendance'),
-                  onPressed: () => onTab(2),
+              const SizedBox(height: 14),
+              // Primary Mark Attendance Action
+              StudentScaleTap(
+                borderRadius: BorderRadius.circular(18),
+                onTap: () => onTab(2),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
+                  decoration: BoxDecoration(
+                    gradient: palette.actionGradient,
+                    borderRadius: BorderRadius.circular(18),
+                    boxShadow: [
+                      BoxShadow(
+                        color: (palette.dark
+                                ? Colors.black
+                                : const Color(0xff0f766e))
+                            .withValues(alpha: 0.25),
+                        blurRadius: 16,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(13),
+                        ),
+                        child: const Icon(
+                          Icons.bluetooth_searching_rounded,
+                          color: Colors.white,
+                          size: 22,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Mark attendance',
+                              style: StudentTypography.cardTitle.copyWith(
+                                color: Colors.white,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Discover nearby Bluetooth sessions',
+                              style: StudentTypography.secondaryInfo.copyWith(
+                                color: Colors.white.withValues(alpha: 0.85),
+                                fontSize: 12.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.16),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.arrow_forward_rounded,
+                          color: Colors.white,
+                          size: 18,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              const Text('Find nearby Bluetooth attendance sessions.'),
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
               const StudentSectionTitle(title: 'Quick actions'),
-              QuickActions(onTab: onTab),
-              const SizedBox(height: 24),
+              QuickActions(onTab: onTab, unreadCount: unreadCount),
+              const SizedBox(height: 22),
               StudentSectionTitle(
                 title: today.isEmpty
                     ? 'Upcoming classes'
@@ -110,8 +302,14 @@ class StudentDashboardScreen extends ConsumerWidget {
               else
                 ...(today.isEmpty ? upcoming : today)
                     .take(3)
-                    .map((item) => TodayTimetableCard(slot: item)),
-              const SizedBox(height: 24),
+                    .indexed
+                    .map(
+                      (entry) => TodayTimetableCard(
+                        slot: entry.$2,
+                        dashboardIndex: entry.$1,
+                      ),
+                    ),
+              const SizedBox(height: 20),
               StudentSectionTitle(
                 title: 'Recent notifications',
                 action: 'View all',
@@ -126,11 +324,63 @@ class StudentDashboardScreen extends ConsumerWidget {
               else
                 ...notifications
                     .take(3)
-                    .map((item) => RecentNotificationsCard(notification: item)),
+                    .map(
+                      (item) => RecentNotificationsCard(
+                        notification: item,
+                        onTap: () => context.push('/student/notifications'),
+                      ),
+                    ),
             ],
           ),
         );
       },
     );
   }
+}
+
+class _TopBarIconButton extends StatelessWidget {
+  const _TopBarIconButton({
+    required this.tooltip,
+    required this.onTap,
+    required this.child,
+  });
+
+  final String tooltip;
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = StudentPalette.of(context);
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(
+            color: palette.surface,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: palette.border.withValues(alpha: 0.75),
+            ),
+          ),
+          child: Center(child: child),
+        ),
+      ),
+    );
+  }
+}
+
+String _initials(String name) {
+  final parts = name
+      .trim()
+      .split(RegExp(r'\s+'))
+      .where((part) => part.isNotEmpty)
+      .take(2)
+      .map((part) => part.characters.first.toUpperCase())
+      .join();
+  return parts.isEmpty ? 'S' : parts;
 }

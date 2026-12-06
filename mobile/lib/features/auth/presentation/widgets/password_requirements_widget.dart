@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/student_theme.dart';
 
 class PasswordRequirementItem {
   const PasswordRequirementItem({required this.label, required this.validator});
@@ -42,21 +43,29 @@ class PasswordRequirementsWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final studentPalette = Theme.of(context).extension<StudentPalette>();
+    final surfaceColor =
+        studentPalette?.secondarySurface ?? AppColors.secondarySurface;
+    final borderColor = studentPalette?.border ?? AppColors.border;
+    final textPrimary = studentPalette?.textPrimary ?? AppColors.textPrimary;
+    final textMuted = studentPalette?.textMuted ?? AppColors.textMuted;
+    final successColor = studentPalette?.success ?? AppColors.success;
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.secondarySurface,
+        color: surfaceColor,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: borderColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Password Requirements:',
             style: TextStyle(
-              color: AppColors.textPrimary,
+              color: textPrimary,
               fontSize: 13,
               fontWeight: FontWeight.w700,
             ),
@@ -74,14 +83,14 @@ class PasswordRequirementsWidget extends StatelessWidget {
                     width: 18,
                     decoration: BoxDecoration(
                       color: met
-                          ? AppColors.success.withValues(alpha: 0.15)
-                          : AppColors.border.withValues(alpha: 0.5),
+                          ? successColor.withValues(alpha: 0.16)
+                          : borderColor.withValues(alpha: 0.55),
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
                       met ? Icons.check_rounded : Icons.close_rounded,
                       size: 12,
-                      color: met ? AppColors.success : AppColors.textMuted,
+                      color: met ? successColor : textMuted,
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -89,9 +98,7 @@ class PasswordRequirementsWidget extends StatelessWidget {
                     child: Text(
                       req.label,
                       style: TextStyle(
-                        color: met
-                            ? AppColors.textPrimary
-                            : AppColors.textMuted,
+                        color: met ? textPrimary : textMuted,
                         fontSize: 13,
                         fontWeight: met ? FontWeight.w600 : FontWeight.w400,
                       ),

@@ -66,6 +66,37 @@ class MainActivity : FlutterActivity() {
             }
         }
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, EVENTS).setStreamHandler(eventSink)
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, APP_INFO_CHANNEL).setMethodCallHandler { call, result ->
+            if (call.method == "getAppInfo") {
+                try {
+                    val pkgInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        packageManager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0))
+                    } else {
+                        @Suppress("DEPRECATION")
+                        packageManager.getPackageInfo(packageName, 0)
+                    }
+                    val versionName = pkgInfo.versionName ?: "1.0.0"
+                    val buildNumber = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        pkgInfo.longVersionCode.toString()
+                    } else {
+                        @Suppress("DEPRECATION")
+                        pkgInfo.versionCode.toString()
+                    }
+                    result.success(
+                        mapOf(
+                            "versionName" to versionName,
+                            "buildNumber" to buildNumber,
+                            "packageName" to packageName,
+                        ),
+                    )
+                } catch (e: Exception) {
+                    result.error("APP_INFO_ERROR", e.message, null)
+                }
+            } else {
+                result.notImplemented()
+            }
+        }
     }
 
     override fun onDestroy() {
@@ -261,6 +292,6 @@ class MainActivity : FlutterActivity() {
         private const val EVENT_LOG_INTERVAL_MS = 10_000L
         private const val CHANNEL = "blumark/ble/methods"
         private const val EVENTS = "blumark/ble/events"
-
+        private const val APP_INFO_CHANNEL = "blumark/app/info"
     }
 }

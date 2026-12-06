@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/config/app_role.dart';
 import '../core/theme/app_theme.dart';
@@ -40,6 +41,15 @@ class BluMarkApp extends ConsumerWidget {
               ),
             )
           : theme,
+      builder: isStudent
+          ? (context, child) {
+              final palette = StudentPalette.of(context);
+              return AnnotatedRegion<SystemUiOverlayStyle>(
+                value: palette.systemOverlayStyle,
+                child: child ?? const SizedBox.shrink(),
+              );
+            }
+          : null,
       routerConfig: ref.watch(routerProvider),
     );
   }

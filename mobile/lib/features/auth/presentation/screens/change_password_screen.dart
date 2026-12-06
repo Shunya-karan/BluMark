@@ -78,7 +78,15 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
       body: Stack(
         children: [
           if (Theme.of(context).extension<StudentPalette>() == null)
-            const BackgroundOrbs(),
+            const BackgroundOrbs()
+          else
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: Theme.of(context).extension<StudentPalette>()!.canvas,
+                ),
+              ),
+            ),
           SafeArea(
             child: Center(
               child: ConstrainedBox(

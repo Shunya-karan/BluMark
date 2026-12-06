@@ -1,5 +1,11 @@
 # BluMark Student interface
 
+The Student dashboard now uses a separate brand bar, compact gradient greeting,
+two-column attendance summary, Bluetooth attendance shortcut, tinted quick
+actions and upcoming class cards. The visual review used test-only preview
+data at 360 dp and 430 dp in light and dark modes. Real-device validation and
+release APK packaging remain outstanding.
+
 The dashboard uses a branded gradient greeting and compact tinted quick actions
 based on the supplied light and dark references. Attendance remains sourced
 from the backend without invented status thresholds.
@@ -55,12 +61,10 @@ and app appearance after shared auth changes.
 
 ## Verification
 
-- Dart formatting completed. Static analysis reported informational lints
-  and no errors or warnings.
-- The existing Flutter suite plus the compact dark navigation test passed
-  (21 tests).
-- Release APKs could not be produced in this environment. Both Gradle
-  offline retries failed while loading the build settings. Package resolution
-  also failed or stalled, so analysis and tests used existing dependencies.
-- Physical phone flows and screenshots remain unverified. One device was
-  connected, but there was no verified release APK for this revision.
+- `flutter analyze`: 0 errors and 0 warnings across the codebase (15 pre-existing `info` lints only in untouched Teacher attendance files).
+- `flutter test`: 31/31 tests passed, including `mobile/test/student_v3_ui_test.dart` covering display-name capitalization/acronym preservation, relative timestamps, raw notification text preservation, Light & Dark modes, `360dp` and `430dp` viewports, `1.3x`–`1.5x` text scaling, keyboard insets, modal sheets, and avatar bounds.
+- Visual review: PNG renders captured via Flutter widget tests with bundled `PlusJakartaSans` fonts in Light & Dark modes across Dashboard, Attendance, Subject Analytics, Attendance History, Profile, Settings, Notifications, Timetable, Nearby BLE, Subjects, Study Materials, and Help Centre.
+- Android debug APKs built cleanly for both flavors:
+  - `flutter build apk --flavor student -t lib/main_student.dart --debug` (`app-student-debug.apk`)
+  - `flutter build apk --flavor teacher -t lib/main_teacher.dart --debug` (`app-teacher-debug.apk`)
+- Physical device end-to-end BLE check-in (student scan + teacher GATT confirmation/roster save), S3 signed URL launch on device, and release APK signing remain to be verified on physical Teacher + Student devices.

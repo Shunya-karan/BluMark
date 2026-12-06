@@ -2,11 +2,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/ble/ble_attendance_channel.dart';
+import '../../../../core/network/api_exception.dart';
 import '../../../../core/theme/student_theme.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
-import '../widgets/student_ble_attendance_card.dart';
+import '../../presentation/widgets/student_ui.dart';
 import '../../providers/student_providers.dart';
-import '../../../../core/network/api_exception.dart';
+import '../widgets/student_ble_attendance_card.dart';
 
 final _submittedSessionsProvider = StateProvider<Set<String>>((ref) {
   ref.watch(authProvider.select((state) => state.user?.id));
@@ -17,6 +18,8 @@ final _approvedDeviceIdProvider = StateProvider<String?>(
   (ref) =>
       ref.watch(authProvider.select((state) => state.user?.attendanceDeviceId)),
 );
+
+enum _FeedbackKind { info, sent, error }
 
 class StudentNearbySessionsScreen extends ConsumerStatefulWidget {
   const StudentNearbySessionsScreen({super.key, this.embedded = false});
@@ -30,14 +33,17 @@ class StudentNearbySessionsScreen extends ConsumerStatefulWidget {
 
 class _StudentNearbySessionsScreenState
     extends ConsumerState<StudentNearbySessionsScreen>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   final Map<String, Map<String, dynamic>> _sessions = {};
   final Map<String, DateTime> _lastDuplicateSessionLog = {};
+  final _searchController = TextEditingController();
+  late final AnimationController _radarController;
   StreamSubscription<BleAttendanceEvent>? _events;
   Timer? _availabilityTimer;
   Map<String, dynamic> _deviceStatus = const {};
   String _searchQuery = '';
   String? _message;
+  _FeedbackKind _feedbackKind = _FeedbackKind.info;
   String? _submittingKey;
   bool _scanning = false;
   bool _scanBusy = false;
@@ -47,6 +53,10 @@ class _StudentNearbySessionsScreenState
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _radarController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1900),
+    );
     unawaited(_refreshDeviceStatus());
     unawaited(_refreshDeviceApproval());
   }
@@ -54,10 +64,25 @@ class _StudentNearbySessionsScreenState
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _radarController.dispose();
+    _searchController.dispose();
     _events?.cancel();
     _availabilityTimer?.cancel();
     if (_scanning) unawaited(BleAttendanceChannel.instance.stopStudentScan());
     super.dispose();
+  }
+
+  void _syncRadarAnimation(bool scanning) {
+    if (scanning) {
+      if (!_radarController.isAnimating) {
+        _radarController.repeat();
+      }
+    } else {
+      if (_radarController.isAnimating) {
+        _radarController.stop();
+        _radarController.reset();
+      }
+    }
   }
 
   @override
@@ -100,6 +125,7 @@ class _StudentNearbySessionsScreenState
       if (!mounted) return;
       setState(() {
         _loadingStatus = false;
+        _feedbackKind = _FeedbackKind.error;
         _message =
             'Unable to check Bluetooth and Location settings. Please try again.';
       });
@@ -115,8 +141,10 @@ class _StudentNearbySessionsScreenState
           if (state == 'error') {
             _availabilityTimer?.cancel();
             _availabilityTimer = null;
+            _syncRadarAnimation(false);
             setState(() {
               _scanning = false;
+              _feedbackKind = _FeedbackKind.error;
               _message =
                   'Bluetooth scanning stopped (error ${event.data['errorCode'] ?? 'unknown'}).';
             });
@@ -169,8 +197,10 @@ class _StudentNearbySessionsScreenState
         if (!mounted) return;
         _availabilityTimer?.cancel();
         _availabilityTimer = null;
+        _syncRadarAnimation(false);
         setState(() {
           _scanning = false;
+          _feedbackKind = _FeedbackKind.error;
           _message =
               'Bluetooth scanning stopped. Check Bluetooth and try again.';
         });
@@ -193,12 +223,14 @@ class _StudentNearbySessionsScreenState
     setState(() {
       _scanBusy = true;
       _message = null;
+      _feedbackKind = _FeedbackKind.info;
     });
 
     try {
       if (rescan && _scanning) {
         await BleAttendanceChannel.instance.stopStudentScan();
         if (!mounted) return;
+        _syncRadarAnimation(false);
         setState(() {
           _scanning = false;
           _sessions.clear();
@@ -213,7 +245,10 @@ class _StudentNearbySessionsScreenState
           'STUDENT',
           'Scan not started: permissions denied',
         );
-        setState(() => _message = 'Bluetooth permission is required to scan.');
+        setState(() {
+          _feedbackKind = _FeedbackKind.error;
+          _message = 'Bluetooth permission is required to scan.';
+        });
         return;
       }
 
@@ -228,7 +263,10 @@ class _StudentNearbySessionsScreenState
           'STUDENT',
           'Scan not started: Bluetooth is off',
         );
-        setState(() => _message = 'Turn on Bluetooth to find nearby sessions.');
+        setState(() {
+          _feedbackKind = _FeedbackKind.error;
+          _message = 'Turn on Bluetooth to find nearby sessions.';
+        });
         return;
       }
       if (status['locationRequired'] == true && status['locationOn'] != true) {
@@ -236,10 +274,11 @@ class _StudentNearbySessionsScreenState
           'STUDENT',
           'Scan not started: Location services are required and disabled',
         );
-        setState(
-          () => _message =
-              'Turn on Location services to scan for Bluetooth sessions on this Android version.',
-        );
+        setState(() {
+          _feedbackKind = _FeedbackKind.error;
+          _message =
+              'Turn on Location services to scan for Bluetooth sessions on this Android version.';
+        });
         return;
       }
 
@@ -250,8 +289,10 @@ class _StudentNearbySessionsScreenState
         'Scanning started from Nearby Sessions',
       );
       if (!mounted) return;
+      _syncRadarAnimation(true);
       setState(() {
         _scanning = true;
+        _feedbackKind = _FeedbackKind.info;
         _message = 'Scanning for nearby teacher sessions.';
       });
       _availabilityTimer ??= Timer.periodic(const Duration(seconds: 3), (_) {
@@ -260,8 +301,10 @@ class _StudentNearbySessionsScreenState
     } catch (error) {
       BleAttendanceChannel.log('STUDENT', 'Could not start scanning: $error');
       if (mounted) {
+        _syncRadarAnimation(false);
         setState(() {
           _scanning = false;
+          _feedbackKind = _FeedbackKind.error;
           _message =
               'Could not start scanning. Check Bluetooth and its permissions, then try again.';
         });
@@ -286,15 +329,21 @@ class _StudentNearbySessionsScreenState
       if (mounted) {
         _availabilityTimer?.cancel();
         _availabilityTimer = null;
+        _syncRadarAnimation(false);
         setState(() {
           _scanning = false;
+          _feedbackKind = _FeedbackKind.info;
           _message = 'Scanning stopped.';
         });
       }
     } catch (error) {
       BleAttendanceChannel.log('STUDENT', 'Could not stop scanning: $error');
-      if (mounted)
-        setState(() => _message = 'Could not stop scanning. Please try again.');
+      if (mounted) {
+        setState(() {
+          _feedbackKind = _FeedbackKind.error;
+          _message = 'Could not stop scanning. Please try again.';
+        });
+      }
     } finally {
       if (mounted) setState(() => _scanBusy = false);
     }
@@ -313,10 +362,10 @@ class _StudentNearbySessionsScreenState
             .requestPermissions();
         if (!granted) {
           if (mounted) {
-            setState(
-              () =>
-                  _message = 'Bluetooth permission is required for attendance.',
-            );
+            setState(() {
+              _feedbackKind = _FeedbackKind.error;
+              _message = 'Bluetooth permission is required for attendance.';
+            });
           }
           return;
         }
@@ -325,10 +374,10 @@ class _StudentNearbySessionsScreenState
       await _refreshDeviceStatus();
     } catch (error) {
       if (mounted) {
-        setState(
-          () =>
-              _message = 'Open Bluetooth settings on your phone and try again.',
-        );
+        setState(() {
+          _feedbackKind = _FeedbackKind.error;
+          _message = 'Open Bluetooth settings on your phone and try again.';
+        });
       }
     }
   }
@@ -341,10 +390,11 @@ class _StudentNearbySessionsScreenState
             .requestPermissions();
         if (!granted) {
           if (mounted) {
-            setState(
-              () => _message =
-                  'Location permission is required on this Android version.',
-            );
+            setState(() {
+              _feedbackKind = _FeedbackKind.error;
+              _message =
+                  'Location permission is required on this Android version.';
+            });
           }
           return;
         }
@@ -353,10 +403,10 @@ class _StudentNearbySessionsScreenState
       await _refreshDeviceStatus();
     } catch (error) {
       if (mounted) {
-        setState(
-          () =>
-              _message = 'Open Location settings on your phone and try again.',
-        );
+        setState(() {
+          _feedbackKind = _FeedbackKind.error;
+          _message = 'Open Location settings on your phone and try again.';
+        });
       }
     }
   }
@@ -369,7 +419,10 @@ class _StudentNearbySessionsScreenState
     }
     final registeredDeviceId = ref.read(_approvedDeviceIdProvider);
     if (registeredDeviceId == null) {
-      setState(() => _message = 'Use an approved device to mark attendance.');
+      setState(() {
+        _feedbackKind = _FeedbackKind.error;
+        _message = 'Use an approved device to mark attendance.';
+      });
       return;
     }
     final user = ref.read(authProvider).user;
@@ -408,16 +461,18 @@ class _StudentNearbySessionsScreenState
               'sessionCode=${sessionCode ?? '<missing>'}',
         );
       }
-      setState(
-        () => _message =
-            'This session is no longer available. Rescan to verify it is still active.',
-      );
+      setState(() {
+        _feedbackKind = _FeedbackKind.error;
+        _message =
+            'This session is no longer available. Rescan to verify it is still active.';
+      });
       return;
     }
 
     setState(() {
       _submittingKey = key;
       _message = null;
+      _feedbackKind = _FeedbackKind.info;
     });
     try {
       await BleAttendanceChannel.instance.submitStudentAttendance(
@@ -433,10 +488,11 @@ class _StudentNearbySessionsScreenState
       if (mounted && ref.read(authProvider).user?.id == user?.id) {
         final submitted = ref.read(_submittedSessionsProvider.notifier);
         submitted.state = {...submitted.state, key};
-        setState(
-          () => _message =
-              'Attendance request sent. Check Attendance after your teacher saves the session.',
-        );
+        setState(() {
+          _feedbackKind = _FeedbackKind.sent;
+          _message =
+              'Attendance request sent. Check Attendance after your teacher saves the session.';
+        });
       }
     } catch (error) {
       BleAttendanceChannel.log(
@@ -444,10 +500,11 @@ class _StudentNearbySessionsScreenState
         'Attendance request failed sessionCode=$sessionCode error=$error',
       );
       if (mounted) {
-        setState(
-          () => _message =
-              'Could not send attendance. Move closer to your teacher and try again.',
-        );
+        setState(() {
+          _feedbackKind = _FeedbackKind.error;
+          _message =
+              'Could not send attendance. Move closer to your teacher and try again.';
+        });
       }
     } finally {
       if (mounted) setState(() => _submittingKey = null);
@@ -475,6 +532,7 @@ class _StudentNearbySessionsScreenState
 
   @override
   Widget build(BuildContext context) {
+    final palette = StudentPalette.of(context);
     final submitted = ref.watch(_submittedSessionsProvider);
     final deviceApproved = ref.watch(_approvedDeviceIdProvider) != null;
     final entries =
@@ -490,21 +548,33 @@ class _StudentNearbySessionsScreenState
           return bRssi.compareTo(aRssi);
         });
 
+    final bluetoothOn = _deviceStatus['bluetoothOn'] == true;
+    final bluetoothPerm = _deviceStatus['bluetoothPermissionGranted'] != false;
+    final locationRequired = _deviceStatus['locationRequired'] == true;
+    final locationOn = _deviceStatus['locationOn'] == true;
+    final locationPerm = _deviceStatus['locationPermissionGranted'] == true;
+
     return Scaffold(
-      backgroundColor: StudentPalette.of(context).background,
+      backgroundColor: palette.background,
       appBar: AppBar(
-        title: const Text(
-          'Mark attendance',
-          style: TextStyle(fontWeight: FontWeight.w800),
-        ),
+        title: const Text('Nearby attendance'),
         automaticallyImplyLeading: !widget.embedded,
+        actions: [
+          IconButton(
+            tooltip: 'Refresh status and rescan',
+            onPressed: _scanBusy || _submittingKey != null ? null : _refresh,
+            icon: const Icon(Icons.refresh_rounded),
+          ),
+          const SizedBox(width: 6),
+        ],
       ),
       body: Column(
         children: [
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(18, 12, 18, 20),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
               children: [
+                // Compact Bluetooth, Location & Device approval header
                 Row(
                   children: [
                     Expanded(
@@ -513,13 +583,12 @@ class _StudentNearbySessionsScreenState
                         title: 'Bluetooth',
                         detail: _loadingStatus
                             ? 'Checking…'
-                            : _deviceStatus['bluetoothOn'] == true
-                            ? 'On'
-                            : _deviceStatus['bluetoothPermissionGranted'] ==
-                                  false
+                            : bluetoothOn
+                            ? 'Ready'
+                            : !bluetoothPerm
                             ? 'Permission needed'
-                            : 'Off',
-                        active: _deviceStatus['bluetoothOn'] == true,
+                            : 'Turned off',
+                        active: bluetoothOn,
                         onTap: _submittingKey == null
                             ? _openBluetoothFlow
                             : null,
@@ -532,14 +601,14 @@ class _StudentNearbySessionsScreenState
                         title: 'Location',
                         detail: _loadingStatus
                             ? 'Checking…'
-                            : _deviceStatus['locationRequired'] == true &&
-                                  _deviceStatus['locationPermissionGranted'] !=
-                                      true
+                            : locationRequired && !locationPerm
                             ? 'Permission needed'
-                            : _deviceStatus['locationOn'] == true
+                            : locationOn
                             ? 'On'
+                            : locationRequired
+                            ? 'Required'
                             : 'Off',
-                        active: _deviceStatus['locationOn'] == true,
+                        active: !locationRequired || locationOn,
                         onTap: _submittingKey == null
                             ? _openLocationFlow
                             : null,
@@ -547,108 +616,94 @@ class _StudentNearbySessionsScreenState
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 10),
                 Container(
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 9,
+                  ),
                   decoration: BoxDecoration(
-                    color: StudentPalette.of(context).lightBlue,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: StudentPalette.of(context).border,
-                    ),
+                    color: deviceApproved ? palette.green : palette.amber,
+                    borderRadius: BorderRadius.circular(12),
                   ),
                   child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Icon(
-                        Icons.info_outline_rounded,
-                        color: StudentPalette.of(context).primary,
+                        deviceApproved
+                            ? Icons.verified_user_rounded
+                            : Icons.phonelink_lock_outlined,
+                        size: 17,
+                        color: deviceApproved
+                            ? palette.success
+                            : palette.warning,
                       ),
-                      SizedBox(width: 10),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'Enter the session code from your teacher and start scanning. You must be near the teacher’s device to find the session and send your attendance request.',
-                          style: TextStyle(
-                            color: StudentPalette.of(context).textPrimary,
+                          deviceApproved
+                              ? 'Approved attendance device verified'
+                              : 'Register and verify your device before marking attendance.',
+                          style: StudentTypography.secondaryInfo.copyWith(
                             fontSize: 12,
-                            height: 1.4,
+                            fontWeight: FontWeight.w600,
+                            color: deviceApproved
+                                ? palette.success
+                                : palette.warning,
                           ),
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 20),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Discovered sessions',
-                        style: TextStyle(
-                          color: StudentPalette.of(context).textPrimary,
-                          fontSize: 19,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Refresh and rescan',
-                      onPressed: _scanBusy || _submittingKey != null
-                          ? null
-                          : _refresh,
-                      icon: const Icon(Icons.refresh_rounded),
-                    ),
-                  ],
+                const SizedBox(height: 14),
+                // Central Bluetooth Radar Visualization
+                _RadarVisualizationCard(
+                  scanning: _scanning,
+                  bluetoothOn: bluetoothOn,
+                  loadingStatus: _loadingStatus,
+                  sessionCount: entries.length,
+                  hasSent: submitted.isNotEmpty,
+                  controller: _radarController,
                 ),
-                const SizedBox(height: 8),
+                if (_message != null) ...[
+                  const SizedBox(height: 12),
+                  _FeedbackBanner(
+                    message: _message!,
+                    kind: _feedbackKind,
+                  ),
+                ],
+                const SizedBox(height: 16),
+                StudentSectionTitle(
+                  title: 'Discovered sessions',
+                  subtitle: entries.isNotEmpty
+                      ? '${entries.length} nearby ${entries.length == 1 ? 'session' : 'sessions'}'
+                      : 'Filter by teacher session code',
+                ),
                 TextField(
+                  controller: _searchController,
                   onChanged: (value) => setState(() => _searchQuery = value),
                   decoration: InputDecoration(
                     hintText: 'Enter session code',
                     prefixIcon: const Icon(Icons.search_rounded),
-                    filled: true,
-                    fillColor: StudentPalette.of(context).surface,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(
-                        color: StudentPalette.of(context).border,
-                      ),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(
-                        color: StudentPalette.of(context).border,
-                      ),
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                    suffixIcon: _searchQuery.isNotEmpty
+                        ? IconButton(
+                            tooltip: 'Clear code',
+                            icon: const Icon(Icons.close_rounded),
+                            onPressed: () {
+                              _searchController.clear();
+                              setState(() => _searchQuery = '');
+                            },
+                          )
+                        : null,
                   ),
                 ),
-                const SizedBox(height: 12),
-                if (!deviceApproved)
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: 12),
-                    child: Text(
-                      'Register this device and get administrator approval before marking attendance.',
-                    ),
-                  ),
-                if (_message != null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Text(
-                      _message!,
-                      style: TextStyle(
-                        color:
-                            _message!.contains('failed') ||
-                                _message!.contains('Unable') ||
-                                _message!.contains('Could not')
-                            ? StudentPalette.of(context).error
-                            : StudentPalette.of(context).textSecondary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
+                const SizedBox(height: 14),
                 if (entries.isEmpty)
-                  _EmptySessions(scanning: _scanning)
+                  _EmptySessions(
+                    scanning: _scanning,
+                    hasSearch: _searchQuery.trim().isNotEmpty,
+                    bluetoothOn: bluetoothOn,
+                  )
                 else
                   ...entries.map((entry) {
                     final endTime = _readEndTime(entry.value);
@@ -692,10 +747,10 @@ class _StudentNearbySessionsScreenState
           ),
           SafeArea(
             top: false,
-            minimum: const EdgeInsets.fromLTRB(18, 10, 18, 14),
+            minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
             child: SizedBox(
               width: double.infinity,
-              height: 54,
+              height: 52,
               child: FilledButton.icon(
                 onPressed: _scanBusy || _submittingKey != null
                     ? null
@@ -703,9 +758,7 @@ class _StudentNearbySessionsScreenState
                     ? _stopScanning
                     : _startScanning,
                 style: FilledButton.styleFrom(
-                  backgroundColor: _scanning
-                      ? StudentPalette.of(context).error
-                      : StudentPalette.of(context).button,
+                  backgroundColor: _scanning ? palette.error : palette.button,
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
@@ -732,10 +785,228 @@ class _StudentNearbySessionsScreenState
                       ? 'Stop scanning'
                       : 'Start scanning',
                   style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RadarVisualizationCard extends StatelessWidget {
+  const _RadarVisualizationCard({
+    required this.scanning,
+    required this.bluetoothOn,
+    required this.loadingStatus,
+    required this.sessionCount,
+    required this.hasSent,
+    required this.controller,
+  });
+
+  final bool scanning;
+  final bool bluetoothOn;
+  final bool loadingStatus;
+  final int sessionCount;
+  final bool hasSent;
+  final AnimationController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = StudentPalette.of(context);
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final (headline, subtext, coreColor, icon) = scanning
+        ? (
+            sessionCount > 0
+                ? 'Active sessions nearby'
+                : 'Scanning for teacher sessions…',
+            'Keep Bluetooth on and stay near your teacher’s device.',
+            palette.teal,
+            Icons.bluetooth_searching_rounded,
+          )
+        : !loadingStatus && !bluetoothOn
+        ? (
+            'Bluetooth is off',
+            'Enable Bluetooth above before starting a scan.',
+            palette.error,
+            Icons.bluetooth_disabled_rounded,
+          )
+        : hasSent
+        ? (
+            'Attendance request sent',
+            'Your attendance record updates once your teacher saves the session.',
+            palette.info,
+            Icons.mark_email_read_outlined,
+          )
+        : (
+            'Ready to discover sessions',
+            'Tap Start scanning when your teacher opens class attendance.',
+            palette.primary,
+            Icons.radar_rounded,
+          );
+
+    return StudentSurfaceCard(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+      radius: 20,
+      child: Column(
+        children: [
+          SizedBox(
+            width: 120,
+            height: 120,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                if (scanning && !disableAnimations)
+                  AnimatedBuilder(
+                    animation: controller,
+                    builder: (context, _) {
+                      return CustomPaint(
+                        size: const Size(120, 120),
+                        painter: _RadarPainter(
+                          progress: controller.value,
+                          color: studentSignature,
+                        ),
+                      );
+                    },
+                  )
+                else
+                  Container(
+                    width: 102,
+                    height: 102,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: coreColor.withValues(alpha: 0.16),
+                        width: 1.5,
+                      ),
+                    ),
+                  ),
+                Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: scanning ? palette.header : null,
+                    color: scanning ? null : coreColor.withValues(alpha: 0.12),
+                    boxShadow: scanning
+                        ? [
+                            BoxShadow(
+                              color: studentSignature.withValues(alpha: 0.35),
+                              blurRadius: 16,
+                            ),
+                          ]
+                        : null,
+                  ),
+                  child: Icon(
+                    icon,
+                    size: 30,
+                    color: scanning ? Colors.white : coreColor,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            headline,
+            textAlign: TextAlign.center,
+            style: StudentTypography.cardTitle.copyWith(
+              fontSize: 16,
+              color: palette.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            subtext,
+            textAlign: TextAlign.center,
+            style: StudentTypography.secondaryInfo.copyWith(
+              color: palette.textSecondary,
+              fontSize: 12.5,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RadarPainter extends CustomPainter {
+  const _RadarPainter({required this.progress, required this.color});
+
+  final double progress;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final maxRadius = size.width / 2;
+    for (var i = 0; i < 2; i++) {
+      final p = (progress + i * 0.5) % 1.0;
+      final radius = 32 + (maxRadius - 32) * p;
+      final opacity = (1.0 - p).clamp(0.0, 1.0) * 0.45;
+      final paint = Paint()
+        ..color = color.withValues(alpha: opacity)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.0;
+      canvas.drawCircle(center, radius, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _RadarPainter oldDelegate) =>
+      oldDelegate.progress != progress || oldDelegate.color != color;
+}
+
+class _FeedbackBanner extends StatelessWidget {
+  const _FeedbackBanner({required this.message, required this.kind});
+
+  final String message;
+  final _FeedbackKind kind;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = StudentPalette.of(context);
+    final (bg, fg, icon) = switch (kind) {
+      _FeedbackKind.sent => (
+        palette.lightBlue,
+        palette.info,
+        Icons.mark_email_read_outlined,
+      ),
+      _FeedbackKind.error => (
+        palette.rose,
+        palette.error,
+        Icons.error_outline_rounded,
+      ),
+      _FeedbackKind.info => (
+        palette.secondarySurface.withValues(alpha: 0.6),
+        palette.primary,
+        Icons.info_outline_rounded,
+      ),
+    };
+
+    return Container(
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: fg.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: fg, size: 19),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              message,
+              style: StudentTypography.secondaryInfo.copyWith(
+                color: palette.textPrimary,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ),
@@ -761,109 +1032,99 @@ class _StatusTile extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: StudentPalette.of(context).surface,
-    borderRadius: BorderRadius.circular(15),
-    child: InkWell(
+  Widget build(BuildContext context) {
+    final palette = StudentPalette.of(context);
+    return StudentSurfaceCard(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+      radius: 15,
       onTap: onTap,
-      borderRadius: BorderRadius.circular(15),
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 82),
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(15),
-          border: Border.all(color: StudentPalette.of(context).border),
-        ),
-        child: Row(
-          children: [
-            Icon(
+      child: Row(
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: active ? palette.green : palette.field,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(
               icon,
-              color: active
-                  ? StudentPalette.of(context).success
-                  : StudentPalette.of(context).textMuted,
-              size: 23,
+              color: active ? palette.success : palette.textMuted,
+              size: 19,
             ),
-            const SizedBox(width: 9),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      color: StudentPalette.of(context).textSecondary,
-                      fontSize: 11,
-                    ),
+          ),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: StudentTypography.secondaryInfo.copyWith(
+                    color: palette.textSecondary,
+                    fontSize: 11,
                   ),
-                  const SizedBox(height: 3),
-                  Text(
-                    detail,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: StudentPalette.of(context).textPrimary,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 13,
-                    ),
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  detail,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: StudentTypography.cardTitle.copyWith(
+                    color: palette.textPrimary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-            Icon(
-              Icons.chevron_right_rounded,
-              color: StudentPalette.of(context).textMuted,
-              size: 18,
-            ),
-          ],
-        ),
+          ),
+          Icon(
+            Icons.chevron_right_rounded,
+            color: palette.textMuted,
+            size: 18,
+          ),
+        ],
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _EmptySessions extends StatelessWidget {
-  const _EmptySessions({required this.scanning});
+  const _EmptySessions({
+    required this.scanning,
+    required this.hasSearch,
+    required this.bluetoothOn,
+  });
 
   final bool scanning;
+  final bool hasSearch;
+  final bool bluetoothOn;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: double.infinity,
-    margin: const EdgeInsets.only(top: 8),
-    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 30),
-    decoration: BoxDecoration(
-      color: StudentPalette.of(context).surface,
-      borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: StudentPalette.of(context).border),
-    ),
-    child: Column(
-      children: [
-        Icon(
-          scanning
-              ? Icons.bluetooth_searching_rounded
-              : Icons.bluetooth_disabled,
-          size: 38,
-          color: StudentPalette.of(context).primary,
-        ),
-        const SizedBox(height: 10),
-        Text(
-          scanning ? 'Searching nearby…' : 'No sessions discovered yet',
-          style: TextStyle(
-            color: StudentPalette.of(context).textPrimary,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          'Start scanning when your teacher opens an attendance session.',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: StudentPalette.of(context).textSecondary,
-            fontSize: 12,
-          ),
-        ),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    if (hasSearch) {
+      return const StudentEmptyCard(
+        icon: Icons.search_off_rounded,
+        title: 'No matching session code',
+        message: 'Check the code provided by your teacher or clear the filter.',
+      );
+    }
+    if (!bluetoothOn) {
+      return const StudentEmptyCard(
+        icon: Icons.bluetooth_disabled_rounded,
+        title: 'Bluetooth is turned off',
+        message: 'Turn on Bluetooth to discover nearby attendance sessions.',
+      );
+    }
+    return StudentEmptyCard(
+      icon: scanning
+          ? Icons.bluetooth_searching_rounded
+          : Icons.bluetooth_rounded,
+      title: scanning ? 'Searching nearby…' : 'No sessions discovered yet',
+      message: scanning
+          ? 'Stay close to your teacher’s device while scanning.'
+          : 'Tap Start scanning when your teacher opens an attendance session.',
+    );
+  }
 }

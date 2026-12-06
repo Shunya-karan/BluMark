@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
+import '../theme/student_theme.dart';
 
 class AuthHeader extends StatelessWidget implements PreferredSizeWidget {
   const AuthHeader({
@@ -22,52 +23,61 @@ class AuthHeader extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
+    final studentPalette = Theme.of(context).extension<StudentPalette>();
+    final foregroundColor =
+        studentPalette?.textPrimary ?? AppColors.textPrimary;
+    final spinnerColor = studentPalette?.teal ?? AppColors.primary;
+
     return AppBar(
       toolbarHeight: showLogo ? 80.0 : kToolbarHeight,
       backgroundColor: Colors.transparent,
+      foregroundColor: foregroundColor,
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: true,
       automaticallyImplyLeading: false,
       title: showLogo
           ? Image.asset(
-              'assets/images/logo2.png',
+              studentPalette?.dark == true
+                  ? 'assets/images/logo.png'
+                  : 'assets/images/logo2.png',
               height: logoHeight,
               fit: BoxFit.contain,
               filterQuality: FilterQuality.high,
             )
           : null,
-      leadingWidth: 110,
+      leadingWidth: 120,
       leading: onBack != null
           ? Padding(
               padding: const EdgeInsets.only(left: 8.0),
               child: TextButton.icon(
                 onPressed: isLoading ? null : onBack,
+                style: TextButton.styleFrom(
+                  foregroundColor: foregroundColor,
+                  alignment: Alignment.centerLeft,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
                 icon: isLoading
-                    ? const SizedBox(
+                    ? SizedBox(
                         height: 16,
                         width: 16,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: AppColors.primary,
+                          color: spinnerColor,
                         ),
                       )
-                    : const Icon(
+                    : Icon(
                         Icons.arrow_back_rounded,
                         size: 20,
-                        color: AppColors.textPrimary,
+                        color: foregroundColor,
                       ),
                 label: Text(
                   backLabel,
-                  style: const TextStyle(
-                    color: AppColors.textPrimary,
+                  style: TextStyle(
+                    color: foregroundColor,
                     fontWeight: FontWeight.w600,
                     fontSize: 14,
                   ),
-                ),
-                style: TextButton.styleFrom(
-                  alignment: Alignment.centerLeft,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
                 ),
               ),
             )
