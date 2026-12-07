@@ -717,7 +717,7 @@ export async function createAttendanceSession(user, data) {
         institutionId,
         classSubjectId,
         timetableSlotId: timetableSlotId ?? null,
-        sessionCode: String(randomInt(100000, 1000000)),
+        sessionCode: `${assignment.schoolClass.code}${randomInt(10000, 100000)}`,
         bleTokenSeed,
         startsAt,
         expiresAt,

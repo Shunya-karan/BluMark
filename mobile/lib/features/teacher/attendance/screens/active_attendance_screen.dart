@@ -52,10 +52,6 @@ class _ActiveAttendanceScreenState
   }
 
   Future<void> _startBle(Map<String, dynamic> session) async {
-    print("========== SESSION DATA ==========");
-    print(session);
-    print("Session keys: ${session.keys}");
-    print("Session code: ${session['sessionCode']}");
     final code = session['sessionCode'] as String?;
     final extra = GoRouterState.of(context).extra;
     final enableBle =
@@ -83,10 +79,10 @@ class _ActiveAttendanceScreenState
     if (_bleAttempted) return;
     _bleAttempted = true;
 
-    if (!RegExp(r'^[0-9]{6}$').hasMatch(code)) {
+    if (!RegExp(r'^(?:[0-9]{6}|.{1,10}[0-9]{5})$').hasMatch(code)) {
       setState(
         () => _bleState =
-            'Bluetooth requires a six-digit session code. End this session and create a new one.',
+            'This session code is unsupported. End this session and create a new one.',
       );
       return;
     }
@@ -194,6 +190,7 @@ class _ActiveAttendanceScreenState
         setState(() => _bleState = 'Session expired — Bluetooth is stopped');
         return;
       }
+      setState(() => _bleState = 'Starting Bluetooth advertising…');
       await BleAttendanceChannel.instance.startTeacherSession(code);
       BleAttendanceChannel.log(
         'TEACHER',

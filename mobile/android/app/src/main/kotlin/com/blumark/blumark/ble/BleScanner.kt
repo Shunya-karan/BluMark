@@ -5,13 +5,27 @@ import android.bluetooth.le.*
 import android.content.Context
 import android.os.ParcelUuid
 import android.util.Log
-import java.nio.charset.StandardCharsets
+import android.os.Handler
+import android.os.Looper
 
 class BleScanner(private val context: Context, private val events: BleEventEmitter) {
     private val adapter = (context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
     private val scanner get() = adapter?.bluetoothLeScanner
     private var active = false
     private val lastAdvertisementLog = mutableMapOf<String, Long>()
+
+    private val handler = Handler(Looper.getMainLooper())
+    private var received = 0
+    private var recognized = 0
+    private var malformed = 0
+    private val signals = mutableMapOf<String, MutableList<Int>>()
+    private val timeout = Runnable {
+        if (active) {
+            stop()
+            events.emit(mapOf("type" to BleConstants.EVENT_STATUS, "state" to "scanComplete",
+                "received" to received, "recognized" to recognized, "malformed" to malformed))
+        }
+    }
 
     fun start() {
         if (active) {
@@ -31,17 +45,16 @@ class BleScanner(private val context: Context, private val events: BleEventEmitt
             )
             error("Bluetooth scanner is unavailable")
         }
-        val filters = listOf(
-            ScanFilter.Builder()
-                .setServiceData(ParcelUuid(BleConstants.SERVICE_UUID), byteArrayOf())
-                .build(),
-        )
         val settings = ScanSettings.Builder()
             .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
             .build()
         try {
-            activeScanner.startScan(filters, settings, callback)
+            received = 0
+            recognized = 0
+            malformed = 0
+            activeScanner.startScan(null, settings, callback)
             active = true
+            handler.postDelayed(timeout, 20_000L)
             Log.i(
                 BleConstants.LOG_TAG,
                 "[STUDENT][SCANNER] Scan registration submitted; awaiting scan results or failure callback; " +
@@ -59,6 +72,8 @@ class BleScanner(private val context: Context, private val events: BleEventEmitt
     }
 
     fun stop() {
+        handler.removeCallbacks(timeout)
+        signals.clear()
         if (!active) {
             Log.d(BleConstants.LOG_TAG, "[STUDENT][SCANNER] Stop requested while scan is not active")
             return
@@ -96,7 +111,20 @@ class BleScanner(private val context: Context, private val events: BleEventEmitt
             "[STUDENT][GATT] Starting connection attempt; " +
                 "sessionCode=$sessionCode",
         )
-        val connection = device.connectGatt(context, false, object : BluetoothGattCallback() {
+        val completed = java.util.concurrent.atomic.AtomicBoolean()
+        var connection: BluetoothGatt? = null
+        lateinit var deadline: Runnable
+        fun finish(success: Boolean, message: String?) {
+            if (!completed.compareAndSet(false, true)) return
+            handler.removeCallbacks(deadline)
+            handler.post { result(success, message) }
+        }
+        deadline = Runnable {
+            finish(false, "Bluetooth request timed out. Scan again and retry.")
+            connection?.close()
+        }
+        handler.postDelayed(deadline, 15_000L)
+        connection = try { device.connectGatt(context, false, object : BluetoothGattCallback() {
             override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
                 val connected = status == BluetoothGatt.GATT_SUCCESS &&
                     newState == BluetoothProfile.STATE_CONNECTED
@@ -117,7 +145,7 @@ class BleScanner(private val context: Context, private val events: BleEventEmitt
                         )
                     }
                     gatt.close()
-                    result(false, "Connection failed")
+                    finish(false, "Connection failed")
                     return
                 }
                 Log.i(
@@ -126,6 +154,11 @@ class BleScanner(private val context: Context, private val events: BleEventEmitt
                         "state=${connectionStateName(newState)} status=$status",
                 )
                 val discoveryStarted = gatt.discoverServices()
+                if (!discoveryStarted) {
+                    finish(false, "Bluetooth service discovery did not start")
+                    gatt.close()
+                    return
+                }
                 Log.d(
                     BleConstants.LOG_TAG,
                     "[STUDENT][GATT] Service discovery " +
@@ -151,7 +184,7 @@ class BleScanner(private val context: Context, private val events: BleEventEmitt
                             "characteristicUuid=${BleConstants.ATTENDANCE_WRITE_UUID}",
                     )
                     gatt.close()
-                    result(false, "Attendance service unavailable")
+                    finish(false, "Attendance service unavailable")
                     return
                 }
                 Log.i(
@@ -170,7 +203,7 @@ class BleScanner(private val context: Context, private val events: BleEventEmitt
                         "[STUDENT][GATT] Attendance characteristic write rejected by Android",
                     )
                     gatt.close()
-                    result(false, "Unable to submit attendance")
+                    finish(false, "Unable to submit attendance")
                 }
             }
 
@@ -194,7 +227,7 @@ class BleScanner(private val context: Context, private val events: BleEventEmitt
                     )
                 }
                 gatt.close()
-                result(success, if (success) null else "Teacher rejected attendance")
+                finish(success, if (success) null else "Teacher rejected attendance")
             }
 
             @Suppress("DEPRECATION")
@@ -202,7 +235,7 @@ class BleScanner(private val context: Context, private val events: BleEventEmitt
                 gatt: BluetoothGatt,
                 characteristic: BluetoothGattCharacteristic,
             ) {
-                val response = characteristic.value?.toString(StandardCharsets.UTF_8)
+                val response = characteristic.value?.toString(Charsets.UTF_8)
                 Log.i(
                     BleConstants.LOG_TAG,
                     "[STUDENT][GATT] Teacher response notification received; " +
@@ -210,9 +243,13 @@ class BleScanner(private val context: Context, private val events: BleEventEmitt
                 )
             }
         })
+        } catch (error: Exception) {
+            handler.removeCallbacks(deadline)
+            throw error
+        }
         if (connection == null) {
             Log.e(BleConstants.LOG_TAG, "[STUDENT][GATT] connectGatt returned null")
-            result(false, "Unable to connect to teacher")
+            finish(false, "Unable to connect to teacher")
         } else {
             Log.d(BleConstants.LOG_TAG, "[STUDENT][GATT] connectGatt returned; awaiting connection callback")
         }
@@ -220,32 +257,22 @@ class BleScanner(private val context: Context, private val events: BleEventEmitt
 
     private val callback = object : ScanCallback() {
         override fun onScanResult(callbackType: Int, result: ScanResult) {
+            if (!active) return
+            received++
             val scanRecord = result.scanRecord
             val serviceUuid = ParcelUuid(BleConstants.SERVICE_UUID)
             val uuidMatched = scanRecord?.serviceUuids?.contains(serviceUuid) == true ||
                 scanRecord?.getServiceData(serviceUuid) != null
             val logKey = "${result.device.address}|uuid"
-            if (!uuidMatched) {
-                if (shouldLogAdvertisement(logKey)) {
-                    Log.w(
-                        BleConstants.LOG_TAG,
-                        "[STUDENT][SCANNER] Advertisement rejected; required service UUID " +
-                            "${BleConstants.SERVICE_UUID} not present",
-                    )
-                }
-                return
-            }
-            val rawSessionCode = scanRecord?.getServiceData(serviceUuid)
-            if (rawSessionCode == null) {
-                if (shouldLogAdvertisement("$logKey|missing-data")) {
-                    Log.w(
-                        BleConstants.LOG_TAG,
-                        "[STUDENT][SCANNER] Service UUID matched but session-code service data is missing",
-                    )
-                }
-                return
-            }
-            val sessionCode = rawSessionCode.toString(StandardCharsets.UTF_8)
+            if (!uuidMatched) return
+            val raw = scanRecord?.getServiceData(serviceUuid) ?: return
+            val extension = scanRecord.getServiceData(ParcelUuid(BleConstants.CODE_EXTENSION_UUID))
+            val sessionCode = BleSessionCode.decode(raw, extension) ?: run { malformed++; return }
+            recognized++
+            val samples = signals.getOrPut("$logKey|$sessionCode") { mutableListOf() }
+            samples.add(result.rssi)
+            if (samples.size > 7) samples.removeAt(0)
+            val median = samples.sorted()[samples.size / 2]
             if (shouldLogAdvertisement("$logKey|$sessionCode")) {
                 Log.i(
                     BleConstants.LOG_TAG,
@@ -259,14 +286,15 @@ class BleScanner(private val context: Context, private val events: BleEventEmitt
                     "deviceAddress" to result.device.address,
                     "deviceName" to (result.device.name ?: BleConstants.ADVERTISEMENT_NAME),
                     "sessionCode" to sessionCode,
-                    "rssi" to result.rssi,
-                    "lowSignal" to (result.rssi < -75),
+                    "rssi" to median,
+                    "lowSignal" to (median < -80),
                     "rssiAvailable" to true,
                 ),
             )
         }
 
         override fun onScanFailed(errorCode: Int) {
+            handler.removeCallbacks(timeout)
             active = false
             Log.e(
                 BleConstants.LOG_TAG,

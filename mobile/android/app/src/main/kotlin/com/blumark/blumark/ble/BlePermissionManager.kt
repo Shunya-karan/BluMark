@@ -11,7 +11,7 @@ class BlePermissionManager(private val activity: Activity) {
     companion object { const val REQUEST_CODE = 8142 }
 
     fun request(result: MethodChannel.Result, role: String) {
-        val required = requiredPermissions()
+        val required = requiredPermissions(role)
         val missing = required.filter {
             activity.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED
         }
@@ -64,7 +64,7 @@ class BlePermissionManager(private val activity: Activity) {
     }
 
     fun hasRequiredPermissions(role: String): Boolean {
-        val missing = requiredPermissions().filter {
+        val missing = requiredPermissions(role).filter {
             activity.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED
         }
         if (missing.isNotEmpty()) {
@@ -78,8 +78,9 @@ class BlePermissionManager(private val activity: Activity) {
         return missing.isEmpty()
     }
 
-    private fun requiredPermissions(): List<String> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        listOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_ADVERTISE)
+    private fun requiredPermissions(role: String): List<String> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        if (role == "TEACHER") listOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_ADVERTISE)
+        else listOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
     } else listOf(Manifest.permission.ACCESS_FINE_LOCATION)
 
     private var pendingResult: MethodChannel.Result? = null

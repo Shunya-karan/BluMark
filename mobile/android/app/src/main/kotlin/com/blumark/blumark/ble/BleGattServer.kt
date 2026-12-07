@@ -124,7 +124,7 @@ class BleGattServer(private val context: Context, private val events: BleEventEm
             )
             val packet = if (
                 characteristic.uuid == BleConstants.ATTENDANCE_WRITE_UUID && !preparedWrite && offset == 0
-            ) BleAttendancePacket.decode(value) else null
+            ) BleAttendancePacket.decode(value, activeSessionCode) else null
             val accepted = serviceReady && packet != null && packet.sessionCode == activeSessionCode
             if (accepted && packet != null) {
                 events.emit(mapOf(

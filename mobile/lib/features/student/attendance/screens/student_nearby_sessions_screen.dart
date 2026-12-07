@@ -138,7 +138,22 @@ class _StudentNearbySessionsScreenState
         if (!mounted) return;
         if (event.type == 'status') {
           final state = event.data['state']?.toString();
-          if (state == 'error') {
+          if (state == 'scanComplete') {
+            _availabilityTimer?.cancel();
+            _availabilityTimer = null;
+            _syncRadarAnimation(false);
+            setState(() {
+              _scanning = false;
+              _feedbackKind = _FeedbackKind.info;
+              _message = event.data['recognized'] != 0
+                  ? 'Scan complete. Scan again to refresh nearby sessions.'
+                  : event.data['malformed'] != 0
+                      ? 'BluMark signal received, but its session code could not be read. Try scanning again.'
+                      : event.data['received'] == 0
+                          ? 'No Bluetooth signals received. Check Bluetooth and move closer to the teacher.'
+                          : 'Bluetooth is working. No BluMark session was found.';
+            });
+          } else if (state == 'error') {
             _availabilityTimer?.cancel();
             _availabilityTimer = null;
             _syncRadarAnimation(false);

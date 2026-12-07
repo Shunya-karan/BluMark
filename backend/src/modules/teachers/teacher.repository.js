@@ -1272,6 +1272,7 @@ export function findTeacherClassSubject(
       schoolClass: {
         select: {
           id: true,
+          code: true,
           name: true,
           division: true,
           academicYear: true,

@@ -30,7 +30,7 @@ const teacher = {
 };
 const assignment = {
   id: "30000000-0000-4000-8000-000000000001",
-  schoolClass: { name: "Class 10 A" },
+  schoolClass: { code: "TYCS", name: "Class 10 A" },
   subject: { code: "MATH 101" },
 };
 
@@ -40,7 +40,7 @@ beforeEach(() => {
 });
 
 describe("teacher attendance session service", () => {
-  it("creates an authorized session with its configured duration and six-digit code", async () => {
+  it("creates an authorized session with its configured duration and class-prefixed code", async () => {
     repository.findTeacherClassSubject.mockResolvedValue(assignment);
     repository.createTeacherAttendanceSession.mockImplementation(async (input) => ({
       conflict: false,
@@ -67,7 +67,7 @@ describe("teacher attendance session service", () => {
     expect(input.startsAt.getTime()).toBeLessThanOrEqual(after);
     expect(input.expiresAt.getTime() - input.startsAt.getTime()).toBe(25 * 60 * 1000);
     expect(input.bleTokenSeed).toMatch(/^[a-f0-9]{64}$/);
-    expect(input.sessionCode).toMatch(/^\d{6}$/);
+    expect(input.sessionCode).toMatch(/^TYCS[1-9]\d{4}$/);
     expect(result.session.sessionCode).toBe(input.sessionCode);
   });
 
