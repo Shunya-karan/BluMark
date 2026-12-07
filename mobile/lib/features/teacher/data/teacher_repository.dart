@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import '../../../../core/storage/secure_storage_service.dart';
 import 'teacher_remote_data_source.dart';
 
@@ -12,9 +13,26 @@ class TeacherRepository {
     return token;
   }
 
-  Future<Map<String, dynamic>> getNotifications(int page) async {
+  Future<Map<String, dynamic>> getNotifications(
+    int page, {
+    int limit = 20,
+    bool? unread,
+  }) async {
     final token = await _getToken();
-    return _remote.getNotifications(token, page);
+    return _remote.getNotifications(token, page, limit: limit, unread: unread);
+  }
+
+  Future<void> markNotificationRead(String id) async {
+    await _remote.markNotificationRead(await _getToken(), id);
+  }
+
+  Future<void> markAllNotificationsRead() async {
+    await _remote.markAllNotificationsRead(await _getToken());
+  }
+
+  Future<Map<String, dynamic>> getDashboard() async {
+    final token = await _getToken();
+    return _remote.getDashboard(token);
   }
 
   Future<Map<String, dynamic>> getDashboardSummary() async {
@@ -27,6 +45,11 @@ class TeacherRepository {
     return _remote.getTodaySchedule(token);
   }
 
+  Future<Map<String, dynamic>> getAttendanceSummary() async {
+    final token = await _getToken();
+    return _remote.getAttendanceSummary(token);
+  }
+
   Future<Map<String, dynamic>> getAssignedClasses() async {
     final token = await _getToken();
     return _remote.getAssignedClasses(token);
@@ -37,9 +60,49 @@ class TeacherRepository {
     return _remote.getClassDetails(token, classId);
   }
 
+  Future<Map<String, dynamic>> getClassSubjects(String classId) async {
+    final token = await _getToken();
+    return _remote.getClassSubjects(token, classId);
+  }
+
+  Future<Map<String, dynamic>> getClassStatistics(String classId) async {
+    final token = await _getToken();
+    return _remote.getClassStatistics(token, classId);
+  }
+
   Future<Map<String, dynamic>> getClassStudents(String classId) async {
     final token = await _getToken();
     return _remote.getClassStudents(token, classId);
+  }
+
+  Future<Map<String, dynamic>> getClassStudentsDirectory(
+    String classId, {
+    int page = 1,
+    int limit = 20,
+    String search = '',
+    String enrollmentStatus = 'active',
+    String sortBy = 'fullName',
+    String sortOrder = 'asc',
+  }) async {
+    final token = await _getToken();
+    return _remote.getClassStudentsDirectory(
+      token,
+      classId,
+      page: page,
+      limit: limit,
+      search: search,
+      enrollmentStatus: enrollmentStatus,
+      sortBy: sortBy,
+      sortOrder: sortOrder,
+    );
+  }
+
+  Future<Map<String, dynamic>> getClassStudentDetails(
+    String classId,
+    String studentId,
+  ) async {
+    final token = await _getToken();
+    return _remote.getClassStudentDetails(token, classId, studentId);
   }
 
   Future<Map<String, dynamic>> getTimetable() async {
@@ -47,14 +110,131 @@ class TeacherRepository {
     return _remote.getTimetable(token);
   }
 
-  Future<Map<String, dynamic>> getStudyMaterials() async {
+  Future<Map<String, dynamic>> getTimetableByDay(int weekday) async {
     final token = await _getToken();
-    return _remote.getStudyMaterials(token);
+    return _remote.getTimetableByDay(token, weekday);
   }
 
-  Future<Map<String, dynamic>> getAttendanceHistory() async {
+  Future<Map<String, dynamic>> getStudyMaterials({
+    int page = 1,
+    int limit = 20,
+    String search = '',
+    String? classId,
+  }) async {
     final token = await _getToken();
-    return _remote.getAttendanceHistory(token);
+    return _remote.getStudyMaterials(
+      token,
+      page: page,
+      limit: limit,
+      search: search,
+      classId: classId,
+    );
+  }
+
+  Future<Map<String, dynamic>> getStudyMaterialDetails(
+    String materialId,
+  ) async {
+    final token = await _getToken();
+    return _remote.getStudyMaterialDetails(token, materialId);
+  }
+
+  Future<Map<String, dynamic>> uploadStudyMaterial({
+    required String classSubjectId,
+    required String title,
+    String? description,
+    required String filePath,
+    required String fileName,
+    String? mimeType,
+    ProgressCallback? onSendProgress,
+  }) async {
+    final token = await _getToken();
+    final multipartFile = await MultipartFile.fromFile(
+      filePath,
+      filename: fileName,
+      contentType: mimeType != null && mimeType.contains('/')
+          ? DioMediaType.parse(mimeType)
+          : null,
+    );
+    final formData = FormData.fromMap({
+      'classSubjectId': classSubjectId,
+      'title': title.trim(),
+      if (description != null && description.trim().isNotEmpty)
+        'description': description.trim(),
+      'file': multipartFile,
+    });
+    return _remote.uploadStudyMaterial(
+      token,
+      formData: formData,
+      onSendProgress: onSendProgress,
+    );
+  }
+
+  Future<Map<String, dynamic>> updateStudyMaterial(
+    String materialId, {
+    String? title,
+    String? description,
+    String? filePath,
+    String? fileName,
+    String? mimeType,
+    ProgressCallback? onSendProgress,
+  }) async {
+    final token = await _getToken();
+    final map = <String, dynamic>{};
+    if (title != null) map['title'] = title.trim();
+    if (description != null) {
+      map['description'] = description.trim().isEmpty
+          ? null
+          : description.trim();
+    }
+    if (filePath != null && fileName != null) {
+      map['file'] = await MultipartFile.fromFile(
+        filePath,
+        filename: fileName,
+        contentType: mimeType != null && mimeType.contains('/')
+            ? DioMediaType.parse(mimeType)
+            : null,
+      );
+    }
+    final formData = FormData.fromMap(map);
+    return _remote.updateStudyMaterial(
+      token,
+      materialId,
+      formData: formData,
+      onSendProgress: onSendProgress,
+    );
+  }
+
+  Future<Map<String, dynamic>> deleteStudyMaterial(String materialId) async {
+    final token = await _getToken();
+    return _remote.deleteStudyMaterial(token, materialId);
+  }
+
+  Future<Map<String, dynamic>> getStudyMaterialDownloadUrl(
+    String materialId,
+  ) async {
+    final token = await _getToken();
+    return _remote.getStudyMaterialDownloadUrl(token, materialId);
+  }
+
+  Future<Map<String, dynamic>> getAttendanceHistory({
+    int page = 1,
+    int limit = 20,
+    String? classId,
+  }) async {
+    final token = await _getToken();
+    return _remote.getAttendanceHistory(
+      token,
+      page: page,
+      limit: limit,
+      classId: classId,
+    );
+  }
+
+  Future<Map<String, dynamic>> getAttendanceSessionDetails(
+    String sessionId,
+  ) async {
+    final token = await _getToken();
+    return _remote.getAttendanceSessionDetails(token, sessionId);
   }
 
   Future<Map<String, dynamic>> getSessionAttendanceRoster(

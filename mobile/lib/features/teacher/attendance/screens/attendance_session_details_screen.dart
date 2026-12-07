@@ -1,8 +1,11 @@
-import 'package:blumark/core/widgets/phone_layout.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/teacher_theme.dart';
+import '../../../../core/widgets/phone_layout.dart';
+import '../../presentation/widgets/teacher_ui.dart';
+import '../../providers/teacher_live_session_provider.dart';
 import '../../providers/teacher_providers.dart';
 
 class AttendanceSessionDetailsScreen extends ConsumerStatefulWidget {
@@ -29,6 +32,7 @@ class _AttendanceSessionDetailsScreenState
         [];
     final existing = <String, String>{};
     for (final item in roster) {
+      if (item is! Map) continue;
       final student = item['student'] as Map?;
       final attendance = item['attendance'] as Map?;
       if (student?['id'] != null && attendance?['id'] != null) {
@@ -54,8 +58,9 @@ class _AttendanceSessionDetailsScreenState
           records: updates,
         );
         for (final entry in existing.entries) {
-          if (updates.any((record) => record['recordId'] == entry.value))
+          if (updates.any((record) => record['recordId'] == entry.value)) {
             _pending.remove(entry.key);
+          }
         }
       }
       if (additions.isNotEmpty) {
@@ -68,61 +73,85 @@ class _AttendanceSessionDetailsScreenState
         }
       }
       if (mounted) {
-        ScaffoldMessenger.of(
+        showTeacherSnackBar(
           context,
-        ).showSnackBar(const SnackBar(content: Text('Attendance saved')));
+          message: 'Attendance changes saved',
+          isSuccess: true,
+        );
       }
       return true;
     } catch (error) {
-      if (mounted)
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(error.toString()),
-            backgroundColor: AppColors.error,
-          ),
+      if (mounted) {
+        showTeacherSnackBar(
+          context,
+          message: teacherFriendlyError(error, 'Failed to save attendance.'),
+          isError: true,
         );
+      }
       return false;
     } finally {
       ref.invalidate(teacherSessionRosterProvider(sessionId));
       ref.invalidate(teacherAttendanceHistoryProvider);
+      ref.invalidate(teacherDashboardProvider);
       if (mounted) setState(() => _saving = false);
     }
   }
 
-  Future<void> _endSession(String sessionId) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('End session?'),
-        content: Text(
-          _pending.isEmpty
-              ? 'End this attendance session?'
-              : 'Save the attendance changes before ending this session?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(_pending.isEmpty ? 'End session' : 'Save and end'),
-          ),
-        ],
-      ),
+  Future<void> _confirmSave(String sessionId) async {
+    final confirmed = await showTeacherConfirmDialog(
+      context,
+      title: 'Save Attendance Updates?',
+      message:
+          'Save ${_pending.length} pending attendance ${_pending.length == 1 ? 'change' : 'changes'} for this session?',
+      confirmLabel: 'Save changes',
+      icon: Icons.save_outlined,
     );
-    if (confirmed != true || !mounted) return;
+    if (confirmed && mounted) {
+      await _saveAttendance(sessionId);
+    }
+  }
+
+  Future<void> _endSession(String sessionId) async {
+    final confirmed = await showTeacherConfirmDialog(
+      context,
+      title: 'End session?',
+      message: _pending.isEmpty
+          ? 'End this attendance session now?'
+          : 'Save your ${_pending.length} pending changes before ending this session?',
+      confirmLabel: _pending.isEmpty ? 'End session' : 'Save and end',
+      destructive: true,
+      icon: Icons.stop_circle_outlined,
+    );
+    if (!confirmed || !mounted) return;
     if (!await _saveAttendance(sessionId) || !mounted) return;
     setState(() => _ending = true);
     try {
       await ref.read(teacherRepositoryProvider).endAttendanceSession(sessionId);
+      final liveState = ref.read(teacherLiveBleSessionProvider);
+      if (liveState.sessionId == sessionId) {
+        await ref
+            .read(teacherLiveBleSessionProvider.notifier)
+            .stopAndClearAfterSessionEnded();
+      }
       ref.invalidate(teacherSessionRosterProvider(sessionId));
       ref.invalidate(teacherAttendanceHistoryProvider);
-    } catch (error) {
-      if (mounted)
-        ScaffoldMessenger.of(
+      ref.invalidate(teacherActiveBackendSessionProvider);
+      ref.invalidate(teacherDashboardProvider);
+      if (mounted) {
+        showTeacherSnackBar(
           context,
-        ).showSnackBar(SnackBar(content: Text(error.toString())));
+          message: 'Session ended successfully',
+          isSuccess: true,
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        showTeacherSnackBar(
+          context,
+          message: teacherFriendlyError(error, 'Could not end session.'),
+          isError: true,
+        );
+      }
     } finally {
       if (mounted) setState(() => _ending = false);
     }
@@ -130,409 +159,392 @@ class _AttendanceSessionDetailsScreenState
 
   @override
   Widget build(BuildContext context) {
+    final palette = TeacherPalette.of(context);
     final sessionId =
         GoRouterState.of(context).pathParameters['sessionId'] ?? '';
     final rosterAsync = ref.watch(teacherSessionRosterProvider(sessionId));
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: const Text(
-          'Session Details',
-          style: TextStyle(fontWeight: FontWeight.w700),
+    return TeacherSubpageScaffold(
+      title: 'Session Details',
+      actions: [
+        IconButton(
+          tooltip: 'Refresh',
+          onPressed: () =>
+              ref.invalidate(teacherSessionRosterProvider(sessionId)),
+          icon: const Icon(Icons.refresh_rounded),
         ),
-      ),
+      ],
       body: RefreshIndicator(
+        color: palette.primaryAction,
         onRefresh: () async {
           ref.invalidate(teacherSessionRosterProvider(sessionId));
         },
         child: rosterAsync.when(
           data: (data) {
-            final session = data['session'] as Map<String, dynamic>? ?? {};
-            final summary = data['summary'] as Map<String, dynamic>? ?? {};
-            final roster = data['roster'] as List<dynamic>? ?? [];
+            final session = teacherMap(data['session']);
+            final summary = teacherMap(data['summary']);
+            final roster = data['roster'] as List<dynamic>? ?? const [];
 
-            final classSubject = session['classSubject'] as Map?;
-            final subject = classSubject?['subject'] as Map?;
-            final schoolClass = classSubject?['schoolClass'] as Map?;
+            final classSubject = teacherMap(session['classSubject']);
+            final subject = teacherMap(classSubject['subject']);
+            final schoolClass = teacherMap(classSubject['schoolClass']);
 
-            final subjectName = subject?['name'] as String? ?? 'Subject';
-            final className = schoolClass?['name'] as String? ?? 'Class';
-            final division = schoolClass?['division'] as String? ?? '';
-            final fullClassName = division.isNotEmpty
-                ? '$className ($division)'
-                : className;
+            final subjectName = teacherDisplayName(
+              teacherString(subject['name'], 'Subject'),
+            );
+            final className = teacherDisplayName(
+              teacherString(schoolClass['name'], 'Class'),
+            );
+            final division = teacherString(schoolClass['division']);
+            final fullClassName =
+                division.isNotEmpty ? '$className ($division)' : className;
+            final sessionCode = teacherString(session['sessionCode']);
+            final status = teacherString(
+              session['status'],
+              'COMPLETED',
+            ).toUpperCase();
 
-            final startsAt = _formatDateTime(session['startsAt'] as String?);
-            final status = session['status'] as String? ?? 'COMPLETED';
-
-            // Filter roster
             final filteredRoster = roster.where((item) {
+              if (item is! Map) return false;
               final student = item['student'] as Map?;
               final attendance = item['attendance'] as Map?;
-
-              final name = (student?['fullName'] as String? ?? '')
-                  .toLowerCase();
-              final studentNo = (student?['studentNumber'] as String? ?? '')
-                  .toLowerCase();
+              final name =
+                  (student?['fullName']?.toString() ?? '').toLowerCase();
+              final studentNo =
+                  (student?['studentNumber']?.toString() ?? '').toLowerCase();
               final currentStatus =
                   (_pending[student?['id']?.toString()] ??
-                          attendance?['status'] as String? ??
+                          attendance?['status']?.toString() ??
                           'UNMARKED')
                       .toUpperCase();
-
               final matchesSearch =
                   _searchQuery.isEmpty ||
                   name.contains(_searchQuery.toLowerCase()) ||
                   studentNo.contains(_searchQuery.toLowerCase());
-
               final matchesFilter =
-                  _statusFilter == null ||
-                  currentStatus == _statusFilter!.toUpperCase();
-
+                  _statusFilter == null || currentStatus == _statusFilter;
               return matchesSearch && matchesFilter;
             }).toList();
 
             return ListView(
-              padding: pageInsets(context, regular: 20),
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: EdgeInsets.fromLTRB(
+                isCompactPhone(context) ? 14 : 16,
+                10,
+                isCompactPhone(context) ? 14 : 16,
+                28,
+              ),
               children: [
-                // Header summary card
-                Card(
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    side: const BorderSide(color: AppColors.border),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                '$fullClassName • $subjectName',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 18,
-                                  color: AppColors.textPrimary,
+                TeacherSurfaceCard(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  subjectName,
+                                  style: TeacherTypography.sectionHeading
+                                      .copyWith(color: palette.textPrimary),
                                 ),
-                              ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: status == 'ACTIVE'
-                                    ? AppColors.lightTeal
-                                    : AppColors.lightBlue,
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Text(
-                                status,
-                                style: TextStyle(
-                                  color: status == 'ACTIVE'
-                                      ? AppColors.teal
-                                      : AppColors.primary,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 12,
+                                const SizedBox(height: 2),
+                                Text(
+                                  fullClassName,
+                                  style: TeacherTypography.supporting.copyWith(
+                                    color: palette.primaryAction,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
-                              ),
+                              ],
                             ),
-                          ],
+                          ),
+                          const SizedBox(width: 8),
+                          TeacherStatusBadge.session(context, status),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Started ${teacherDate(session['startsAt'])} · ${teacherTime(session['startsAt'])}',
+                        style: TeacherTypography.supporting.copyWith(
+                          fontSize: 12,
+                          color: palette.textSecondary,
                         ),
-                        const SizedBox(height: 8),
+                      ),
+                      if (session['endedAt'] != null)
                         Text(
-                          'Started: $startsAt',
-                          style: const TextStyle(
-                            color: AppColors.textSecondary,
-                            fontSize: 13,
+                          'Ended ${teacherDate(session['endedAt'])} · ${teacherTime(session['endedAt'])}',
+                          style: TeacherTypography.supporting.copyWith(
+                            fontSize: 12,
+                            color: palette.textSecondary,
                           ),
                         ),
-                        const Divider(height: 24),
-                        ResponsiveTiles(
-                          minWidth: 57,
-                          children: [
-                            _StatBadge(
-                              'Total',
-                              summary['totalStudents'] ?? 0,
-                              AppColors.textPrimary,
+                      if (sessionCode.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        InkWell(
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: () async {
+                            await Clipboard.setData(
+                              ClipboardData(text: sessionCode),
+                            );
+                            if (context.mounted) {
+                              showTeacherSnackBar(
+                                context,
+                                message: 'Session code copied',
+                                isSuccess: true,
+                              );
+                            }
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
                             ),
-                            _StatBadge(
-                              'Present',
-                              summary['present'] ?? 0,
-                              AppColors.success,
+                            decoration: BoxDecoration(
+                              color: palette.tealTint,
+                              borderRadius: BorderRadius.circular(10),
                             ),
-                            _StatBadge(
-                              'Late',
-                              summary['late'] ?? 0,
-                              AppColors.warning,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.qr_code_rounded,
+                                  size: 16,
+                                  color: palette.primaryAction,
+                                ),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: Text(
+                                    'Code: $sessionCode',
+                                    style: TeacherTypography.supporting
+                                        .copyWith(
+                                          color: palette.primaryAction,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Icon(
+                                  Icons.copy_rounded,
+                                  size: 14,
+                                  color: palette.primaryAction,
+                                ),
+                              ],
                             ),
-                            _StatBadge(
-                              'Absent',
-                              summary['absent'] ?? 0,
-                              AppColors.error,
-                            ),
-                            _StatBadge(
-                              'Excused',
-                              summary['excused'] ?? 0,
-                              AppColors.primary,
-                            ),
-                          ],
+                          ),
                         ),
                       ],
-                    ),
-                  ),
-                ),
-                if (status == 'ACTIVE')
-                  Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: OutlinedButton.icon(
-                      onPressed: _ending || _saving
-                          ? null
-                          : () => _endSession(sessionId),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.white,
-                        backgroundColor: AppColors.error,
-                        side: const BorderSide(color: AppColors.error),
-                      ),
-                      icon: const Icon(Icons.stop_circle_outlined),
-                      label: Text(_ending ? 'Ending...' : 'End session'),
-                    ),
-                  ),
-                const SizedBox(height: 20),
-
-                ElevatedButton(
-                  onPressed: _saving || _ending || _pending.isEmpty
-                      ? null
-                      : () => _saveAttendance(sessionId),
-                  child: Text(_saving ? 'Saving...' : 'Save attendance'),
-                ),
-                const SizedBox(height: 16),
-                // Search & Filters
-                TextField(
-                  onChanged: (val) => setState(() => _searchQuery = val),
-                  decoration: InputDecoration(
-                    hintText: 'Search student name or ID...',
-                    prefixIcon: const Icon(Icons.search_rounded),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      _FilterChip(
-                        label: 'All',
-                        selected: _statusFilter == null,
-                        onSelected: () => setState(() => _statusFilter = null),
-                      ),
-                      _FilterChip(
-                        label: 'Present',
-                        selected: _statusFilter == 'PRESENT',
-                        onSelected: () =>
-                            setState(() => _statusFilter = 'PRESENT'),
-                      ),
-                      _FilterChip(
-                        label: 'Late',
-                        selected: _statusFilter == 'LATE',
-                        onSelected: () =>
-                            setState(() => _statusFilter = 'LATE'),
-                      ),
-                      _FilterChip(
-                        label: 'Absent',
-                        selected: _statusFilter == 'ABSENT',
-                        onSelected: () =>
-                            setState(() => _statusFilter = 'ABSENT'),
-                      ),
-                      _FilterChip(
-                        label: 'Excused',
-                        selected: _statusFilter == 'EXCUSED',
-                        onSelected: () =>
-                            setState(() => _statusFilter = 'EXCUSED'),
-                      ),
-                      _FilterChip(
-                        label: 'Unmarked',
-                        selected: _statusFilter == 'UNMARKED',
-                        onSelected: () =>
-                            setState(() => _statusFilter = 'UNMARKED'),
+                      const Divider(height: 22),
+                      ResponsiveTiles(
+                        minWidth: 56,
+                        children: [
+                          _SessionStat(
+                            'Total',
+                            teacherInt(
+                              summary['totalStudents'] ?? roster.length,
+                            ),
+                            palette.textPrimary,
+                          ),
+                          _SessionStat(
+                            'Present',
+                            teacherInt(summary['present']),
+                            palette.success,
+                          ),
+                          _SessionStat(
+                            'Late',
+                            teacherInt(summary['late']),
+                            palette.warning,
+                          ),
+                          _SessionStat(
+                            'Absent',
+                            teacherInt(summary['absent']),
+                            palette.error,
+                          ),
+                          _SessionStat(
+                            'Excused',
+                            teacherInt(summary['excused']),
+                            palette.info,
+                          ),
+                        ],
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 16),
-
-                // Student List
-                if (filteredRoster.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.all(32),
-                    child: Center(
-                      child: Text(
-                        'No student records found matching filters.',
-                        style: TextStyle(color: AppColors.textSecondary),
-                      ),
-                    ),
-                  )
-                else
-                  ...filteredRoster.map((item) {
-                    final student = item['student'] as Map?;
-                    final attendance = item['attendance'] as Map?;
-
-                    final studentId = student?['id'] as String? ?? '';
-                    final fullName =
-                        student?['fullName'] as String? ?? 'Student';
-                    final studentNo =
-                        student?['studentNumber'] as String? ?? 'N/A';
-
-                    final recordId = attendance?['id'] as String?;
-                    final currentStatus =
-                        (_pending[student?['id']?.toString()] ??
-                                attendance?['status'] as String? ??
-                                'UNMARKED')
-                            .toUpperCase();
-
-                    return Card(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        side: const BorderSide(color: AppColors.border),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              fullName,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 15,
-                              ),
-                            ),
-                            Text(
-                              'ID: $studentNo',
-                              style: const TextStyle(
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Wrap(
-                              spacing: 8,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                _StatusBadge(status: currentStatus),
-                                for (final entry in const [
-                                  ('P', 'PRESENT'),
-                                  ('A', 'ABSENT'),
-                                ])
-                                  ChoiceChip(
-                                    label: Text(entry.$1),
-                                    tooltip: entry.$2,
-                                    selected: currentStatus == entry.$2,
-                                    onSelected:
-                                        _saving || _ending || studentId.isEmpty
-                                        ? null
-                                        : (_) => setState(() {
-                                            final saved =
-                                                (attendance?['status']
-                                                            as String? ??
-                                                        'UNMARKED')
-                                                    .toUpperCase();
-                                            if (entry.$2 == saved) {
-                                              _pending.remove(studentId);
-                                            } else {
-                                              _pending[studentId] = entry.$2;
-                                            }
-                                          }),
-                                  ),
-                                IconButton(
-                                  tooltip: 'Edit attendance',
-                                  onPressed:
-                                      _saving ||
-                                          _ending ||
-                                          studentId.isEmpty ||
-                                          _pending.containsKey(studentId)
-                                      ? null
-                                      : () => _openEditRecordDialog(
-                                          context,
-                                          sessionId: sessionId,
-                                          studentId: studentId,
-                                          studentName: fullName,
-                                          recordId: recordId,
-                                          currentStatus: currentStatus,
-                                        ),
-                                  icon: const Icon(Icons.edit_outlined),
-                                ),
-                              ],
-                            ),
-                          ],
+                if (status == 'ACTIVE') ...[
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: () => context.push(
+                            '/teacher/attendance/active/$sessionId',
+                          ),
+                          icon: const Icon(
+                            Icons.bluetooth_searching_rounded,
+                            size: 18,
+                          ),
+                          label: const Text('Live BLE control'),
                         ),
                       ),
-                    );
-                  }),
+                      const SizedBox(width: 10),
+                      OutlinedButton.icon(
+                        onPressed: _ending || _saving
+                            ? null
+                            : () => _endSession(sessionId),
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: palette.redTint,
+                          foregroundColor: palette.error,
+                          side: BorderSide(
+                            color: palette.error.withValues(alpha: 0.4),
+                          ),
+                        ),
+                        icon: const Icon(Icons.stop_circle_outlined, size: 18),
+                        label: Text(_ending ? 'Ending…' : 'End'),
+                      ),
+                    ],
+                  ),
+                ],
+                if (_pending.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  FilledButton.icon(
+                    onPressed: _saving || _ending
+                        ? null
+                        : () => _confirmSave(sessionId),
+                    icon: const Icon(Icons.save_outlined, size: 18),
+                    label: Text(
+                      _saving
+                          ? 'Saving changes…'
+                          : 'Save ${_pending.length} pending ${_pending.length == 1 ? 'change' : 'changes'}',
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                TeacherSearchField(
+                  hintText: 'Search student name or seat number…',
+                  value: _searchQuery,
+                  onChanged: (val) => setState(() => _searchQuery = val),
+                ),
+                const SizedBox(height: 10),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (final entry in const [
+                        (null, 'All'),
+                        ('PRESENT', 'Present'),
+                        ('LATE', 'Late'),
+                        ('ABSENT', 'Absent'),
+                        ('EXCUSED', 'Excused'),
+                        ('UNMARKED', 'Unmarked'),
+                      ]) ...[
+                        TeacherFilterChip(
+                          label: entry.$2,
+                          selected: _statusFilter == entry.$1,
+                          onTap: () =>
+                              setState(() => _statusFilter = entry.$1),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                if (filteredRoster.isEmpty)
+                  const TeacherEmptyState(
+                    icon: Icons.people_outline_rounded,
+                    title: 'No matching records',
+                    message:
+                        'No students match the current search or status filter.',
+                  )
+                else
+                  for (final item in filteredRoster) ...[
+                    _SessionRecordCard(
+                      item: item as Map,
+                      pendingStatus: _pending[item['student']?['id']?.toString()],
+                      disabled: _saving || _ending,
+                      palette: palette,
+                      onQuickToggle: (studentId, savedStatus, targetStatus) {
+                        setState(() {
+                          if (targetStatus == savedStatus) {
+                            _pending.remove(studentId);
+                          } else {
+                            _pending[studentId] = targetStatus;
+                          }
+                        });
+                      },
+                      onEdit: (
+                        studentId,
+                        studentName,
+                        recordId,
+                        currentStatus,
+                        currentNotes,
+                      ) => _openEditRecordSheet(
+                        context,
+                        sessionId: sessionId,
+                        studentId: studentId,
+                        studentName: studentName,
+                        recordId: recordId,
+                        currentStatus: currentStatus,
+                        currentNotes: currentNotes,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
               ],
             );
           },
-          loading: () => const Center(
-            child: CircularProgressIndicator(color: AppColors.primary),
-          ),
-          error: (error, _) => Center(
-            child: Text(
-              'Failed to load session details: $error',
-              style: const TextStyle(color: AppColors.error),
-            ),
+          loading: () => const TeacherListSkeleton(itemCount: 4),
+          error: (error, _) => ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: pageInsets(context),
+            children: [
+              TeacherErrorState(
+                message: teacherFriendlyError(
+                  error,
+                  'Could not load session details.',
+                ),
+                onRetry: () =>
+                    ref.invalidate(teacherSessionRosterProvider(sessionId)),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
 
-  void _openEditRecordDialog(
+  void _openEditRecordSheet(
     BuildContext context, {
     required String sessionId,
     required String studentId,
     required String studentName,
     required String? recordId,
     required String currentStatus,
+    required String? currentNotes,
   }) {
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) => _EditRecordBottomSheet(
+      showDragHandle: true,
+      builder: (_) => _EditRecordBottomSheet(
         sessionId: sessionId,
         studentId: studentId,
         studentName: studentName,
         recordId: recordId,
         initialStatus: currentStatus == 'UNMARKED' ? 'PRESENT' : currentStatus,
+        initialNotes: currentNotes,
       ),
     );
   }
-
-  String _formatDateTime(String? iso) {
-    if (iso == null || iso.isEmpty) return 'N/A';
-    try {
-      final dt = DateTime.parse(iso).toLocal();
-      return '${dt.day}/${dt.month}/${dt.year} at ${dt.hour}:${dt.minute.toString().padLeft(2, '0')}';
-    } catch (_) {
-      return iso;
-    }
-  }
 }
 
-class _StatBadge extends StatelessWidget {
-  const _StatBadge(this.label, this.count, this.color);
+class _SessionStat extends StatelessWidget {
+  const _SessionStat(this.label, this.count, this.color);
+
   final String label;
   final int count;
   final Color color;
@@ -543,93 +555,176 @@ class _StatBadge extends StatelessWidget {
       children: [
         Text(
           '$count',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 16,
+          style: TeacherTypography.sectionHeading.copyWith(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
             color: color,
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
         const SizedBox(height: 2),
         Text(
           label,
-          style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+          style: TeacherTypography.supporting.copyWith(
+            fontSize: 11,
+            color: TeacherPalette.of(context).textSecondary,
+          ),
         ),
       ],
     );
   }
 }
 
-class _FilterChip extends StatelessWidget {
-  const _FilterChip({
-    required this.label,
-    required this.selected,
-    required this.onSelected,
+class _SessionRecordCard extends StatelessWidget {
+  const _SessionRecordCard({
+    required this.item,
+    required this.pendingStatus,
+    required this.disabled,
+    required this.palette,
+    required this.onQuickToggle,
+    required this.onEdit,
   });
 
-  final String label;
-  final bool selected;
-  final VoidCallback onSelected;
+  final Map item;
+  final String? pendingStatus;
+  final bool disabled;
+  final TeacherPalette palette;
+  final void Function(String studentId, String savedStatus, String target)
+      onQuickToggle;
+  final void Function(
+    String studentId,
+    String studentName,
+    String? recordId,
+    String currentStatus,
+    String? currentNotes,
+  ) onEdit;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: FilterChip(
-        label: Text(label),
-        selected: selected,
-        onSelected: (_) => onSelected(),
-        selectedColor: AppColors.lightTeal,
-        checkmarkColor: AppColors.teal,
-        labelStyle: TextStyle(
-          color: selected ? AppColors.teal : AppColors.textSecondary,
-          fontWeight: selected ? FontWeight.bold : FontWeight.normal,
-        ),
-      ),
+    final student = item['student'] as Map?;
+    final attendance = item['attendance'] as Map?;
+    final studentId = teacherString(student?['id']);
+    final fullName = teacherDisplayName(
+      teacherString(student?['fullName'], 'Student'),
     );
-  }
-}
+    final studentNo = teacherString(student?['studentNumber'], 'N/A');
+    final recordId = attendance?['id']?.toString();
+    final savedStatus = teacherString(
+      attendance?['status'],
+      'UNMARKED',
+    ).toUpperCase();
+    final currentStatus = (pendingStatus ?? savedStatus).toUpperCase();
+    final method = teacherString(attendance?['method']).toUpperCase();
+    final notes = teacherString(attendance?['notes']);
 
-class _StatusBadge extends StatelessWidget {
-  const _StatusBadge({required this.status});
-  final String status;
-
-  @override
-  Widget build(BuildContext context) {
-    Color bg;
-    Color fg;
-
-    switch (status) {
-      case 'PRESENT':
-        bg = AppColors.lightTeal;
-        fg = AppColors.success;
-        break;
-      case 'LATE':
-        bg = Colors.amber.shade50;
-        fg = AppColors.warning;
-        break;
-      case 'ABSENT':
-        bg = Colors.red.shade50;
-        fg = AppColors.error;
-        break;
-      case 'EXCUSED':
-        bg = AppColors.lightBlue;
-        fg = AppColors.primary;
-        break;
-      default:
-        bg = Colors.grey.shade100;
-        fg = AppColors.textMuted;
-        break;
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Text(
-        status,
-        style: TextStyle(color: fg, fontWeight: FontWeight.bold, fontSize: 12),
+    return TeacherSurfaceCard(
+      padding: const EdgeInsets.all(14),
+      borderColor: pendingStatus != null
+          ? palette.warning.withValues(alpha: 0.65)
+          : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              TeacherAvatar(name: fullName, radius: 19),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      fullName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TeacherTypography.cardHeading.copyWith(
+                        color: palette.textPrimary,
+                      ),
+                    ),
+                    Text(
+                      'ID: $studentNo',
+                      style: TeacherTypography.supporting.copyWith(
+                        fontSize: 12,
+                        color: palette.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Edit status & notes',
+                onPressed: disabled || studentId.isEmpty || pendingStatus != null
+                    ? null
+                    : () => onEdit(
+                        studentId,
+                        fullName,
+                        recordId,
+                        currentStatus,
+                        notes.isEmpty ? null : notes,
+                      ),
+                icon: Icon(
+                  Icons.edit_outlined,
+                  size: 20,
+                  color: palette.textSecondary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              TeacherStatusBadge.attendance(
+                context,
+                currentStatus,
+                compact: true,
+              ),
+              if (method.isNotEmpty && currentStatus != 'UNMARKED')
+                TeacherStatusBadge(
+                  label: method == 'BLE' ? 'Bluetooth' : 'Manual',
+                  foreground: palette.textSecondary,
+                  background: palette.neutralTint,
+                  compact: true,
+                ),
+              if (pendingStatus != null)
+                TeacherStatusBadge(
+                  label: 'Unsaved',
+                  foreground: palette.warning,
+                  background: palette.amberTint,
+                  compact: true,
+                ),
+              ChoiceChip(
+                label: const Text('P'),
+                tooltip: 'Mark Present',
+                selected: currentStatus == 'PRESENT',
+                onSelected: disabled || studentId.isEmpty
+                    ? null
+                    : (_) => onQuickToggle(studentId, savedStatus, 'PRESENT'),
+              ),
+              ChoiceChip(
+                label: const Text('A'),
+                tooltip: 'Mark Absent',
+                selected: currentStatus == 'ABSENT',
+                onSelected: disabled || studentId.isEmpty
+                    ? null
+                    : (_) => onQuickToggle(studentId, savedStatus, 'ABSENT'),
+              ),
+            ],
+          ),
+          if (notes.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Note: $notes',
+              style: TeacherTypography.supporting.copyWith(
+                fontSize: 12,
+                color: palette.textSecondary,
+                fontStyle: FontStyle.italic,
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -642,6 +737,7 @@ class _EditRecordBottomSheet extends ConsumerStatefulWidget {
     required this.studentName,
     required this.recordId,
     required this.initialStatus,
+    this.initialNotes,
   });
 
   final String sessionId;
@@ -649,6 +745,7 @@ class _EditRecordBottomSheet extends ConsumerStatefulWidget {
   final String studentName;
   final String? recordId;
   final String initialStatus;
+  final String? initialNotes;
 
   @override
   ConsumerState<_EditRecordBottomSheet> createState() =>
@@ -658,13 +755,14 @@ class _EditRecordBottomSheet extends ConsumerStatefulWidget {
 class __EditRecordBottomSheetState
     extends ConsumerState<_EditRecordBottomSheet> {
   late String _status;
-  final _notesController = TextEditingController();
+  late final TextEditingController _notesController;
   bool _isLoading = false;
 
   @override
   void initState() {
     super.initState();
     _status = widget.initialStatus;
+    _notesController = TextEditingController(text: widget.initialNotes ?? '');
   }
 
   @override
@@ -675,122 +773,118 @@ class __EditRecordBottomSheetState
 
   Future<void> _save() async {
     setState(() => _isLoading = true);
-
     try {
       final repository = ref.read(teacherRepositoryProvider);
-
+      final trimmedNotes = _notesController.text.trim();
       if (widget.recordId != null && widget.recordId!.isNotEmpty) {
         await repository.correctAttendanceRecord(
           sessionId: widget.sessionId,
           recordId: widget.recordId!,
           status: _status,
-          notes: _notesController.text.trim().isNotEmpty
-              ? _notesController.text.trim()
-              : null,
+          notes: trimmedNotes.isNotEmpty ? trimmedNotes : null,
         );
       } else {
         await repository.manuallyMarkAttendance(
           sessionId: widget.sessionId,
           studentId: widget.studentId,
           status: _status,
-          notes: _notesController.text.trim().isNotEmpty
-              ? _notesController.text.trim()
-              : null,
+          notes: trimmedNotes.isNotEmpty ? trimmedNotes : null,
         );
       }
 
-      // Refresh providers
       ref.invalidate(teacherSessionRosterProvider(widget.sessionId));
       ref.invalidate(teacherAttendanceHistoryProvider);
+      ref.invalidate(teacherDashboardProvider);
 
       if (mounted) {
         Navigator.of(context).pop();
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Attendance updated successfully')),
+        showTeacherSnackBar(
+          context,
+          message: 'Attendance updated',
+          isSuccess: true,
         );
       }
     } catch (e) {
       if (mounted) {
-        final msg = e.toString().replaceFirst('ApiException: ', '');
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(msg), backgroundColor: AppColors.error),
+        showTeacherSnackBar(
+          context,
+          message: teacherFriendlyError(e, 'Could not update attendance.'),
+          isError: true,
         );
       }
     } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: EdgeInsets.only(
-        left: 24,
-        right: 24,
-        top: 24,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 24,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Edit Attendance: ${widget.studentName}',
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-          ),
-          const SizedBox(height: 16),
-          Wrap(
-            spacing: 8,
-            children: ['PRESENT', 'LATE', 'ABSENT', 'EXCUSED'].map((s) {
-              final selected = _status == s;
-              return ChoiceChip(
-                label: Text(s),
-                selected: selected,
-                onSelected: (_) => setState(() => _status = s),
-                selectedColor: AppColors.lightTeal,
-                labelStyle: TextStyle(
-                  color: selected ? AppColors.teal : AppColors.textPrimary,
-                  fontWeight: selected ? FontWeight.bold : FontWeight.normal,
-                ),
-              );
-            }).toList(),
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _notesController,
-            decoration: const InputDecoration(
-              labelText: 'Optional Notes',
-              hintText: 'e.g. Doctor note provided',
-            ),
-          ),
-          const SizedBox(height: 24),
-          ElevatedButton(
-            onPressed: _isLoading ? null : _save,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: Colors.white,
-              minimumSize: const Size(double.infinity, 50),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+    final palette = TeacherPalette.of(context);
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          0,
+          20,
+          MediaQuery.of(context).viewInsets.bottom + 24,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Update Attendance',
+              style: TeacherTypography.sectionHeading.copyWith(
+                color: palette.textPrimary,
               ),
             ),
-            child: _isLoading
-                ? const SizedBox(
-                    height: 20,
-                    width: 20,
-                    child: CircularProgressIndicator(
-                      color: Colors.white,
-                      strokeWidth: 2,
-                    ),
-                  )
-                : const Text(
-                    'Save Changes',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                  ),
-          ),
-        ],
+            const SizedBox(height: 2),
+            Text(
+              widget.studentName,
+              style: TeacherTypography.supporting.copyWith(
+                color: palette.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: ['PRESENT', 'LATE', 'ABSENT', 'EXCUSED'].map((s) {
+                return TeacherFilterChip(
+                  label: teacherDisplayName(s),
+                  selected: _status == s,
+                  onTap: () => setState(() => _status = s),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _notesController,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                labelText: 'Optional note',
+                hintText: 'e.g. Approved medical leave',
+              ),
+            ),
+            const SizedBox(height: 20),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: _isLoading ? null : _save,
+                child: _isLoading
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                          color: Colors.white,
+                          strokeWidth: 2,
+                        ),
+                      )
+                    : const Text('Save changes'),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

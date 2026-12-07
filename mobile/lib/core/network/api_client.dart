@@ -79,6 +79,51 @@ class ApiClient {
         dio.delete(path, data: data, options: await _options(accessToken)),
   );
 
+  Future<Map<String, dynamic>> postMultipart(
+    String path, {
+    required FormData formData,
+    String? accessToken,
+    ProgressCallback? onSendProgress,
+  }) => _request(
+    method: 'POST',
+    path: path,
+    request: () async => dio.post(
+      path,
+      data: formData,
+      onSendProgress: onSendProgress,
+      options: await _multipartOptions(accessToken),
+    ),
+  );
+
+  Future<Map<String, dynamic>> patchMultipart(
+    String path, {
+    required FormData formData,
+    String? accessToken,
+    ProgressCallback? onSendProgress,
+  }) => _request(
+    method: 'PATCH',
+    path: path,
+    request: () async => dio.patch(
+      path,
+      data: formData,
+      onSendProgress: onSendProgress,
+      options: await _multipartOptions(accessToken),
+    ),
+  );
+
+  Future<Options> _multipartOptions(String? token) async {
+    return Options(
+      sendTimeout: const Duration(minutes: 2),
+      receiveTimeout: const Duration(minutes: 2),
+      contentType: 'multipart/form-data',
+      headers: {
+        if (token != null) 'Authorization': 'Bearer $token',
+        if (token != null)
+          'X-Student-Device': await SecureStorageService().deviceIdentifier(),
+      },
+    );
+  }
+
   Future<Options> _options(String? token) async {
     if (token == null) return Options();
     return Options(

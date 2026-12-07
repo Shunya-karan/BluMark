@@ -1,94 +1,126 @@
-import 'package:blumark/core/widgets/phone_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/teacher_theme.dart';
+import '../../presentation/widgets/teacher_ui.dart';
 
 class TeacherQuickActions extends StatelessWidget {
   const TeacherQuickActions({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final palette = TeacherPalette.of(context);
+    final items = [
+      (
+        icon: Icons.class_outlined,
+        label: 'My Classes',
+        subtitle: 'Assigned groups',
+        color: palette.primaryAction,
+        tint: palette.tealTint,
+        onTap: () => context.go('/teacher/classes'),
+      ),
+      (
+        icon: Icons.badge_outlined,
+        label: 'Students',
+        subtitle: 'Class directory',
+        color: palette.info,
+        tint: palette.blueTint,
+        onTap: () => context.push('/teacher/students'),
+      ),
+      (
+        icon: Icons.folder_copy_outlined,
+        label: 'Materials',
+        subtitle: 'Files & notes',
+        color: palette.indigoAccent,
+        tint: palette.indigoTint,
+        onTap: () => context.push('/teacher/materials'),
+      ),
+      (
+        icon: Icons.history_rounded,
+        label: 'History',
+        subtitle: 'Past sessions',
+        color: palette.success,
+        tint: palette.greenTint,
+        onTap: () => context.push('/teacher/attendance/history'),
+      ),
+    ];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Quick Actions',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            color: AppColors.textPrimary,
-          ),
-        ),
-        const SizedBox(height: 12),
-        ResponsiveTiles(
-          minWidth: 88,
-          children: [
-            _QuickActionCard(
-              icon: Icons.qr_code_scanner_rounded,
-              label: 'Take\nAttendance',
-              color: AppColors.teal,
-              onTap: () => context.push('/teacher/attendance/create'),
-            ),
-            _QuickActionCard(
-              icon: Icons.menu_book_rounded,
-              label: 'Study\nMaterials',
-              color: AppColors.primary,
-              onTap: () => context.push('/teacher/materials'),
-            ),
-            _QuickActionCard(
-              icon: Icons.groups_rounded,
-              label: 'My\nClasses',
-              color: AppColors.deepBlue,
-              onTap: () => context.go('/teacher/classes'),
-            ),
-          ],
+        const TeacherSectionHeading(title: 'Quick actions'),
+        const SizedBox(height: 10),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final scale = MediaQuery.textScalerOf(context).scale(1);
+            final twoCol = constraints.maxWidth / scale >= 245;
+            final itemWidth = twoCol
+                ? (constraints.maxWidth - 10) / 2
+                : constraints.maxWidth;
+            return Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                for (final item in items)
+                  SizedBox(
+                    width: itemWidth,
+                    child: TeacherSurfaceCard(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 12,
+                      ),
+                      onTap: item.onTap,
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              color: item.tint,
+                              borderRadius: BorderRadius.circular(11),
+                            ),
+                            child: Icon(
+                              item.icon,
+                              size: 20,
+                              color: item.color,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  item.label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TeacherTypography.cardHeading.copyWith(
+                                    fontSize: 14,
+                                    color: palette.textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 1),
+                                Text(
+                                  item.subtitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TeacherTypography.supporting.copyWith(
+                                    fontSize: 11.5,
+                                    color: palette.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
         ),
       ],
-    );
-  }
-}
-
-class _QuickActionCard extends StatelessWidget {
-  const _QuickActionCard({
-    required this.icon,
-    required this.label,
-    required this.color,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final Color color;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: color.withValues(alpha: 0.1),
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
-          child: Column(
-            children: [
-              Icon(icon, color: color, size: 28),
-              const SizedBox(height: 8),
-              Text(
-                label,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: color,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13,
-                  height: 1.2,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

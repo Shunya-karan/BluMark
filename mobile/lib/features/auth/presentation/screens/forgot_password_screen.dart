@@ -4,8 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/student_theme.dart';
+import '../../../../core/theme/teacher_theme.dart';
 import '../../../../core/widgets/auth_header.dart';
-import '../../../../core/widgets/background_orbs.dart';
 import '../providers/auth_provider.dart';
 
 class ForgotPasswordScreen extends ConsumerStatefulWidget {
@@ -31,10 +31,33 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final studentPalette = Theme.of(context).extension<StudentPalette>();
+    final teacherPalette = Theme.of(context).extension<TeacherPalette>();
+    final isDark =
+        studentPalette?.dark ?? teacherPalette?.dark ?? false;
+    final bgColor =
+        studentPalette?.background ??
+        teacherPalette?.background ??
+        AppColors.background;
+    final textPrimary =
+        studentPalette?.textPrimary ??
+        teacherPalette?.textPrimary ??
+        AppColors.textPrimary;
+    final textSecondary =
+        studentPalette?.textSecondary ??
+        teacherPalette?.textSecondary ??
+        AppColors.textSecondary;
+    final buttonColor =
+        studentPalette?.button ??
+        teacherPalette?.primaryAction ??
+        AppColors.primary;
+    final infoBg =
+        studentPalette?.lightBlue ??
+        teacherPalette?.tealTint ??
+        AppColors.lightBlue;
+
     return Scaffold(
-      backgroundColor:
-          (Theme.of(context).extension<StudentPalette>()?.background ??
-          AppColors.background),
+      backgroundColor: bgColor,
       extendBodyBehindAppBar: true,
       appBar: AuthHeader(
         onBack: _isSending ? null : () => context.go('/login'),
@@ -43,16 +66,14 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       ),
       body: Stack(
         children: [
-          if (Theme.of(context).extension<StudentPalette>() == null)
-            const BackgroundOrbs()
-          else
-            Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: Theme.of(context).extension<StudentPalette>()!.canvas,
-                ),
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: studentPalette?.canvas ??
+                    teacherPalette?.canvasGradient,
               ),
             ),
+          ),
           SafeArea(
             child: Center(
               child: ConstrainedBox(
@@ -66,10 +87,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                       children: [
                         Center(
                           child: Image.asset(
-                            Theme.of(
-                                      context,
-                                    ).extension<StudentPalette>()?.dark ==
-                                    true
+                            isDark
                                 ? 'assets/images/logo.png'
                                 : 'assets/images/logo2.png',
                             height: 60,
@@ -81,13 +99,9 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                         Text(
                           'Reset your password',
                           style: TextStyle(
-                            color:
-                                (Theme.of(
-                                  context,
-                                ).extension<StudentPalette>()?.textPrimary ??
-                                AppColors.textPrimary),
-                            fontSize: 28,
-                            fontWeight: FontWeight.w800,
+                            color: textPrimary,
+                            fontSize: 26,
+                            fontWeight: FontWeight.w700,
                             letterSpacing: -0.5,
                           ),
                         ),
@@ -95,16 +109,12 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                         Text(
                           'Enter your email address and we will send reset instructions if an account exists.',
                           style: TextStyle(
-                            color:
-                                (Theme.of(
-                                  context,
-                                ).extension<StudentPalette>()?.textSecondary ??
-                                AppColors.textSecondary),
-                            fontSize: 15,
+                            color: textSecondary,
+                            fontSize: 14,
                             height: 1.45,
                           ),
                         ),
-                        const SizedBox(height: 26),
+                        const SizedBox(height: 24),
                         TextFormField(
                           controller: _emailController,
                           keyboardType: TextInputType.emailAddress,
@@ -135,19 +145,10 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                             width: double.infinity,
                             padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
-                              color:
-                                  (Theme.of(
-                                    context,
-                                  ).extension<StudentPalette>()?.lightBlue ??
-                                  AppColors.lightBlue),
+                              color: infoBg,
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
-                                color:
-                                    (Theme.of(context)
-                                                .extension<StudentPalette>()
-                                                ?.button ??
-                                            AppColors.primary)
-                                        .withValues(alpha: 0.25),
+                                color: buttonColor.withValues(alpha: 0.25),
                               ),
                             ),
                             child: Row(
@@ -155,11 +156,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                               children: [
                                 Icon(
                                   Icons.info_outline_rounded,
-                                  color:
-                                      (Theme.of(
-                                        context,
-                                      ).extension<StudentPalette>()?.button ??
-                                      AppColors.primary),
+                                  color: buttonColor,
                                   size: 20,
                                 ),
                                 const SizedBox(width: 10),
@@ -167,11 +164,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                                   child: Text(
                                     _infoMessage!,
                                     style: TextStyle(
-                                      color:
-                                          (Theme.of(context)
-                                              .extension<StudentPalette>()
-                                              ?.textPrimary ??
-                                          AppColors.textPrimary),
+                                      color: textPrimary,
                                       fontSize: 14,
                                       height: 1.4,
                                     ),
@@ -181,26 +174,20 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                             ),
                           ),
                         ],
-                        const SizedBox(height: 26),
+                        const SizedBox(height: 24),
                         ElevatedButton(
                           onPressed: _isSending
                               ? null
                               : () => _handleSendReset(_isSending),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor:
-                                (Theme.of(
-                                  context,
-                                ).extension<StudentPalette>()?.button ??
-                                AppColors.primary),
-                            disabledBackgroundColor:
-                                (Theme.of(
-                                          context,
-                                        ).extension<StudentPalette>()?.button ??
-                                        AppColors.primary)
-                                    .withValues(alpha: 0.6),
-                            minimumSize: const Size(double.infinity, 54),
+                            backgroundColor: buttonColor,
+                            foregroundColor: Colors.white,
+                            disabledBackgroundColor: buttonColor.withValues(
+                              alpha: 0.6,
+                            ),
+                            minimumSize: const Size(double.infinity, 52),
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
+                              borderRadius: BorderRadius.circular(14),
                             ),
                           ),
                           child: _isSending
@@ -243,11 +230,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                             child: Text(
                               'Return to sign in',
                               style: TextStyle(
-                                color:
-                                    (Theme.of(context)
-                                        .extension<StudentPalette>()
-                                        ?.textSecondary ??
-                                    AppColors.textSecondary),
+                                color: textSecondary,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),

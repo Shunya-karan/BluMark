@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/config/app_role.dart';
-import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/student_theme.dart';
-import '../../../../core/widgets/background_orbs.dart';
+import '../../../../core/theme/teacher_theme.dart';
 import '../providers/auth_provider.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
@@ -24,7 +23,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 700),
+      duration: const Duration(milliseconds: 500),
     );
 
     _fadeAnimation = CurvedAnimation(
@@ -33,13 +32,12 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     );
 
     _scaleAnimation = Tween<double>(
-      begin: 0.92,
+      begin: 0.94,
       end: 1.0,
-    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutBack));
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
 
     _controller.forward();
 
-    // Trigger session check/restoration on app launch
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(authProvider.notifier).restore();
     });
@@ -96,55 +94,82 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
       );
     }
 
+    final palette = TeacherPalette.of(context);
     return Scaffold(
-      backgroundColor: AppColors.background,
-      body: Stack(
-        children: [
-          const BackgroundOrbs(),
-          SafeArea(
-            child: Center(
-              child: FadeTransition(
-                opacity: _fadeAnimation,
-                child: ScaleTransition(
-                  scale: _scaleAnimation,
+      body: DecoratedBox(
+        decoration: BoxDecoration(gradient: palette.primaryGradient),
+        child: SafeArea(
+          child: Center(
+            child: FadeTransition(
+              opacity: _fadeAnimation,
+              child: ScaleTransition(
+                scale: _scaleAnimation,
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Image.asset(
-                        'assets/images/logo2.png',
-                        height: 110,
-                        fit: BoxFit.contain,
-                        filterQuality: FilterQuality.high,
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.24),
+                          ),
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(16),
+                          child: Image.asset(
+                            'assets/images/logo.png',
+                            width: 72,
+                            height: 72,
+                            fit: BoxFit.contain,
+                          ),
+                        ),
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 20),
                       const Text(
-                        'Smart Attendance System',
+                        'BluMark',
                         style: TextStyle(
-                          color: AppColors.textSecondary,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w500,
-                          letterSpacing: 0.2,
+                          fontFamily: teacherFontFamily,
+                          color: Colors.white,
+                          fontSize: 28,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.5,
                         ),
                       ),
                       const SizedBox(height: 8),
-                      Text(
-                        '${appRole.displayName} App',
-                        style: TextStyle(
-                          color: appRole == AppRole.teacher
-                              ? AppColors.teal
-                              : AppColors.primary,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.3,
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: const Text(
+                          'Teacher Portal',
+                          style: TextStyle(
+                            fontFamily: teacherFontFamily,
+                            color: Colors.white,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.3,
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 44),
-                      const SizedBox(
-                        height: 28,
-                        width: 28,
-                        child: CircularProgressIndicator(
-                          color: AppColors.teal,
-                          strokeWidth: 2.8,
+                      const SizedBox(height: 28),
+                      SizedBox(
+                        width: 96,
+                        child: LinearProgressIndicator(
+                          backgroundColor: Colors.white.withValues(alpha: 0.24),
+                          valueColor: const AlwaysStoppedAnimation<Color>(
+                            teacherSignature,
+                          ),
+                          borderRadius: BorderRadius.circular(99),
+                          semanticsLabel: 'Opening BluMark Teacher',
                         ),
                       ),
                     ],
@@ -153,7 +178,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
               ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }

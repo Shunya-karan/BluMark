@@ -561,3 +561,12 @@ export const recordBleAttendance = catchAsync(async (req, res) => {
   }, { ble: true });
   return sendResponse(res, 201, "Bluetooth attendance recorded", data);
 });
+
+export const readNotification = catchAsync(async (req, res) => {
+  const data = await service.readNotification(req.user, req.params.notificationId);
+  sendResponse(res, 200, "Notification read state updated", data);
+});
+export const readAllNotifications = catchAsync(async (req, res) => {
+  const data = await service.readAllNotifications(req.user);
+  sendResponse(res, 200, "Notification read state updated", data);
+});

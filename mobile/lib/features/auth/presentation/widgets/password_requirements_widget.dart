@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/student_theme.dart';
+import '../../../../core/theme/teacher_theme.dart';
 
 class PasswordRequirementItem {
   const PasswordRequirementItem({required this.label, required this.validator});
@@ -44,12 +45,25 @@ class PasswordRequirementsWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final studentPalette = Theme.of(context).extension<StudentPalette>();
+    final teacherPalette = Theme.of(context).extension<TeacherPalette>();
     final surfaceColor =
-        studentPalette?.secondarySurface ?? AppColors.secondarySurface;
-    final borderColor = studentPalette?.border ?? AppColors.border;
-    final textPrimary = studentPalette?.textPrimary ?? AppColors.textPrimary;
-    final textMuted = studentPalette?.textMuted ?? AppColors.textMuted;
-    final successColor = studentPalette?.success ?? AppColors.success;
+        studentPalette?.secondarySurface ??
+        teacherPalette?.secondarySurface ??
+        AppColors.secondarySurface;
+    final borderColor =
+        studentPalette?.border ?? teacherPalette?.border ?? AppColors.border;
+    final textPrimary =
+        studentPalette?.textPrimary ??
+        teacherPalette?.textPrimary ??
+        AppColors.textPrimary;
+    final textMuted =
+        studentPalette?.textMuted ??
+        teacherPalette?.textMuted ??
+        AppColors.textMuted;
+    final successColor =
+        studentPalette?.success ??
+        teacherPalette?.success ??
+        AppColors.success;
 
     return Container(
       width: double.infinity,

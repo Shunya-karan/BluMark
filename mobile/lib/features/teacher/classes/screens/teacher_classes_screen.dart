@@ -1,145 +1,220 @@
-import 'package:blumark/core/widgets/phone_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../../../../core/theme/app_colors.dart';
-import '../../providers/teacher_providers.dart';
+import '../../../../core/theme/teacher_theme.dart';
+import '../../../../core/widgets/phone_layout.dart';
 import '../../presentation/widgets/teacher_bottom_navigation.dart';
+import '../../presentation/widgets/teacher_ui.dart';
+import '../../providers/teacher_providers.dart';
 
-class TeacherClassesScreen extends ConsumerWidget {
+class TeacherClassesScreen extends ConsumerStatefulWidget {
   const TeacherClassesScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<TeacherClassesScreen> createState() =>
+      _TeacherClassesScreenState();
+}
+
+class _TeacherClassesScreenState extends ConsumerState<TeacherClassesScreen> {
+  String _searchQuery = '';
+  String? _selectedDepartment;
+  int? _selectedSemester;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = TeacherPalette.of(context);
     final classesAsync = ref.watch(teacherAssignedClassesProvider);
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: palette.background,
       appBar: AppBar(
-        title: const Text(
+        backgroundColor: palette.background,
+        title: Text(
           'My Classes',
-          style: TextStyle(fontWeight: FontWeight.w700),
+          style: TeacherTypography.largePageTitle.copyWith(
+            fontSize: 22,
+            color: palette.textPrimary,
+          ),
         ),
+        actions: [
+          IconButton(
+            tooltip: 'Student directory',
+            onPressed: () => context.push('/teacher/students'),
+            icon: const Icon(Icons.badge_outlined),
+          ),
+        ],
       ),
-      body: RefreshIndicator(
-        onRefresh: () async {
-          ref.invalidate(teacherAssignedClassesProvider);
-        },
-        child: classesAsync.when(
-          data: (data) {
-            List<dynamic> classes = [];
-            if (data['classes'] is List) {
-              classes = data['classes'] as List;
-            } else if (data['data'] is List) {
-              classes = data['data'] as List;
-            } else if (data is List) {
-              classes = data as dynamic;
-            }
+      body: DecoratedBox(
+        decoration: BoxDecoration(gradient: palette.canvasGradient),
+        child: RefreshIndicator(
+          color: palette.primaryAction,
+          onRefresh: () async {
+            ref.invalidate(teacherAssignedClassesProvider);
+          },
+          child: classesAsync.when(
+            data: (data) {
+              final rawList = data['classes'] ?? data['data'] ?? data;
+              final allClasses = teacherMaps(rawList).map((item) {
+                final inner = item['class'] ?? item['schoolClass'];
+                return inner is Map
+                    ? Map<String, dynamic>.from(inner)
+                    : item;
+              }).toList();
 
-            if (classes.isEmpty) {
-              return _buildEmptyState();
-            }
+              if (allClasses.isEmpty) {
+                return ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: pageInsets(context),
+                  children: const [
+                    TeacherResumeSessionBanner(),
+                    TeacherEmptyState(
+                      icon: Icons.class_outlined,
+                      title: 'No classes assigned',
+                      message:
+                          'Assigned classes and subjects will appear here once configured by your institution.',
+                    ),
+                  ],
+                );
+              }
 
-            return ListView.separated(
-              padding: pageInsets(context),
-              itemCount: classes.length,
-              separatorBuilder: (context, index) => const SizedBox(height: 16),
-              itemBuilder: (context, index) {
-                final clsMap = classes[index] as Map<String, dynamic>;
-                final schoolClassObj =
-                    clsMap['class'] ?? clsMap['schoolClass'] ?? clsMap;
+              final departments = <String>{};
+              final semesters = <int>{};
+              for (final cls in allClasses) {
+                final dept = teacherDisplayName(
+                  teacherString(teacherMap(cls['department'])['name']),
+                );
+                if (dept.isNotEmpty) departments.add(dept);
+                final sem = teacherInt(cls['semester']);
+                if (sem > 0) semesters.add(sem);
+              }
 
-                final className = schoolClassObj['name'] as String? ?? 'Class';
-                final division =
-                    schoolClassObj['division'] as String? ??
-                    schoolClassObj['section'] as String? ??
-                    '';
-                final academicYear =
-                    schoolClassObj['academicYear'] as String? ?? '';
-                final classId =
-                    schoolClassObj['id'] as String? ??
-                    clsMap['id'] as String? ??
-                    clsMap['classId'] as String? ??
-                    '';
+              final sortedSemesters = semesters.toList()..sort();
+              final sortedDepts = departments.toList()..sort();
 
-                final title = division.isNotEmpty
-                    ? '$className ($division)'
-                    : className;
-                final subtitle = academicYear.isNotEmpty
-                    ? 'Academic Year: $academicYear'
-                    : 'Tap to view details & students';
+              final filtered = allClasses.where((cls) {
+                final name = teacherString(cls['name']).toLowerCase();
+                final div = teacherString(
+                  cls['division'] ?? cls['section'],
+                ).toLowerCase();
+                final year = teacherString(cls['academicYear']).toLowerCase();
+                final dept = teacherDisplayName(
+                  teacherString(teacherMap(cls['department'])['name']),
+                );
+                final sem = teacherInt(cls['semester']);
 
-                return Card(
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    side: const BorderSide(color: AppColors.border),
+                final q = _searchQuery.trim().toLowerCase();
+                final matchesQuery =
+                    q.isEmpty ||
+                    name.contains(q) ||
+                    div.contains(q) ||
+                    year.contains(q) ||
+                    dept.toLowerCase().contains(q);
+                final matchesDept =
+                    _selectedDepartment == null || dept == _selectedDepartment;
+                final matchesSem =
+                    _selectedSemester == null || sem == _selectedSemester;
+                return matchesQuery && matchesDept && matchesSem;
+              }).toList();
+
+              return ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.fromLTRB(
+                  isCompactPhone(context) ? 14 : 16,
+                  10,
+                  isCompactPhone(context) ? 14 : 16,
+                  24,
+                ),
+                children: [
+                  const TeacherResumeSessionBanner(),
+                  TeacherSearchField(
+                    hintText: 'Search class, division, or department…',
+                    value: _searchQuery,
+                    onChanged: (v) => setState(() => _searchQuery = v),
                   ),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(16),
-                    onTap: () {
-                      if (classId.isNotEmpty) {
-                        context.push('/teacher/classes/$classId');
-                      }
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
+                  if (sortedDepts.length > 1 || sortedSemesters.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
                       child: Row(
                         children: [
-                          Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: AppColors.lightTeal,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: const Icon(
-                              Icons.class_rounded,
-                              color: AppColors.teal,
-                            ),
+                          TeacherFilterChip(
+                            label: 'All (${allClasses.length})',
+                            selected:
+                                _selectedDepartment == null &&
+                                _selectedSemester == null,
+                            onTap: () => setState(() {
+                              _selectedDepartment = null;
+                              _selectedSemester = null;
+                            }),
                           ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  title,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 16,
-                                    color: AppColors.textPrimary,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  subtitle,
-                                  style: const TextStyle(
-                                    color: AppColors.textSecondary,
-                                    fontSize: 14,
-                                  ),
-                                ),
-                              ],
+                          for (final sem in sortedSemesters) ...[
+                            const SizedBox(width: 8),
+                            TeacherFilterChip(
+                              label: 'Sem $sem',
+                              selected: _selectedSemester == sem,
+                              onTap: () => setState(() {
+                                _selectedSemester =
+                                    _selectedSemester == sem ? null : sem;
+                              }),
                             ),
-                          ),
-                          const Icon(
-                            Icons.chevron_right_rounded,
-                            color: AppColors.textSecondary,
-                          ),
+                          ],
+                          for (final dept in sortedDepts) ...[
+                            const SizedBox(width: 8),
+                            TeacherFilterChip(
+                              label: dept,
+                              selected: _selectedDepartment == dept,
+                              onTap: () => setState(() {
+                                _selectedDepartment =
+                                    _selectedDepartment == dept ? null : dept;
+                              }),
+                            ),
+                          ],
                         ],
                       ),
                     ),
+                  ],
+                  const SizedBox(height: 14),
+                  TeacherSectionHeading(
+                    title: '${filtered.length} assigned '
+                        '${filtered.length == 1 ? 'class' : 'classes'}',
+                    actionLabel: 'Student directory',
+                    onAction: () => context.push('/teacher/students'),
                   ),
-                );
-              },
-            );
-          },
-          loading: () => const Center(
-            child: CircularProgressIndicator(color: AppColors.primary),
-          ),
-          error: (error, _) => Center(
-            child: Text(
-              'Failed to load classes: $error',
-              style: const TextStyle(color: AppColors.error),
+                  const SizedBox(height: 10),
+                  if (filtered.isEmpty)
+                    TeacherEmptyState(
+                      icon: Icons.filter_list_off_rounded,
+                      title: 'No matching classes',
+                      message:
+                          'Try clearing your search or semester/department filters.',
+                      actionLabel: 'Clear filters',
+                      onAction: () => setState(() {
+                        _searchQuery = '';
+                        _selectedDepartment = null;
+                        _selectedSemester = null;
+                      }),
+                    )
+                  else
+                    for (var i = 0; i < filtered.length; i++) ...[
+                      _ClassCard(cls: filtered[i], palette: palette),
+                      if (i < filtered.length - 1) const SizedBox(height: 12),
+                    ],
+                ],
+              );
+            },
+            loading: () => const TeacherListSkeleton(itemCount: 4),
+            error: (error, _) => ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: pageInsets(context),
+              children: [
+                TeacherErrorState(
+                  message: teacherFriendlyError(
+                    error,
+                    'Failed to load your assigned classes.',
+                  ),
+                  onRetry: () => ref.invalidate(teacherAssignedClassesProvider),
+                ),
+              ],
             ),
           ),
         ),
@@ -147,25 +222,96 @@ class TeacherClassesScreen extends ConsumerWidget {
       bottomNavigationBar: const TeacherBottomNavigation(currentIndex: 1),
     );
   }
+}
 
-  Widget _buildEmptyState() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+class _ClassCard extends StatelessWidget {
+  const _ClassCard({required this.cls, required this.palette});
+
+  final Map<String, dynamic> cls;
+  final TeacherPalette palette;
+
+  @override
+  Widget build(BuildContext context) {
+    final classId = teacherString(cls['id'] ?? cls['classId']);
+    final className = teacherDisplayName(teacherString(cls['name'], 'Class'));
+    final division = teacherString(cls['division'] ?? cls['section']);
+    final academicYear = teacherString(cls['academicYear']);
+    final semester = teacherInt(cls['semester']);
+    final dept = teacherDisplayName(
+      teacherString(teacherMap(cls['department'])['name']),
+    );
+
+    final title = division.isNotEmpty ? '$className ($division)' : className;
+
+    return TeacherSurfaceCard(
+      padding: const EdgeInsets.all(16),
+      onTap: classId.isEmpty
+          ? null
+          : () => context.push('/teacher/classes/$classId'),
+      child: Row(
         children: [
-          Icon(
-            Icons.class_outlined,
-            size: 64,
-            color: AppColors.textSecondary.withValues(alpha: 0.5),
-          ),
-          const SizedBox(height: 16),
-          const Text(
-            'No classes assigned',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textSecondary,
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              color: palette.tealTint,
+              borderRadius: BorderRadius.circular(13),
             ),
+            child: Icon(
+              Icons.class_rounded,
+              color: palette.primaryAction,
+              size: 24,
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TeacherTypography.cardHeading.copyWith(
+                    fontSize: 16,
+                    color: palette.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    if (academicYear.isNotEmpty)
+                      TeacherStatusBadge(
+                        label: academicYear,
+                        foreground: palette.info,
+                        background: palette.blueTint,
+                        compact: true,
+                      ),
+                    if (semester > 0)
+                      TeacherStatusBadge(
+                        label: 'Sem $semester',
+                        foreground: palette.primaryAction,
+                        background: palette.tealTint,
+                        compact: true,
+                      ),
+                    if (dept.isNotEmpty)
+                      TeacherStatusBadge(
+                        label: dept,
+                        foreground: palette.neutralAccent,
+                        background: palette.neutralTint,
+                        compact: true,
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Icon(
+            Icons.chevron_right_rounded,
+            color: palette.textSecondary,
           ),
         ],
       ),

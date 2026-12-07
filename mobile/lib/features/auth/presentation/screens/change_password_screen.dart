@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/student_theme.dart';
+import '../../../../core/theme/teacher_theme.dart';
 import '../../../../core/widgets/auth_header.dart';
-import '../../../../core/widgets/background_orbs.dart';
 import '../providers/auth_provider.dart';
 import '../widgets/password_requirements_widget.dart';
 
@@ -60,10 +60,31 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
         authState.status == AuthStatus.loading;
     final isRedirecting = authState.redirecting;
 
+    final studentPalette = Theme.of(context).extension<StudentPalette>();
+    final teacherPalette = Theme.of(context).extension<TeacherPalette>();
+    final isDark =
+        studentPalette?.dark ?? teacherPalette?.dark ?? false;
+    final bgColor =
+        studentPalette?.background ??
+        teacherPalette?.background ??
+        AppColors.background;
+    final textPrimary =
+        studentPalette?.textPrimary ??
+        teacherPalette?.textPrimary ??
+        AppColors.textPrimary;
+    final textSecondary =
+        studentPalette?.textSecondary ??
+        teacherPalette?.textSecondary ??
+        AppColors.textSecondary;
+    final buttonColor =
+        studentPalette?.button ??
+        teacherPalette?.primaryAction ??
+        AppColors.primary;
+    final errorColor =
+        studentPalette?.error ?? teacherPalette?.error ?? AppColors.error;
+
     return Scaffold(
-      backgroundColor:
-          (Theme.of(context).extension<StudentPalette>()?.background ??
-          AppColors.background),
+      backgroundColor: bgColor,
       extendBodyBehindAppBar: true,
       appBar: AuthHeader(
         onBack: isBusy
@@ -77,16 +98,14 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
       ),
       body: Stack(
         children: [
-          if (Theme.of(context).extension<StudentPalette>() == null)
-            const BackgroundOrbs()
-          else
-            Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: Theme.of(context).extension<StudentPalette>()!.canvas,
-                ),
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: studentPalette?.canvas ??
+                    teacherPalette?.canvasGradient,
               ),
             ),
+          ),
           SafeArea(
             child: Center(
               child: ConstrainedBox(
@@ -100,10 +119,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
                       children: [
                         Center(
                           child: Image.asset(
-                            Theme.of(
-                                      context,
-                                    ).extension<StudentPalette>()?.dark ==
-                                    true
+                            isDark
                                 ? 'assets/images/logo.png'
                                 : 'assets/images/logo2.png',
                             height: 60,
@@ -115,13 +131,9 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
                         Text(
                           'Create a New Password',
                           style: TextStyle(
-                            color:
-                                (Theme.of(
-                                  context,
-                                ).extension<StudentPalette>()?.textPrimary ??
-                                AppColors.textPrimary),
-                            fontSize: 28,
-                            fontWeight: FontWeight.w800,
+                            color: textPrimary,
+                            fontSize: 26,
+                            fontWeight: FontWeight.w700,
                             letterSpacing: -0.5,
                           ),
                         ),
@@ -131,12 +143,8 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
                               ? 'Enter your current password and choose a new one.'
                               : 'Change your temporary password before continuing.',
                           style: TextStyle(
-                            color:
-                                (Theme.of(
-                                  context,
-                                ).extension<StudentPalette>()?.textSecondary ??
-                                AppColors.textSecondary),
-                            fontSize: 15,
+                            color: textSecondary,
+                            fontSize: 14,
                             height: 1.45,
                           ),
                         ),
@@ -257,27 +265,24 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
                           password: _newPasswordController.text,
                         ),
                         if (_errorMessage != null)
-                          _ErrorBox(message: _errorMessage!),
+                          _ErrorBox(
+                            message: _errorMessage!,
+                            errorColor: errorColor,
+                          ),
                         const SizedBox(height: 26),
                         ElevatedButton(
                           onPressed: isBusy
                               ? null
                               : () => _handleSubmit(isBusy),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor:
-                                (Theme.of(
-                                  context,
-                                ).extension<StudentPalette>()?.button ??
-                                AppColors.primary),
-                            disabledBackgroundColor:
-                                (Theme.of(
-                                          context,
-                                        ).extension<StudentPalette>()?.button ??
-                                        AppColors.primary)
-                                    .withValues(alpha: 0.6),
-                            minimumSize: const Size(double.infinity, 54),
+                            backgroundColor: buttonColor,
+                            foregroundColor: Colors.white,
+                            disabledBackgroundColor: buttonColor.withValues(
+                              alpha: 0.6,
+                            ),
+                            minimumSize: const Size(double.infinity, 52),
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
+                              borderRadius: BorderRadius.circular(14),
                             ),
                           ),
                           child: isBusy
@@ -399,9 +404,10 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
 }
 
 class _ErrorBox extends StatelessWidget {
-  const _ErrorBox({required this.message});
+  const _ErrorBox({required this.message, required this.errorColor});
 
   final String message;
+  final Color errorColor;
 
   @override
   Widget build(BuildContext context) {
@@ -410,35 +416,19 @@ class _ErrorBox extends StatelessWidget {
       margin: const EdgeInsets.only(top: 16),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color:
-            (Theme.of(context).extension<StudentPalette>()?.error ??
-                    AppColors.error)
-                .withValues(alpha: 0.08),
+        color: errorColor.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color:
-              (Theme.of(context).extension<StudentPalette>()?.error ??
-                      AppColors.error)
-                  .withValues(alpha: 0.25),
-        ),
+        border: Border.all(color: errorColor.withValues(alpha: 0.25)),
       ),
       child: Row(
         children: [
-          Icon(
-            Icons.error_outline_rounded,
-            color:
-                (Theme.of(context).extension<StudentPalette>()?.error ??
-                AppColors.error),
-            size: 20,
-          ),
+          Icon(Icons.error_outline_rounded, color: errorColor, size: 20),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               message,
               style: TextStyle(
-                color:
-                    (Theme.of(context).extension<StudentPalette>()?.error ??
-                    AppColors.error),
+                color: errorColor,
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
               ),

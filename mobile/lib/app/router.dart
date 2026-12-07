@@ -13,12 +13,17 @@ import '../features/teacher/attendance/screens/teacher_attendance_screen.dart';
 import '../features/teacher/attendance/screens/create_attendance_session_screen.dart';
 import '../features/teacher/attendance/screens/active_attendance_screen.dart';
 import '../features/teacher/attendance/screens/attendance_history_screen.dart';
+import '../features/teacher/attendance/screens/attendance_session_details_screen.dart';
 import '../features/teacher/timetable/screens/teacher_timetable_screen.dart';
 import '../features/teacher/study_materials/screens/teacher_materials_screen.dart';
 import '../features/teacher/study_materials/screens/upload_material_screen.dart';
 import '../features/teacher/notifications/screens/teacher_notifications_screen.dart';
 import '../features/teacher/profile/screens/teacher_profile_screen.dart';
 import '../features/teacher/profile/screens/edit_teacher_profile_screen.dart';
+import '../features/teacher/profile/screens/teacher_settings_screen.dart';
+import '../features/teacher/profile/screens/teacher_help_screen.dart';
+import '../features/teacher/students/screens/student_directory_screen.dart';
+import '../features/teacher/students/screens/student_details_screen.dart';
 import '../features/student/device/screens/device_information_screen.dart';
 import '../features/student/device/screens/student_device_setup_screen.dart';
 import '../features/student/notifications/screens/notifications_screen.dart';
@@ -121,6 +126,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const TeacherDashboardScreen(),
         routes: [
           GoRoute(
+            path: 'students',
+            builder: (context, state) => const StudentDirectoryScreen(),
+          ),
+          GoRoute(
             path: 'classes',
             builder: (context, state) => const TeacherClassesScreen(),
             routes: [
@@ -131,6 +140,13 @@ final routerProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: 'students',
                     builder: (context, state) => const ClassStudentsScreen(),
+                    routes: [
+                      GoRoute(
+                        path: ':studentId',
+                        builder: (context, state) =>
+                            const StudentDetailsScreen(),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -156,14 +172,14 @@ final routerProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: 'sessions/:sessionId',
                     builder: (context, state) =>
-                        const ActiveAttendanceScreen(fromHistory: true),
+                        const AttendanceSessionDetailsScreen(),
                   ),
                 ],
               ),
               GoRoute(
                 path: 'sessions/:sessionId',
                 builder: (context, state) =>
-                    const ActiveAttendanceScreen(fromHistory: true),
+                    const AttendanceSessionDetailsScreen(),
               ),
             ],
           ),
@@ -178,6 +194,12 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: 'upload',
                 builder: (context, state) => const UploadMaterialScreen(),
+              ),
+              GoRoute(
+                path: 'edit/:materialId',
+                builder: (context, state) => UploadMaterialScreen(
+                  materialId: state.pathParameters['materialId'],
+                ),
               ),
             ],
           ),
@@ -194,6 +216,21 @@ final routerProvider = Provider<GoRouter>((ref) {
                 builder: (context, state) => const EditTeacherProfileScreen(),
               ),
             ],
+          ),
+          GoRoute(
+            path: 'settings',
+            builder: (context, state) => const TeacherSettingsScreen(),
+            routes: [
+              GoRoute(
+                path: 'password',
+                builder: (context, state) =>
+                    const ChangePasswordScreen(fromSettings: true),
+              ),
+            ],
+          ),
+          GoRoute(
+            path: 'help',
+            builder: (context, state) => const TeacherHelpScreen(),
           ),
         ],
       ),

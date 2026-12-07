@@ -1,21 +1,28 @@
 package com.blumark.blumark
 
+import android.app.Activity
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
 import android.content.Intent
+import android.net.Uri
+import android.provider.OpenableColumns
 import android.provider.Settings
 import android.location.LocationManager
 import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Log
+import android.webkit.MimeTypeMap
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import com.blumark.blumark.ble.BleLifecycleManager
+import java.io.File
+import java.io.FileOutputStream
 
 class MainActivity : FlutterActivity() {
     private lateinit var bleManager: BleLifecycleManager
+    private var pendingFilePickerResult: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -97,6 +104,40 @@ class MainActivity : FlutterActivity() {
                 result.notImplemented()
             }
         }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, FILES_CHANNEL).setMethodCallHandler { call, result ->
+            if (call.method == "pickStudyMaterial") {
+                if (pendingFilePickerResult != null) {
+                    result.error("PICKER_ACTIVE", "A file picker request is already in progress.", null)
+                    return@setMethodCallHandler
+                }
+                pendingFilePickerResult = result
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "*/*"
+                    putExtra(
+                        Intent.EXTRA_MIME_TYPES,
+                        arrayOf(
+                            "application/pdf",
+                            "application/msword",
+                            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                            "application/vnd.ms-powerpoint",
+                            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                            "image/jpeg",
+                            "image/png",
+                        ),
+                    )
+                }
+                try {
+                    startActivityForResult(intent, PICK_MATERIAL_REQUEST_CODE)
+                } catch (e: Exception) {
+                    pendingFilePickerResult = null
+                    result.error("PICKER_UNAVAILABLE", e.message ?: "Unable to open file picker.", null)
+                }
+            } else {
+                result.notImplemented()
+            }
+        }
     }
 
     override fun onDestroy() {
@@ -147,6 +188,72 @@ class MainActivity : FlutterActivity() {
         )
         if (::bleManager.isInitialized && bleManager.onRequestPermissionsResult(requestCode, grantResults)) return
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == PICK_MATERIAL_REQUEST_CODE) {
+            val callback = pendingFilePickerResult
+            pendingFilePickerResult = null
+            if (callback != null) {
+                if (resultCode != Activity.RESULT_OK || data?.data == null) {
+                    callback.success(null)
+                } else {
+                    try {
+                        callback.success(copyDocumentToCache(data.data!!))
+                    } catch (e: Exception) {
+                        callback.error("FILE_READ_ERROR", e.message ?: "Could not read the selected file.", null)
+                    }
+                }
+            }
+            return
+        }
+        super.onActivityResult(requestCode, resultCode, data)
+    }
+
+    private fun copyDocumentToCache(uri: Uri): Map<String, Any> {
+        var displayName = "study_material"
+        var reportedSize = -1L
+        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (nameIndex >= 0) {
+                    val value = cursor.getString(nameIndex)
+                    if (!value.isNullOrBlank()) displayName = value
+                }
+                val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
+                if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) {
+                    reportedSize = cursor.getLong(sizeIndex)
+                }
+            }
+        }
+        val safeName = displayName.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val cacheTarget = File(cacheDir, "picked_${System.currentTimeMillis()}_$safeName")
+        var copiedBytes = 0L
+        contentResolver.openInputStream(uri)?.use { input ->
+            FileOutputStream(cacheTarget).use { output ->
+                val buffer = ByteArray(16 * 1024)
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read <= 0) break
+                    output.write(buffer, 0, read)
+                    copiedBytes += read
+                }
+            }
+        } ?: throw IllegalStateException("Unable to open the selected file stream.")
+
+        val resolvedMime = contentResolver.getType(uri)
+            ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(
+                safeName.substringAfterLast('.', "").lowercase()
+            )
+            ?: "application/octet-stream"
+
+        return mapOf(
+            "path" to cacheTarget.absolutePath,
+            "name" to displayName,
+            "size" to (if (reportedSize > 0) reportedSize else copiedBytes),
+            "mimeType" to resolvedMime,
+        )
     }
 
     private fun logMethodCall(call: io.flutter.plugin.common.MethodCall) {
@@ -293,5 +400,7 @@ class MainActivity : FlutterActivity() {
         private const val CHANNEL = "blumark/ble/methods"
         private const val EVENTS = "blumark/ble/events"
         private const val APP_INFO_CHANNEL = "blumark/app/info"
+        private const val FILES_CHANNEL = "blumark/files"
+        private const val PICK_MATERIAL_REQUEST_CODE = 4207
     }
 }

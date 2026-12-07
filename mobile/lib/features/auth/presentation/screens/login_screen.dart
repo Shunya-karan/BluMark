@@ -5,8 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/config/app_role.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/student_theme.dart';
+import '../../../../core/theme/teacher_theme.dart';
 import '../../../../core/widgets/auth_header.dart';
-import '../../../../core/widgets/background_orbs.dart';
 import '../providers/auth_provider.dart';
 import '../../../student/device/screens/student_device_setup_screen.dart';
 
@@ -44,192 +44,271 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final appRole = ref.watch(appRoleProvider);
     final effectiveRole = (widget.role ?? appRole.apiRole).toUpperCase();
     final isRoleTeacher = effectiveRole == 'TEACHER';
-    final studentPalette = isRoleTeacher ? null : StudentPalette.of(context);
-    final accentColor = isRoleTeacher ? AppColors.teal : studentPalette!.button;
+
+    final studentPalette =
+        isRoleTeacher ? null : StudentPalette.of(context);
+    final teacherPalette =
+        isRoleTeacher ? TeacherPalette.of(context) : null;
+
+    final isDark =
+        studentPalette?.dark ?? teacherPalette?.dark ?? false;
+    final bgColor =
+        studentPalette?.background ??
+        teacherPalette?.background ??
+        AppColors.background;
+    final textPrimary =
+        studentPalette?.textPrimary ??
+        teacherPalette?.textPrimary ??
+        AppColors.textPrimary;
+    final textSecondary =
+        studentPalette?.textSecondary ??
+        teacherPalette?.textSecondary ??
+        AppColors.textSecondary;
+    final accentColor =
+        studentPalette?.button ??
+        teacherPalette?.primaryAction ??
+        AppColors.teal;
 
     final isBusy = _isSubmitting || authState.status == AuthStatus.loading;
-
     final errorMessage = _localErrorMessage ?? authState.message;
 
     return Scaffold(
-      backgroundColor: studentPalette?.background ?? AppColors.background,
+      backgroundColor: bgColor,
       extendBodyBehindAppBar: true,
       appBar: AuthHeader(showLogo: false, isLoading: isBusy),
       body: Stack(
         children: [
-          if (studentPalette == null)
-            const BackgroundOrbs()
-          else
-            Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(gradient: studentPalette.canvas),
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: studentPalette?.canvas ??
+                    teacherPalette!.canvasGradient,
               ),
             ),
+          ),
           SafeArea(
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 500),
                 child: SingleChildScrollView(
-                  padding: pageInsets(context),
+                  padding: EdgeInsets.fromLTRB(
+                    isCompactPhone(context) ? 16 : 24,
+                    isCompactPhone(context) ? 12 : 20,
+                    isCompactPhone(context) ? 16 : 24,
+                    MediaQuery.viewInsetsOf(context).bottom + 24,
+                  ),
                   child: Form(
                     key: _formKey,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Center(
-                          child: Image.asset(
-                            studentPalette?.dark == true
-                                ? 'assets/images/logo.png'
-                                : 'assets/images/logo2.png',
-                            height: 60,
-                            fit: BoxFit.contain,
-                            filterQuality: FilterQuality.high,
+                        if (isRoleTeacher) ...[
+                          _TeacherLoginBanner(palette: teacherPalette!),
+                          const SizedBox(height: 24),
+                        ] else ...[
+                          Center(
+                            child: Image.asset(
+                              isDark
+                                  ? 'assets/images/logo.png'
+                                  : 'assets/images/logo2.png',
+                              height: 60,
+                              fit: BoxFit.contain,
+                              filterQuality: FilterQuality.high,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 24),
+                          const SizedBox(height: 24),
+                        ],
                         Text(
-                          'Welcome back',
+                          isRoleTeacher
+                              ? 'Faculty Sign In'
+                              : 'Welcome back',
                           style: TextStyle(
-                            color:
-                                studentPalette?.textPrimary ??
-                                AppColors.textPrimary,
-                            fontSize: isCompactPhone(context) ? 24 : 28,
-                            fontWeight: FontWeight.w800,
+                            color: textPrimary,
+                            fontSize: isCompactPhone(context) ? 24 : 26,
+                            fontWeight: FontWeight.w700,
                             letterSpacing: -0.5,
                           ),
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          'Sign in to continue to your ${isRoleTeacher ? 'BluMark Teacher' : 'BluMark Student'} account.',
+                          isRoleTeacher
+                              ? 'Sign in with your institution-issued faculty credentials to manage classes and live Bluetooth attendance.'
+                              : 'Sign in to continue to your BluMark Student account.',
                           style: TextStyle(
-                            color:
-                                studentPalette?.textSecondary ??
-                                AppColors.textSecondary,
-                            fontSize: 15,
+                            color: textSecondary,
+                            fontSize: 14,
                             height: 1.45,
                           ),
                         ),
-                        const SizedBox(height: 18),
-                        _RolePill(
-                          role: effectiveRole,
-                          accentColor: accentColor,
-                        ),
-                        const SizedBox(height: 26),
-                        TextFormField(
-                          controller: _emailController,
-                          keyboardType: TextInputType.emailAddress,
-                          textInputAction: TextInputAction.next,
-                          enabled: !isBusy,
-                          decoration: const InputDecoration(
-                            labelText: 'Email address',
-                            hintText: 'name@institution.edu',
-                            prefixIcon: Icon(Icons.mail_outline_rounded),
+                        if (!isRoleTeacher) ...[
+                          const SizedBox(height: 18),
+                          _RolePill(
+                            role: effectiveRole,
+                            accentColor: accentColor,
                           ),
-                          validator: (value) {
-                            final trimmed = value?.trim() ?? '';
-                            if (trimmed.isEmpty) {
-                              return 'Enter your email address';
-                            }
-                            if (!RegExp(
-                              r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
-                            ).hasMatch(trimmed)) {
-                              return 'Enter a valid email address';
-                            }
-                            return null;
-                          },
+                        ],
+                        const SizedBox(height: 22),
+                        Container(
+                          padding: isRoleTeacher
+                              ? const EdgeInsets.all(18)
+                              : EdgeInsets.zero,
+                          decoration: isRoleTeacher
+                              ? BoxDecoration(
+                                  color: teacherPalette!.surface,
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: teacherPalette.border,
+                                  ),
+                                  boxShadow: teacherPalette.cardShadow,
+                                )
+                              : null,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              TextFormField(
+                                controller: _emailController,
+                                keyboardType: TextInputType.emailAddress,
+                                textInputAction: TextInputAction.next,
+                                enabled: !isBusy,
+                                decoration: const InputDecoration(
+                                  labelText: 'Email address',
+                                  hintText: 'name@institution.edu',
+                                  prefixIcon: Icon(Icons.mail_outline_rounded),
+                                ),
+                                validator: (value) {
+                                  final trimmed = value?.trim() ?? '';
+                                  if (trimmed.isEmpty) {
+                                    return 'Enter your email address';
+                                  }
+                                  if (!RegExp(
+                                    r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
+                                  ).hasMatch(trimmed)) {
+                                    return 'Enter a valid email address';
+                                  }
+                                  return null;
+                                },
+                              ),
+                              const SizedBox(height: 16),
+                              TextFormField(
+                                controller: _passwordController,
+                                obscureText: _obscurePassword,
+                                textInputAction: TextInputAction.done,
+                                enabled: !isBusy,
+                                onFieldSubmitted: (_) => _handleLogin(isBusy),
+                                decoration: InputDecoration(
+                                  labelText: 'Password',
+                                  prefixIcon: const Icon(
+                                    Icons.lock_outline_rounded,
+                                  ),
+                                  suffixIcon: IconButton(
+                                    tooltip: _obscurePassword
+                                        ? 'Show password'
+                                        : 'Hide password',
+                                    onPressed: () {
+                                      setState(() {
+                                        _obscurePassword = !_obscurePassword;
+                                      });
+                                    },
+                                    icon: Icon(
+                                      _obscurePassword
+                                          ? Icons.visibility_outlined
+                                          : Icons.visibility_off_outlined,
+                                    ),
+                                  ),
+                                ),
+                                validator: (value) {
+                                  if (value == null || value.isEmpty) {
+                                    return 'Enter your password';
+                                  }
+                                  return null;
+                                },
+                              ),
+                              if (errorMessage != null)
+                                _ErrorMessageBox(
+                                  message: errorMessage,
+                                  errorColor:
+                                      studentPalette?.error ??
+                                      teacherPalette?.error ??
+                                      AppColors.error,
+                                ),
+                              const SizedBox(height: 10),
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: TextButton(
+                                  onPressed: isBusy
+                                      ? null
+                                      : () => context.go('/forgot'),
+                                  child: const Text(
+                                    'Forgot password?',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              ElevatedButton(
+                                onPressed: isBusy
+                                    ? null
+                                    : () => _handleLogin(isBusy),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: accentColor,
+                                  foregroundColor: Colors.white,
+                                  disabledBackgroundColor: accentColor
+                                      .withValues(alpha: 0.6),
+                                  minimumSize: const Size(double.infinity, 52),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                ),
+                                child: isBusy
+                                    ? const Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          SizedBox(
+                                            height: 20,
+                                            width: 20,
+                                            child: CircularProgressIndicator(
+                                              color: AppColors.white,
+                                              strokeWidth: 2.5,
+                                            ),
+                                          ),
+                                          SizedBox(width: 12),
+                                          Text(
+                                            'Signing in…',
+                                            style: TextStyle(
+                                              color: AppColors.white,
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ],
+                                      )
+                                    : const Text(
+                                        'Sign In',
+                                        style: TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                              ),
+                            ],
+                          ),
                         ),
-                        const SizedBox(height: 16),
-                        TextFormField(
-                          controller: _passwordController,
-                          obscureText: _obscurePassword,
-                          textInputAction: TextInputAction.done,
-                          enabled: !isBusy,
-                          onFieldSubmitted: (_) => _handleLogin(isBusy),
-                          decoration: InputDecoration(
-                            labelText: 'Password',
-                            prefixIcon: const Icon(Icons.lock_outline_rounded),
-                            suffixIcon: IconButton(
-                              tooltip: _obscurePassword
-                                  ? 'Show password'
-                                  : 'Hide password',
-                              onPressed: () {
-                                setState(() {
-                                  _obscurePassword = !_obscurePassword;
-                                });
-                              },
-                              icon: Icon(
-                                _obscurePassword
-                                    ? Icons.visibility_outlined
-                                    : Icons.visibility_off_outlined,
+                        if (isRoleTeacher) ...[
+                          const SizedBox(height: 16),
+                          Center(
+                            child: Text(
+                              'Accounts are provisioned by your institution administrator.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: textSecondary,
+                                fontSize: 12.5,
                               ),
                             ),
                           ),
-                          validator: (value) {
-                            if (value == null || value.isEmpty) {
-                              return 'Enter your password';
-                            }
-                            return null;
-                          },
-                        ),
-                        if (errorMessage != null)
-                          _ErrorMessageBox(message: errorMessage),
-                        const SizedBox(height: 12),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: TextButton(
-                            onPressed: isBusy
-                                ? null
-                                : () => context.go('/forgot'),
-                            child: const Text(
-                              'Forgot password?',
-                              style: TextStyle(fontWeight: FontWeight.w600),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        ElevatedButton(
-                          onPressed: isBusy ? null : () => _handleLogin(isBusy),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: accentColor,
-                            disabledBackgroundColor: accentColor.withValues(
-                              alpha: 0.6,
-                            ),
-                            minimumSize: const Size(double.infinity, 54),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                          ),
-                          child: isBusy
-                              ? Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    const SizedBox(
-                                      height: 20,
-                                      width: 20,
-                                      child: CircularProgressIndicator(
-                                        color: AppColors.white,
-                                        strokeWidth: 2.5,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    const Text(
-                                      'Sign In',
-                                      style: TextStyle(
-                                        color: AppColors.white,
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ],
-                                )
-                              : const Text(
-                                  'Sign In',
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                        ),
+                        ],
                       ],
                     ),
                   ),
@@ -307,6 +386,77 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 }
 
+class _TeacherLoginBanner extends StatelessWidget {
+  const _TeacherLoginBanner({required this.palette});
+  final TeacherPalette palette;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        gradient: palette.primaryGradient,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Image.asset(
+              'assets/images/logo.png',
+              height: 40,
+              width: 40,
+              fit: BoxFit.contain,
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'BluMark',
+                  style: TextStyle(
+                    fontFamily: teacherFontFamily,
+                    color: Colors.white,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.3,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.18),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: const Text(
+                    'Teacher Portal',
+                    style: TextStyle(
+                      fontFamily: teacherFontFamily,
+                      color: Colors.white,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _RolePill extends StatelessWidget {
   const _RolePill({required this.role, required this.accentColor});
 
@@ -347,9 +497,10 @@ class _RolePill extends StatelessWidget {
 }
 
 class _ErrorMessageBox extends StatelessWidget {
-  const _ErrorMessageBox({required this.message});
+  const _ErrorMessageBox({required this.message, required this.errorColor});
 
   final String message;
+  final Color errorColor;
 
   @override
   Widget build(BuildContext context) {
@@ -358,23 +509,19 @@ class _ErrorMessageBox extends StatelessWidget {
       margin: const EdgeInsets.only(top: 16),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.error.withValues(alpha: 0.08),
+        color: errorColor.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.error.withValues(alpha: 0.25)),
+        border: Border.all(color: errorColor.withValues(alpha: 0.25)),
       ),
       child: Row(
         children: [
-          const Icon(
-            Icons.error_outline_rounded,
-            color: AppColors.error,
-            size: 20,
-          ),
+          Icon(Icons.error_outline_rounded, color: errorColor, size: 20),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               message,
-              style: const TextStyle(
-                color: AppColors.error,
+              style: TextStyle(
+                color: errorColor,
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
               ),

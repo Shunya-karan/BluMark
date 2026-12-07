@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/student_theme.dart';
+import '../theme/teacher_theme.dart';
 
 class AuthHeader extends StatelessWidget implements PreferredSizeWidget {
   const AuthHeader({
@@ -24,9 +25,17 @@ class AuthHeader extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     final studentPalette = Theme.of(context).extension<StudentPalette>();
+    final teacherPalette = Theme.of(context).extension<TeacherPalette>();
+    final isDark =
+        studentPalette?.dark ?? teacherPalette?.dark ?? false;
     final foregroundColor =
-        studentPalette?.textPrimary ?? AppColors.textPrimary;
-    final spinnerColor = studentPalette?.teal ?? AppColors.primary;
+        studentPalette?.textPrimary ??
+        teacherPalette?.textPrimary ??
+        AppColors.textPrimary;
+    final spinnerColor =
+        studentPalette?.teal ??
+        teacherPalette?.primaryAction ??
+        AppColors.primary;
 
     return AppBar(
       toolbarHeight: showLogo ? 80.0 : kToolbarHeight,
@@ -38,9 +47,7 @@ class AuthHeader extends StatelessWidget implements PreferredSizeWidget {
       automaticallyImplyLeading: false,
       title: showLogo
           ? Image.asset(
-              studentPalette?.dark == true
-                  ? 'assets/images/logo.png'
-                  : 'assets/images/logo2.png',
+              isDark ? 'assets/images/logo.png' : 'assets/images/logo2.png',
               height: logoHeight,
               fit: BoxFit.contain,
               filterQuality: FilterQuality.high,

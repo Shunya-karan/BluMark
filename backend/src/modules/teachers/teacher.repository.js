@@ -2318,3 +2318,46 @@ export function deleteTeacherStudyMaterial(materialId) {
     },
   });
 }
+export function markTeacherNotificationRead(institutionId, recipientId, id) {
+  return prisma.notification.updateMany({ where: { institutionId, recipientId, id, readAt: null }, data: { readAt: new Date() } });
+}
+export function findTeacherNotification(institutionId, recipientId, id) {
+  return prisma.notification.findFirst({ where: { institutionId, recipientId, id }, select: { id: true } });
+}
+export function markAllTeacherNotificationsRead(institutionId, recipientId) {
+  return prisma.notification.updateMany({ where: { institutionId, recipientId, readAt: null }, data: { readAt: new Date() } });
+}
+export async function findTeacherStudentAttendance({ teacherId, institutionId, classId, studentId, enrolledAt }) {
+  const sessions = await prisma.attendanceSession.findMany({
+    where: {
+      institutionId, status: { in: ["COMPLETED", "EXPIRED"] },
+      classSubject: { institutionId, classId, teacherId },
+      OR: [
+        { rosterCaptured: true, roster: { some: { institutionId, studentId } } },
+        { rosterCaptured: false, startsAt: { gte: enrolledAt } },
+      ],
+    },
+    select: {
+      classSubject: { select: { subject: { select: { id: true, name: true, code: true } } } },
+      records: { where: { institutionId, studentId }, select: { status: true } },
+    },
+  });
+  const subjects = new Map();
+  for (const session of sessions) {
+    const subject = session.classSubject.subject;
+    const summary = subjects.get(subject.id) ?? { subject, totalSessions: 0, attendedSessions: 0, absentSessions: 0 };
+    summary.totalSessions++;
+    if (["PRESENT", "LATE", "EXCUSED"].includes(session.records[0]?.status)) summary.attendedSessions++;
+    else summary.absentSessions++;
+    subjects.set(subject.id, summary);
+  }
+  const totalSessions = sessions.length;
+  const attendedSessions = [...subjects.values()].reduce((sum, item) => sum + item.attendedSessions, 0);
+  return {
+    totalSessions, attendedSessions, absentSessions: totalSessions - attendedSessions,
+    attendancePercentage: totalSessions ? Number((100 * attendedSessions / totalSessions).toFixed(2)) : null,
+    subjects: [...subjects.values()].map(item => ({
+      ...item, attendancePercentage: Number((100 * item.attendedSessions / item.totalSessions).toFixed(2)),
+    })),
+  };
+}

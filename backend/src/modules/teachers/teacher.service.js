@@ -297,6 +297,9 @@ export async function getClassStudentById(
     enrollmentId: enrollment.id,
     enrolledAt: enrollment.enrolledAt,
     student: enrollment.student,
+    attendance: await repository.findTeacherStudentAttendance({
+      teacherId, institutionId, classId, studentId, enrolledAt: enrollment.enrolledAt,
+    }),
   };
 }
 
@@ -1249,3 +1252,15 @@ export async function getTeacherStudyMaterialDownloadUrl(user, materialId) {
 }
 
 export { listNotificationInbox as getNotifications } from "../../repositories/notificationInbox.repository.js";
+
+export async function readNotification(user, notificationId) {
+  const result = await repository.markTeacherNotificationRead(user.institutionId, user.id, notificationId);
+  if (!result.count && !(await repository.findTeacherNotification(user.institutionId, user.id, notificationId))) {
+    throw new AppError("Notification not found", 404);
+  }
+  return { markedRead: true };
+}
+export async function readAllNotifications(user) {
+  const result = await repository.markAllTeacherNotificationsRead(user.institutionId, user.id);
+  return { markedRead: result.count };
+}

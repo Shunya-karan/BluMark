@@ -1,9 +1,10 @@
-import 'package:blumark/core/widgets/phone_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../core/theme/app_colors.dart';
-import '../../providers/teacher_providers.dart';
+import '../../../../core/theme/teacher_theme.dart';
+import '../../../../core/widgets/phone_layout.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../presentation/widgets/teacher_ui.dart';
+import '../../providers/teacher_providers.dart';
 
 class EditTeacherProfileScreen extends ConsumerStatefulWidget {
   const EditTeacherProfileScreen({super.key});
@@ -16,33 +17,10 @@ class EditTeacherProfileScreen extends ConsumerStatefulWidget {
 class _EditTeacherProfileScreenState
     extends ConsumerState<EditTeacherProfileScreen> {
   final _formKey = GlobalKey<FormState>();
-  late TextEditingController _nameController;
-  late TextEditingController _phoneController;
+  final _nameController = TextEditingController();
+  final _phoneController = TextEditingController();
+  bool _prefilled = false;
   bool _isLoading = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _nameController = TextEditingController();
-    _phoneController = TextEditingController();
-
-    // Pre-fill initial data
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final user = ref.read(authProvider).user;
-      final profileAsync = ref.read(teacherProfileProvider);
-
-      profileAsync.whenData((data) {
-        final profile = data['profile'] is Map<String, dynamic>
-            ? data['profile'] as Map<String, dynamic>
-            : data;
-
-        _nameController.text =
-            profile['fullName'] as String? ?? user?.fullName ?? '';
-        _phoneController.text = profile['phone'] as String? ?? '';
-        setState(() {});
-      });
-    });
-  }
 
   @override
   void dispose() {
@@ -52,154 +30,187 @@ class _EditTeacherProfileScreenState
   }
 
   Future<void> _saveProfile() async {
-    if (!_formKey.currentState!.validate() || _isLoading) return;
-
+    if (!(_formKey.currentState?.validate() ?? false) || _isLoading) return;
     setState(() => _isLoading = true);
 
     try {
-      final repository = ref.read(teacherRepositoryProvider);
-      await repository.updateProfile(
-        fullName: _nameController.text.trim(),
-        phone: _phoneController.text.trim().isNotEmpty
-            ? _phoneController.text.trim()
-            : null,
-      );
+      await ref.read(teacherRepositoryProvider).updateProfile(
+            fullName: _nameController.text.trim(),
+            phone: _phoneController.text.trim().isNotEmpty
+                ? _phoneController.text.trim()
+                : null,
+          );
 
-      // Refresh profile data across the app
       ref.invalidate(teacherProfileProvider);
+      ref.invalidate(teacherDashboardProvider);
 
-      if (mounted) {
-        Navigator.of(context).pop();
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Profile updated successfully')),
-        );
-      }
+      if (!mounted) return;
+      showTeacherSnackBar(
+        context,
+        message: 'Profile updated successfully',
+        isSuccess: true,
+      );
+      Navigator.of(context).pop();
     } catch (e) {
       if (mounted) {
-        final msg = e.toString().replaceFirst('ApiException: ', '');
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(msg), backgroundColor: AppColors.error),
+        showTeacherSnackBar(
+          context,
+          message: teacherFriendlyError(e, 'Could not update profile.'),
+          isError: true,
         );
       }
     } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final palette = TeacherPalette.of(context);
     final profileAsync = ref.watch(teacherProfileProvider);
     final user = ref.watch(authProvider).user;
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: const Text(
-          'Edit Profile',
-          style: TextStyle(fontWeight: FontWeight.w700),
-        ),
-      ),
+    return TeacherSubpageScaffold(
+      title: 'Edit Profile',
+      subtitle: 'Update your personal contact details',
       body: profileAsync.when(
         data: (data) {
-          final profile = data['profile'] is Map<String, dynamic>
-              ? data['profile'] as Map<String, dynamic>
+          final profile = data['profile'] is Map
+              ? teacherMap(data['profile'])
               : data;
-          final teacherDetails = profile['teacherDetails'] as Map?;
+          final teacherDetails = teacherMap(profile['teacherDetails']);
+          final institution = teacherMap(profile['institution']);
 
-          final String employeeId =
-              profile['employeeId'] as String? ??
-              teacherDetails?['employeeId'] as String? ??
-              'N/A';
+          if (!_prefilled) {
+            _prefilled = true;
+            _nameController.text = teacherString(
+              profile['fullName'],
+              user?.fullName ?? '',
+            );
+            _phoneController.text = teacherString(profile['phone']);
+          }
 
+          final employeeId = teacherString(
+            profile['employeeId'],
+            teacherString(teacherDetails['employeeId'], 'Not assigned'),
+          );
           final deptObj =
-              profile['department'] ?? teacherDetails?['department'];
-          final String departmentName = deptObj is Map
-              ? (deptObj['name'] as String? ?? 'Department')
-              : (deptObj is String ? deptObj : 'Department');
+              profile['department'] ?? teacherDetails['department'];
+          final departmentName = teacherDisplayName(
+            deptObj is Map
+                ? teacherString(deptObj['name'], 'Department')
+                : teacherString(deptObj, 'Department'),
+          );
+          final email = teacherString(
+            profile['email'],
+            user?.email ?? 'Not provided',
+          );
+          final instName = teacherDisplayName(
+            teacherString(institution['name']),
+          );
 
-          final email = profile['email'] as String? ?? user?.email ?? 'N/A';
-
-          return SingleChildScrollView(
-            padding: pageInsets(context),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Personal Information',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: _nameController,
-                    enabled: !_isLoading,
-                    decoration: const InputDecoration(
-                      labelText: 'Full Name',
-                      prefixIcon: Icon(Icons.person_outline_rounded),
-                    ),
-                    validator: (val) {
-                      if (val == null || val.trim().isEmpty) {
-                        return 'Full name cannot be empty';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: _phoneController,
-                    enabled: !_isLoading,
-                    keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(
-                      labelText: 'Phone Number',
-                      prefixIcon: Icon(Icons.phone_outlined),
-                      hintText: '+1234567890',
-                    ),
-                  ),
-                  const SizedBox(height: 32),
-                  const Text(
-                    'Read-Only Academic Information',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  _ReadOnlyField(
-                    label: 'Email Address',
-                    value: email,
-                    icon: Icons.email_outlined,
-                  ),
-                  const SizedBox(height: 12),
-                  _ReadOnlyField(
-                    label: 'Employee ID',
-                    value: employeeId,
-                    icon: Icons.badge_outlined,
-                  ),
-                  const SizedBox(height: 12),
-                  _ReadOnlyField(
-                    label: 'Department',
-                    value: departmentName,
-                    icon: Icons.domain_outlined,
-                  ),
-                  const SizedBox(height: 48),
-                  ElevatedButton(
-                    onPressed: _isLoading ? null : _saveProfile,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
-                      minimumSize: const Size(double.infinity, 54),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
+          return Form(
+            key: _formKey,
+            child: ListView(
+              padding: EdgeInsets.fromLTRB(
+                isCompactPhone(context) ? 14 : 18,
+                12,
+                isCompactPhone(context) ? 14 : 18,
+                32,
+              ),
+              children: [
+                TeacherSurfaceCard(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Personal Details',
+                        style: TeacherTypography.sectionHeading.copyWith(
+                          fontSize: 16,
+                          color: palette.textPrimary,
+                        ),
                       ),
-                    ),
+                      const SizedBox(height: 14),
+                      TextFormField(
+                        controller: _nameController,
+                        enabled: !_isLoading,
+                        decoration: const InputDecoration(
+                          labelText: 'Full Name',
+                          prefixIcon: Icon(Icons.person_outline_rounded),
+                        ),
+                        validator: (val) {
+                          if (val == null || val.trim().isEmpty) {
+                            return 'Full name cannot be empty';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 14),
+                      TextFormField(
+                        controller: _phoneController,
+                        enabled: !_isLoading,
+                        keyboardType: TextInputType.phone,
+                        decoration: const InputDecoration(
+                          labelText: 'Phone Number',
+                          prefixIcon: Icon(Icons.phone_outlined),
+                          hintText: '+91 9876543210',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                TeacherSurfaceCard(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Institution Records (Read-Only)',
+                        style: TeacherTypography.sectionHeading.copyWith(
+                          fontSize: 16,
+                          color: palette.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      _ReadOnlyRow(
+                        label: 'Email address',
+                        value: email,
+                        icon: Icons.email_outlined,
+                        palette: palette,
+                      ),
+                      const SizedBox(height: 10),
+                      _ReadOnlyRow(
+                        label: 'Employee ID',
+                        value: employeeId,
+                        icon: Icons.badge_outlined,
+                        palette: palette,
+                      ),
+                      const SizedBox(height: 10),
+                      _ReadOnlyRow(
+                        label: 'Department',
+                        value: departmentName,
+                        icon: Icons.domain_outlined,
+                        palette: palette,
+                      ),
+                      if (instName.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        _ReadOnlyRow(
+                          label: 'Institution',
+                          value: instName,
+                          icon: Icons.account_balance_outlined,
+                          palette: palette,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 22),
+                SizedBox(
+                  height: 52,
+                  child: FilledButton(
+                    onPressed: _isLoading ? null : _saveProfile,
                     child: _isLoading
                         ? const SizedBox(
                             height: 20,
@@ -209,81 +220,77 @@ class _EditTeacherProfileScreenState
                               strokeWidth: 2.5,
                             ),
                           )
-                        : const Text(
-                            'Save Profile Changes',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
+                        : const Text('Save Profile Changes'),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           );
         },
-        loading: () => const Center(
-          child: CircularProgressIndicator(color: AppColors.primary),
+        loading: () => const TeacherListSkeleton(itemCount: 3),
+        error: (error, _) => Padding(
+          padding: pageInsets(context),
+          child: Center(
+            child: TeacherErrorState(
+              message: teacherFriendlyError(error, 'Failed to load profile.'),
+              onRetry: () => ref.invalidate(teacherProfileProvider),
+            ),
+          ),
         ),
-        error: (error, _) =>
-            Center(child: Text('Failed to load profile: $error')),
       ),
     );
   }
 }
 
-class _ReadOnlyField extends StatelessWidget {
-  const _ReadOnlyField({
+class _ReadOnlyRow extends StatelessWidget {
+  const _ReadOnlyRow({
     required this.label,
     required this.value,
     required this.icon,
+    required this.palette,
   });
 
   final String label;
   final String value;
   final IconData icon;
+  final TeacherPalette palette;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: AppColors.secondarySurface,
+        color: palette.field,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: palette.border),
       ),
       child: Row(
         children: [
-          Icon(icon, color: AppColors.textMuted, size: 20),
-          const SizedBox(width: 14),
+          Icon(icon, color: palette.textMuted, size: 19),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   label,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textMuted,
+                  style: TeacherTypography.supporting.copyWith(
+                    fontSize: 11.5,
+                    color: palette.textMuted,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   value,
-                  style: const TextStyle(
-                    fontSize: 15,
+                  style: TeacherTypography.body.copyWith(
                     fontWeight: FontWeight.w600,
-                    color: AppColors.textSecondary,
+                    color: palette.textSecondary,
                   ),
                 ),
               ],
             ),
           ),
-          const Icon(
-            Icons.lock_outline_rounded,
-            size: 16,
-            color: AppColors.textMuted,
-          ),
+          Icon(Icons.lock_outline_rounded, size: 16, color: palette.textMuted),
         ],
       ),
     );
