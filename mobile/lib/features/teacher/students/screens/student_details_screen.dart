@@ -44,6 +44,7 @@ class StudentDetailsScreen extends ConsumerWidget {
           final enrolledAt = data['enrolledAt'];
           final attendance = teacherMap(data['attendance']);
           final subjects = teacherMaps(attendance['subjects']);
+          final history = teacherMaps(attendance['history']);
 
           final className = teacherDisplayName(
             teacherString(cls['name'], 'Class'),
@@ -113,6 +114,23 @@ class StudentDetailsScreen extends ConsumerWidget {
                           ? 'No completed sessions yet'
                           : "${attendance['attendancePercentage']}% attended · ${attendance['attendedSessions']} of ${attendance['totalSessions']} sessions",
                     ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 6,
+                      children: [
+                        Text(
+                          "Present: ${teacherInt(attendance['presentSessions'])}",
+                        ),
+                        Text(
+                          "Absent: ${teacherInt(attendance['absentSessions'])}",
+                        ),
+                        Text("Late: ${teacherInt(attendance['lateSessions'])}"),
+                        Text(
+                          "Excused: ${teacherInt(attendance['excusedSessions'])}",
+                        ),
+                      ],
+                    ),
                     const SizedBox(height: 4),
                     const Text(
                       'Present, late and excused count as attended. Completed and expired sessions are included.',
@@ -127,6 +145,40 @@ class StudentDetailsScreen extends ConsumerWidget {
                           "${item['attendedSessions']} of ${item['totalSessions']} sessions",
                         ),
                         trailing: Text("${item['attendancePercentage']}%"),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              TeacherSurfaceCard(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Attendance history',
+                      style: TeacherTypography.sectionHeading,
+                    ),
+                    if (history.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 12),
+                        child: Text('No attendance sessions recorded yet.'),
+                      ),
+                    for (final entry in history)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          teacherString(
+                            teacherMap(entry['subject'])['name'],
+                            'Subject',
+                          ),
+                        ),
+                        subtitle: Text(
+                          "${teacherDate(entry['startsAt'])} · ${teacherTime(entry['startsAt'])}",
+                        ),
+                        trailing: Text(
+                          teacherString(entry['status'], 'Unknown'),
+                        ),
                       ),
                   ],
                 ),

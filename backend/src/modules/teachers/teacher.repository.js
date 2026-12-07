@@ -2337,27 +2337,40 @@ export async function findTeacherStudentAttendance({ teacherId, institutionId, c
         { rosterCaptured: false, startsAt: { gte: enrolledAt } },
       ],
     },
+    orderBy: [{ startsAt: "desc" }, { id: "desc" }],
     select: {
+      id: true, startsAt: true, endedAt: true, expiresAt: true,
       classSubject: { select: { subject: { select: { id: true, name: true, code: true } } } },
-      records: { where: { institutionId, studentId }, select: { status: true } },
+      records: { where: { institutionId, studentId }, select: { status: true, method: true, markedAt: true } },
     },
   });
   const subjects = new Map();
-  for (const session of sessions) {
+  const counts = { PRESENT: 0, ABSENT: 0, LATE: 0, EXCUSED: 0 };
+  const history = sessions.map((session) => {
     const subject = session.classSubject.subject;
+    const record = session.records[0];
+    const status = record?.status ?? "ABSENT";
+    counts[status]++;
     const summary = subjects.get(subject.id) ?? { subject, totalSessions: 0, attendedSessions: 0, absentSessions: 0 };
     summary.totalSessions++;
-    if (["PRESENT", "LATE", "EXCUSED"].includes(session.records[0]?.status)) summary.attendedSessions++;
+    if (["PRESENT", "LATE", "EXCUSED"].includes(status)) summary.attendedSessions++;
     else summary.absentSessions++;
     subjects.set(subject.id, summary);
-  }
+    return {
+      sessionId: session.id, subject, startsAt: session.startsAt,
+      endsAt: session.endedAt ?? session.expiresAt, status,
+      method: record?.method ?? null, markedAt: record?.markedAt ?? null,
+    };
+  });
   const totalSessions = sessions.length;
-  const attendedSessions = [...subjects.values()].reduce((sum, item) => sum + item.attendedSessions, 0);
+  const attendedSessions = counts.PRESENT + counts.LATE + counts.EXCUSED;
   return {
-    totalSessions, attendedSessions, absentSessions: totalSessions - attendedSessions,
+    totalSessions, attendedSessions, absentSessions: counts.ABSENT,
+    presentSessions: counts.PRESENT, lateSessions: counts.LATE, excusedSessions: counts.EXCUSED,
     attendancePercentage: totalSessions ? Number((100 * attendedSessions / totalSessions).toFixed(2)) : null,
     subjects: [...subjects.values()].map(item => ({
       ...item, attendancePercentage: Number((100 * item.attendedSessions / item.totalSessions).toFixed(2)),
     })),
+    history,
   };
 }
