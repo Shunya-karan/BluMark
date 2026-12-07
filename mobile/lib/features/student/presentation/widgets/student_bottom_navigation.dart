@@ -79,7 +79,7 @@ class StudentBottomNavigation extends StatelessWidget {
               NavigationDestination(
                 icon: _NearbyNavIcon(active: nearbyActive),
                 selectedIcon: const _NearbyNavIcon(active: true),
-                label: 'Nearby',
+                label: 'Scan',
               ),
               const NavigationDestination(
                 icon: Icon(Icons.calendar_month_outlined),
@@ -108,8 +108,8 @@ class _NearbyNavIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = StudentPalette.of(context);
     return Container(
-      width: 44,
-      height: 32,
+      width: 50,
+      height: 40,
       decoration: BoxDecoration(
         gradient: active ? palette.header : palette.actionGradient,
         borderRadius: BorderRadius.circular(14),
@@ -129,7 +129,7 @@ class _NearbyNavIcon extends StatelessWidget {
       ),
       child: const Icon(
         Icons.bluetooth_searching_rounded,
-        size: 20,
+        size: 30,
         color: Colors.white,
       ),
     );

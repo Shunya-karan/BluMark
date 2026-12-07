@@ -189,22 +189,24 @@ class _DashboardTopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final logoAsset = palette.dark
-        ? 'assets/images/logo.png'
-        : 'assets/images/logo2.png';
-
     return Row(
       children: [
         Container(
           width: 36,
           height: 36,
-          padding: const EdgeInsets.all(5),
+          padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
             color: palette.surface,
             borderRadius: BorderRadius.circular(11),
             border: Border.all(color: palette.border),
           ),
-          child: Image.asset(logoAsset, fit: BoxFit.contain),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(7),
+            child: Image.asset(
+              'assets/images/logo.png',
+              fit: BoxFit.contain,
+            ),
+          ),
         ),
         const SizedBox(width: 10),
         Expanded(

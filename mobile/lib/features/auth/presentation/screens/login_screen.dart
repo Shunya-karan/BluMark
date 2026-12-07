@@ -50,8 +50,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final teacherPalette =
         isRoleTeacher ? TeacherPalette.of(context) : null;
 
-    final isDark =
-        studentPalette?.dark ?? teacherPalette?.dark ?? false;
     final bgColor =
         studentPalette?.background ??
         teacherPalette?.background ??
@@ -107,13 +105,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           const SizedBox(height: 24),
                         ] else ...[
                           Center(
-                            child: Image.asset(
-                              isDark
-                                  ? 'assets/images/logo.png'
-                                  : 'assets/images/logo2.png',
-                              height: 60,
-                              fit: BoxFit.contain,
-                              filterQuality: FilterQuality.high,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(14),
+                              child: Image.asset(
+                                'assets/images/logo.png',
+                                height: 60,
+                                fit: BoxFit.contain,
+                                filterQuality: FilterQuality.high,
+                              ),
                             ),
                           ),
                           const SizedBox(height: 24),
@@ -406,11 +405,14 @@ class _TeacherLoginBanner extends StatelessWidget {
               color: Colors.white.withValues(alpha: 0.16),
               borderRadius: BorderRadius.circular(14),
             ),
-            child: Image.asset(
-              'assets/images/logo.png',
-              height: 40,
-              width: 40,
-              fit: BoxFit.contain,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: Image.asset(
+                'assets/images/logo.png',
+                height: 40,
+                width: 40,
+                fit: BoxFit.contain,
+              ),
             ),
           ),
           const SizedBox(width: 14),

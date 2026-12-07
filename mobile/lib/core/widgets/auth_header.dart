@@ -26,8 +26,6 @@ class AuthHeader extends StatelessWidget implements PreferredSizeWidget {
   Widget build(BuildContext context) {
     final studentPalette = Theme.of(context).extension<StudentPalette>();
     final teacherPalette = Theme.of(context).extension<TeacherPalette>();
-    final isDark =
-        studentPalette?.dark ?? teacherPalette?.dark ?? false;
     final foregroundColor =
         studentPalette?.textPrimary ??
         teacherPalette?.textPrimary ??
@@ -46,11 +44,14 @@ class AuthHeader extends StatelessWidget implements PreferredSizeWidget {
       centerTitle: true,
       automaticallyImplyLeading: false,
       title: showLogo
-          ? Image.asset(
-              isDark ? 'assets/images/logo.png' : 'assets/images/logo2.png',
-              height: logoHeight,
-              fit: BoxFit.contain,
-              filterQuality: FilterQuality.high,
+          ? ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: Image.asset(
+                'assets/images/logo.png',
+                height: logoHeight,
+                fit: BoxFit.contain,
+                filterQuality: FilterQuality.high,
+              ),
             )
           : null,
       leadingWidth: 120,

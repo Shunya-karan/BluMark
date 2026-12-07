@@ -33,8 +33,6 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   Widget build(BuildContext context) {
     final studentPalette = Theme.of(context).extension<StudentPalette>();
     final teacherPalette = Theme.of(context).extension<TeacherPalette>();
-    final isDark =
-        studentPalette?.dark ?? teacherPalette?.dark ?? false;
     final bgColor =
         studentPalette?.background ??
         teacherPalette?.background ??
@@ -86,13 +84,14 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Center(
-                          child: Image.asset(
-                            isDark
-                                ? 'assets/images/logo.png'
-                                : 'assets/images/logo2.png',
-                            height: 60,
-                            fit: BoxFit.contain,
-                            filterQuality: FilterQuality.high,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(14),
+                            child: Image.asset(
+                              'assets/images/logo.png',
+                              height: 60,
+                              fit: BoxFit.contain,
+                              filterQuality: FilterQuality.high,
+                            ),
                           ),
                         ),
                         const SizedBox(height: 24),

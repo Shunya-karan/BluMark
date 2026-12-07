@@ -277,12 +277,14 @@ class _TeacherSettingsScreenState extends ConsumerState<TeacherSettingsScreen> {
             children: [
               Row(
                 children: [
-                  Image.asset(
-                    palette.dark
-                        ? 'assets/images/logo.png'
-                        : 'assets/images/logo2.png',
-                    width: 40,
-                    height: 40,
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Image.asset(
+                      'assets/images/logo.png',
+                      width: 40,
+                      height: 40,
+                      fit: BoxFit.contain,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Column(
