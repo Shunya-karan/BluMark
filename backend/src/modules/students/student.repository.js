@@ -64,6 +64,9 @@ export function findActiveEnrollments(studentId, institutionId) {
 }
 
 function eligibleSessionWhere({ institutionId, studentId, classIds, enrolledAfter, filters = {} }) {
+  if (!institutionId || !studentId) {
+    throw new AppError("Student attendance context is required", 403);
+  }
   return {
     institutionId,
     status: { in: ["COMPLETED", "EXPIRED"] },
@@ -85,9 +88,10 @@ function eligibleSessionWhere({ institutionId, studentId, classIds, enrolledAfte
 
 export async function findEligibleSessions(options) {
   const { institutionId, studentId, skip, take } = options;
+  const where = eligibleSessionWhere(options);
   await expireOverdueSessions(institutionId);
   return prisma.attendanceSession.findMany({
-    where: eligibleSessionWhere(options),
+    where,
     orderBy: { startsAt: "desc" },
     ...(skip === undefined ? {} : { skip, take }),
     include: {
@@ -101,8 +105,9 @@ export async function findEligibleSessions(options) {
 }
 
 export async function countEligibleSessions(options) {
+  const where = eligibleSessionWhere(options);
   await expireOverdueSessions(options.institutionId);
-  return prisma.attendanceSession.count({ where: eligibleSessionWhere(options) });
+  return prisma.attendanceSession.count({ where });
 }
 
 export function findTimetableSlots(institutionId, classIds, weekday) {

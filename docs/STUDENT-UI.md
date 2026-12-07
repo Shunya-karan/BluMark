@@ -64,7 +64,9 @@ and app appearance after shared auth changes.
 - `flutter analyze`: 0 errors and 0 warnings across the codebase (15 pre-existing `info` lints only in untouched Teacher attendance files).
 - `flutter test`: 31/31 tests passed, including `mobile/test/student_v3_ui_test.dart` covering display-name capitalization/acronym preservation, relative timestamps, raw notification text preservation, Light & Dark modes, `360dp` and `430dp` viewports, `1.3x`–`1.5x` text scaling, keyboard insets, modal sheets, and avatar bounds.
 - Visual review: PNG renders captured via Flutter widget tests with bundled `PlusJakartaSans` fonts in Light & Dark modes across Dashboard, Attendance, Subject Analytics, Attendance History, Profile, Settings, Notifications, Timetable, Nearby BLE, Subjects, Study Materials, and Help Centre.
-- Android debug APKs built cleanly for both flavors:
+- Android debug & release APKs built cleanly for both flavors:
   - `flutter build apk --flavor student -t lib/main_student.dart --debug` (`app-student-debug.apk`)
   - `flutter build apk --flavor teacher -t lib/main_teacher.dart --debug` (`app-teacher-debug.apk`)
-- Physical device end-to-end BLE check-in (student scan + teacher GATT confirmation/roster save), S3 signed URL launch on device, and release APK signing remain to be verified on physical Teacher + Student devices.
+  - `flutter build apk --flavor student -t lib/main_student.dart --release` (`app-student-release.apk`)
+  - `flutter build apk --flavor teacher -t lib/main_teacher.dart --release` (`app-teacher-release.apk`)
+- Physical device end-to-end BLE check-in (student scan + teacher GATT confirmation/roster save) and live S3 signed URL download on device remain to be verified on a physical Teacher + Student device pair.

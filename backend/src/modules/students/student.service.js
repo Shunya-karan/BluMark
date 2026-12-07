@@ -69,6 +69,8 @@ async function studentContext(user) {
   ]);
   if (!profile) throw new AppError("Student account is unavailable", 403);
   return {
+    institutionId: user.institutionId,
+    studentId: user.id,
     profile,
     enrollments,
     classIds: enrollments.map((enrollment) => enrollment.classId),
