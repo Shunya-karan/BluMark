@@ -1,4 +1,8 @@
 import 'dart:async';
+import '../../auth/presentation/providers/auth_provider.dart';
+import '../data/pending_ble_attendance.dart';
+import 'teacher_providers.dart';
+import '../../../../core/network/api_exception.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/ble/ble_attendance_channel.dart';
 
@@ -147,10 +151,164 @@ class TeacherLiveBleSessionNotifier
   Timer? _bleExpiryTimer;
   bool _loggedInactiveBleSkip = false;
 
+  final _pendingWrites = <String>{};
+  PendingBleAttendance? _activeQueue;
+  Timer? _verifiedRetry;
+  final _verifiedSyncs = <String>{};
+  final _verifiedSyncRequested = <String>{};
+
+  bool _ownsQueue(PendingBleAttendance queue) {
+    final current = _queueFor(state.sessionId);
+    return current?.institutionId == queue.institutionId &&
+        current?.teacherId == queue.teacherId &&
+        current?.sessionId == queue.sessionId;
+  }
+
+  Future<void> _storeVerified(Map<String, dynamic> proof) async {
+    final nonce = proof['nonce'];
+    final queue = _activeQueue;
+    if (nonce is! String || queue == null || !_ownsQueue(queue)) return;
+    try {
+      await queue.saveVerified(proof);
+    } catch (_) {
+      if (_ownsQueue(queue)) {
+        state = state.copyWith(
+          statusMessage: 'Could not store the verified check-in.',
+        );
+        await BleAttendanceChannel.instance.confirmVerifiedAttendance(
+          nonce,
+          false,
+        );
+      }
+      return;
+    }
+    if (!_ownsQueue(queue)) return;
+    state = state.copyWith(
+      statusMessage: 'Verified check-in stored. Waiting for the server.',
+    );
+    try {
+      await BleAttendanceChannel.instance.confirmVerifiedAttendance(
+        nonce,
+        true,
+      );
+    } catch (_) {
+      // The stored check-in can still sync if the radio response was lost.
+    } finally {
+      if (_ownsQueue(queue)) unawaited(syncVerifiedAttendance());
+    }
+  }
+
+  Future<void> syncVerifiedAttendance() async {
+    final queue = _activeQueue;
+    if (queue == null || !_ownsQueue(queue)) return;
+    final key = '${queue.institutionId}:${queue.teacherId}:${queue.sessionId}';
+    if (!_verifiedSyncs.add(key)) {
+      _verifiedSyncRequested.add(key);
+      return;
+    }
+    var retry = false;
+    var needsReview = 0;
+    var synced = 0;
+    try {
+      final pending = await queue.loadVerified();
+      for (final proof in pending) {
+        if (!_ownsQueue(queue)) return;
+        final nonce = proof['nonce'];
+        final issuedAt = proof['issuedAt'];
+        if (nonce is! String || issuedAt is! int) {
+          needsReview++;
+          continue;
+        }
+        final canRetry =
+            state.sessionStatus == 'ACTIVE' &&
+            DateTime.now().millisecondsSinceEpoch ~/ 1000 - issuedAt <= 30;
+        try {
+          final result = await ref
+              .read(teacherRepositoryProvider)
+              .recordVerifiedBle(queue.sessionId, proof);
+          if (result['verified'] != true) {
+            needsReview++;
+            continue;
+          }
+          await queue.removeVerified(nonce);
+          synced++;
+        } on ApiException catch (error) {
+          if (error.statusCode == null ||
+              error.statusCode! >= 500 ||
+              error.statusCode == 429) {
+            if (canRetry) {
+              retry = true;
+            } else {
+              needsReview++;
+            }
+          } else {
+            needsReview++;
+          }
+        } catch (_) {
+          if (canRetry) {
+            retry = true;
+          } else {
+            needsReview++;
+          }
+        }
+      }
+      if (!_ownsQueue(queue)) return;
+      if (pending.isNotEmpty) {
+        state = state.copyWith(
+          statusMessage: needsReview > 0
+              ? '$needsReview check-in(s) need manual review'
+              : retry
+              ? 'Pending server confirmation. Retrying shortly.'
+              : '$synced verified check-in(s) confirmed by the server.',
+        );
+      }
+      if (synced > 0) {
+        ref.invalidate(teacherSessionRosterProvider(queue.sessionId));
+        ref.invalidate(teacherAttendanceHistoryProvider);
+      }
+    } catch (_) {
+      if (_ownsQueue(queue)) {
+        state = state.copyWith(
+          statusMessage:
+              'Could not read the pending check-ins. Try syncing again.',
+        );
+      }
+    } finally {
+      _verifiedSyncs.remove(key);
+      final requested = _verifiedSyncRequested.remove(key);
+      if (requested && _ownsQueue(queue)) {
+        unawaited(syncVerifiedAttendance());
+      } else if (retry && _ownsQueue(queue)) {
+        _verifiedRetry?.cancel();
+        _verifiedRetry = Timer(
+          const Duration(seconds: 4),
+          () => unawaited(syncVerifiedAttendance()),
+        );
+      }
+    }
+  }
+
+  PendingBleAttendance? _queueFor(String? sessionId) {
+    final user = ref.read(authProvider).user;
+    if (user == null ||
+        user.role != 'TEACHER' ||
+        user.institutionId.isEmpty ||
+        sessionId == null) {
+      return null;
+    }
+    return PendingBleAttendance(user.institutionId, user.id, sessionId);
+  }
+
   @override
   TeacherLiveBleSessionState build() {
+    ref.listen(authProvider.select((auth) => auth.user?.id), (previous, next) {
+      if (previous == null || previous == next) return;
+      _activeQueue = null;
+      unawaited(stopAndClearAfterSessionEnded());
+    });
     ref.onDispose(() {
       _bleExpiryTimer?.cancel();
+      _verifiedRetry?.cancel();
       unawaited(_bleSubscription?.cancel());
     });
     return const TeacherLiveBleSessionState();
@@ -163,6 +321,7 @@ class TeacherLiveBleSessionNotifier
     required bool enableBle,
     bool forceReloadRoster = false,
   }) async {
+    final queue = _queueFor(sessionId);
     final switchingSession =
         state.sessionId != null && state.sessionId != sessionId;
     if (switchingSession && state.bleStarted) {
@@ -238,10 +397,29 @@ class TeacherLiveBleSessionNotifier
       }
     }
 
+    if (state.loadedSessionId != sessionId) {
+      if (queue != null) {
+        try {
+          final recovered = await queue.load();
+          if (_queueFor(sessionId)?.teacherId != queue.teacherId) return;
+          for (final entry in recovered.entries) {
+            if (deviceMap[entry.value.deviceId] != entry.key) continue;
+            if (savedStatuses[entry.key] == 'PRESENT') continue;
+            bleSelections[entry.key] = entry.value.deviceId;
+            bleReceivedAt[entry.key] = entry.value.receivedAt;
+            localSelections[entry.key] = 'PRESENT';
+          }
+        } catch (_) {
+          // Storage can be temporarily inaccessible while Android is locked.
+        }
+      }
+    }
+
     if (switchingSession) {
       _loggedInactiveBleSkip = false;
     }
 
+    _activeQueue = queue;
     var nextState = state.copyWith(
       sessionId: sessionId,
       sessionCode: sessionCode,
@@ -313,10 +491,7 @@ class TeacherLiveBleSessionNotifier
       }
       return;
     }
-    if (code == null ||
-        code.isEmpty ||
-        state.bleStarting ||
-        state.bleStarted) {
+    if (code == null || code.isEmpty || state.bleStarting || state.bleStarted) {
       BleAttendanceChannel.log(
         'TEACHER',
         'BLE initialization skipped sessionCode=${code ?? '<missing>'} '
@@ -385,7 +560,9 @@ class TeacherLiveBleSessionNotifier
         return;
       }
 
-      _bleSubscription ??= BleAttendanceChannel.instance.events.listen((event) {
+      _bleSubscription ??= BleAttendanceChannel.instance.events.listen((
+        event,
+      ) async {
         if (event.type == 'status') {
           final rawState = event.data['state']?.toString() ?? 'Ready';
           final errCode = event.data['errorCode'];
@@ -415,6 +592,13 @@ class TeacherLiveBleSessionNotifier
         }
 
         final activeCode = state.sessionCode;
+        if (event.type == 'verifiedAttendanceAttempt') {
+          final proof = event.data['proof'];
+          if (BleAttendanceChannel.verifiedMode && proof is Map) {
+            await _storeVerified(Map<String, dynamic>.from(proof));
+          }
+          return;
+        }
         final activeExpiry = state.expiresAt;
         if (event.type != 'attendanceAttempt' ||
             activeCode == null ||
@@ -448,12 +632,37 @@ class TeacherLiveBleSessionNotifier
             state.savedStatuses[studentId] == 'LATE') {
           return;
         }
+        final activeSessionId = state.sessionId;
+        final queue = _activeQueue;
+        if (queue == null ||
+            queue.sessionId != activeSessionId ||
+            _queueFor(activeSessionId)?.teacherId != queue.teacherId)
+          return;
+        final writeKey = '${queue.teacherId}:${queue.sessionId}:$studentId';
+        if (!_pendingWrites.add(writeKey)) return;
+        final receivedAt = DateTime.now();
+        try {
+          await queue.save(studentId, deviceId, receivedAt);
+        } catch (_) {
+          if (state.sessionId == activeSessionId) {
+            state = state.copyWith(
+              statusMessage:
+                  'Could not save this request on the phone. Ask the student to retry or record attendance manually.',
+            );
+          }
+          return;
+        } finally {
+          _pendingWrites.remove(writeKey);
+        }
+        if (state.sessionId != activeSessionId ||
+            _queueFor(activeSessionId)?.teacherId != queue.teacherId)
+          return;
         final nextLocal = Map<String, String>.from(state.localSelections)
           ..[studentId] = 'PRESENT';
         final nextBle = Map<String, String>.from(state.bleSelections)
           ..[studentId] = deviceId;
         final nextTimes = Map<String, DateTime>.from(state.bleReceivedAt)
-          ..[studentId] = DateTime.now();
+          ..[studentId] = receivedAt;
         state = state.copyWith(
           localSelections: nextLocal,
           bleSelections: nextBle,
@@ -481,15 +690,30 @@ class TeacherLiveBleSessionNotifier
         phase: BleAdvertisingPhase.starting,
         statusMessage: 'Starting Bluetooth advertising…',
       );
-      await BleAttendanceChannel.instance.startTeacherSession(code);
+      if (BleAttendanceChannel.verifiedMode) {
+        final queue = _activeQueue;
+        if (queue == null) throw StateError('Teacher session is unavailable');
+        final publicKey = await BleAttendanceChannel.instance
+            .prepareVerifiedTeacherKey();
+        final issued = await ref
+            .read(teacherRepositoryProvider)
+            .issueBleCredential(queue.sessionId, publicKey);
+        if (!_ownsQueue(queue)) return;
+        await BleAttendanceChannel.instance.startVerifiedTeacherSession(
+          sessionCode: code,
+          credential: issued['credential'] as String,
+          expiresAt: DateTime.parse(issued['expiresAt'] as String),
+          devices: issued['devices'] as List,
+        );
+        unawaited(syncVerifiedAttendance());
+      } else {
+        await BleAttendanceChannel.instance.startTeacherSession(code);
+      }
       BleAttendanceChannel.log(
         'TEACHER',
         'Teacher BLE start request accepted by native channel sessionCode=$code',
       );
-      state = state.copyWith(
-        bleStarted: true,
-        bleStarting: false,
-      );
+      state = state.copyWith(bleStarted: true, bleStarting: false);
       _bleExpiryTimer?.cancel();
       if (expiry != null) {
         _bleExpiryTimer = Timer(
@@ -506,10 +730,10 @@ class TeacherLiveBleSessionNotifier
       final phase = lower.contains('permission')
           ? BleAdvertisingPhase.permissionDenied
           : (lower.contains('turned off') ||
-                    lower.contains('bluetooth is off') ||
-                    lower.contains('unavailable'))
-                ? BleAdvertisingPhase.bluetoothDisabled
-                : BleAdvertisingPhase.failed;
+                lower.contains('bluetooth is off') ||
+                lower.contains('unavailable'))
+          ? BleAdvertisingPhase.bluetoothDisabled
+          : BleAdvertisingPhase.failed;
       state = state.copyWith(
         bleStarting: false,
         bleStarted: false,
@@ -564,10 +788,7 @@ class TeacherLiveBleSessionNotifier
       ..[studentId] = status;
     final nextBle = Map<String, String>.from(state.bleSelections)
       ..remove(studentId);
-    state = state.copyWith(
-      localSelections: nextLocal,
-      bleSelections: nextBle,
-    );
+    state = state.copyWith(localSelections: nextLocal, bleSelections: nextBle);
   }
 
   void markAllPresent(List<dynamic> roster) {
@@ -583,7 +804,9 @@ class TeacherLiveBleSessionNotifier
     state = state.copyWith(localSelections: nextLocal);
   }
 
-  void clearUnsavedSelections() {
+  Future<void> clearUnsavedSelections() async {
+    await removeBleQueuedStudents(state.bleSelections.keys.toList());
+
     state = state.copyWith(
       localSelections: {},
       bleSelections: {},
@@ -611,7 +834,17 @@ class TeacherLiveBleSessionNotifier
     );
   }
 
-  void removeBleQueuedStudents(Iterable<String> studentIds) {
+  Future<void> removeBleQueuedStudents(Iterable<String> studentIds) async {
+    final queue = _queueFor(state.sessionId);
+    final sessionId = state.sessionId;
+    for (final id in studentIds) {
+      try {
+        await queue?.remove(id);
+      } catch (_) {
+        // A reloaded roster filters out already confirmed present marks.
+      }
+    }
+    if (state.sessionId != sessionId) return;
     final nextBle = Map<String, String>.from(state.bleSelections);
     for (final id in studentIds) {
       nextBle.remove(id);
@@ -624,6 +857,7 @@ class TeacherLiveBleSessionNotifier
   }
 
   Future<String?> stopAndClearAfterSessionEnded() async {
+    _verifiedRetry?.cancel();
     _bleExpiryTimer?.cancel();
     _bleExpiryTimer = null;
     String? stopError;
@@ -636,6 +870,7 @@ class TeacherLiveBleSessionNotifier
     }
     await _bleSubscription?.cancel();
     _bleSubscription = null;
+    _activeQueue = null;
     state = const TeacherLiveBleSessionState();
     return stopError;
   }

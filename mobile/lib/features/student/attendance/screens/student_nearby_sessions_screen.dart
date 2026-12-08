@@ -1,5 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/ble/ble_attendance_channel.dart';
 import '../../../../core/network/api_exception.dart';
@@ -59,6 +62,17 @@ class _StudentNearbySessionsScreenState
     );
     unawaited(_refreshDeviceStatus());
     unawaited(_refreshDeviceApproval());
+    if (BleAttendanceChannel.verifiedMode) {
+      final user = ref.read(authProvider).user;
+      if (user != null) {
+        unawaited(
+          _verifiedClasses(
+            user.id,
+            user.institutionId,
+          ).then<void>((_) {}, onError: (Object _) {}),
+        );
+      }
+    }
   }
 
   @override
@@ -113,6 +127,42 @@ class _StudentNearbySessionsScreenState
     }
   }
 
+  Future<List<String>> _verifiedClasses(
+    String studentId,
+    String institutionId,
+  ) async {
+    const storage = FlutterSecureStorage();
+    final cacheKey = 'ble.classes.$institutionId.$studentId';
+    final cached = await storage.read(key: cacheKey);
+    if (cached != null) {
+      final data = jsonDecode(cached) as Map;
+      final expiry = DateTime.tryParse(data['expiresAt'] as String? ?? '');
+      if (expiry != null && expiry.isAfter(DateTime.now())) {
+        return List<String>.from(data['classes'] as List);
+      }
+    }
+    final profile = await ref.read(studentRepositoryProvider).profile();
+    if (ref.read(authProvider).user?.id != studentId) return [];
+    final enrollments = profile['enrollments'] as List? ?? [];
+    final classes = enrollments
+        .whereType<Map>()
+        .map((item) => item['classId'])
+        .whereType<String>()
+        .toSet()
+        .toList();
+    await storage.write(
+      key: cacheKey,
+      value: jsonEncode({
+        'classes': classes,
+        'expiresAt': DateTime.now()
+            .add(const Duration(hours: 4))
+            .toUtc()
+            .toIso8601String(),
+      }),
+    );
+    return classes;
+  }
+
   Future<void> _refreshDeviceStatus() async {
     try {
       final status = await BleAttendanceChannel.instance.getDeviceStatus();
@@ -148,10 +198,10 @@ class _StudentNearbySessionsScreenState
               _message = event.data['recognized'] != 0
                   ? 'Scan complete. Scan again to refresh nearby sessions.'
                   : event.data['malformed'] != 0
-                      ? 'BluMark signal received, but its session code could not be read. Try scanning again.'
-                      : event.data['received'] == 0
-                          ? 'No Bluetooth signals received. Check Bluetooth and move closer to the teacher.'
-                          : 'Bluetooth is working. No BluMark session was found.';
+                  ? 'BluMark signal received, but its session code could not be read. Try scanning again.'
+                  : event.data['received'] == 0
+                  ? 'No Bluetooth signals received. Check Bluetooth and move closer to the teacher.'
+                  : 'Bluetooth is working. No BluMark session was found.';
             });
           } else if (state == 'error') {
             _availabilityTimer?.cancel();
@@ -490,11 +540,26 @@ class _StudentNearbySessionsScreenState
       _feedbackKind = _FeedbackKind.info;
     });
     try {
-      await BleAttendanceChannel.instance.submitStudentAttendance(
-        deviceAddress: deviceAddress,
-        sessionCode: sessionCode,
-        registeredDeviceId: registeredDeviceId,
-      );
+      if (BleAttendanceChannel.verifiedMode) {
+        if (user == null)
+          throw StateError('Sign in to mark verified attendance.');
+        final classes = await _verifiedClasses(user.id, user.institutionId);
+        if (!mounted || ref.read(authProvider).user?.id != user.id) return;
+        await BleAttendanceChannel.instance.submitVerifiedStudentAttendance(
+          address: deviceAddress,
+          sessionCode: sessionCode,
+          deviceId: registeredDeviceId,
+          studentId: user.id,
+          institutionId: user.institutionId,
+          classIds: classes,
+        );
+      } else {
+        await BleAttendanceChannel.instance.submitStudentAttendance(
+          deviceAddress: deviceAddress,
+          sessionCode: sessionCode,
+          registeredDeviceId: registeredDeviceId,
+        );
+      }
       BleAttendanceChannel.log(
         'STUDENT',
         'Attendance request submitted to native BLE client '
@@ -505,8 +570,9 @@ class _StudentNearbySessionsScreenState
         submitted.state = {...submitted.state, key};
         setState(() {
           _feedbackKind = _FeedbackKind.sent;
-          _message =
-              'Attendance request sent. Check Attendance after your teacher saves the session.';
+          _message = BleAttendanceChannel.verifiedMode
+              ? 'Your teacher saved the check-in. Server confirmation is pending.'
+              : 'Attendance request sent. Check Attendance after your teacher saves the session.';
         });
       }
     } catch (error) {
@@ -517,8 +583,10 @@ class _StudentNearbySessionsScreenState
       if (mounted) {
         setState(() {
           _feedbackKind = _FeedbackKind.error;
-          _message =
-              'Could not send attendance. Move closer to your teacher and try again.';
+          _message = BleAttendanceChannel.verifiedMode
+              ? (error is PlatformException ? error.message : null) ??
+                    'Could not verify attendance. Check your class, device approval and session code.'
+              : 'Could not send attendance. Move closer to your teacher and try again.';
         });
       }
     } finally {
@@ -682,10 +750,7 @@ class _StudentNearbySessionsScreenState
                 ),
                 if (_message != null) ...[
                   const SizedBox(height: 12),
-                  _FeedbackBanner(
-                    message: _message!,
-                    kind: _feedbackKind,
-                  ),
+                  _FeedbackBanner(message: _message!, kind: _feedbackKind),
                 ],
                 const SizedBox(height: 16),
                 StudentSectionTitle(
@@ -1094,11 +1159,7 @@ class _StatusTile extends StatelessWidget {
               ],
             ),
           ),
-          Icon(
-            Icons.chevron_right_rounded,
-            color: palette.textMuted,
-            size: 18,
-          ),
+          Icon(Icons.chevron_right_rounded, color: palette.textMuted, size: 18),
         ],
       ),
     );

@@ -521,7 +521,9 @@ void main() {
       final now = DateTime.now();
       expect(studentRelativeTime(now.subtract(const Duration(seconds: 20)).toIso8601String()), 'Just now');
       expect(studentRelativeTime(now.subtract(const Duration(minutes: 15)).toIso8601String()), '15m ago');
-      expect(studentRelativeTime(now.subtract(const Duration(hours: 4)).toIso8601String()), '4h ago');
+      final fourHoursAgo = now.subtract(const Duration(hours: 4));
+      final sameDay = DateUtils.isSameDay(now, fourHoursAgo);
+      expect(studentRelativeTime(fourHoursAgo.toIso8601String()), sameDay ? '4h ago' : 'Yesterday');
       expect(studentRelativeTime(now.subtract(const Duration(days: 1)).toIso8601String()), 'Yesterday');
     });
   });

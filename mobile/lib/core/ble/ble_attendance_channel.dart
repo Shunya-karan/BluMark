@@ -42,6 +42,59 @@ class BleAttendanceChannel {
         Error.throwWithStackTrace(error, stackTrace);
       });
 
+  static const verifiedMode = bool.fromEnvironment('BLUMARK_VERIFIED_BLE');
+  static const verifiedTrustKey = String.fromEnvironment(
+    'BLUMARK_BLE_TRUST_SPKI',
+  );
+
+  Future<String> prepareVerifiedTeacherKey() async =>
+      (await _methods.invokeMethod<String>('prepareVerifiedTeacherKey'))!;
+
+  Future<void> startVerifiedTeacherSession({
+    required String sessionCode,
+    required String credential,
+    required DateTime expiresAt,
+    required List<dynamic> devices,
+  }) async {
+    await _methods.invokeMethod<bool>('startVerifiedTeacherSession', {
+      'sessionCode': sessionCode,
+      'credential': credential,
+      'expiresAt': expiresAt.millisecondsSinceEpoch,
+      'devices': devices,
+    });
+  }
+
+  Future<void> confirmVerifiedAttendance(String nonce, bool accepted) async {
+    await _methods.invokeMethod<bool>('confirmVerifiedAttendance', {
+      'nonce': nonce,
+      'accepted': accepted,
+    });
+  }
+
+  Future<void> submitVerifiedStudentAttendance({
+    required String address,
+    required String sessionCode,
+    required String deviceId,
+    required String studentId,
+    required String institutionId,
+    required List<String> classIds,
+  }) async {
+    if (verifiedTrustKey.isEmpty || classIds.isEmpty) {
+      throw StateError(
+        'Connect to the internet first to load your class information. Verified attendance also requires the school-issued app.',
+      );
+    }
+    await _methods.invokeMethod<bool>('submitVerifiedStudentAttendance', {
+      'deviceAddress': address,
+      'sessionCode': sessionCode,
+      'registeredDeviceId': deviceId,
+      'studentId': studentId,
+      'institutionId': institutionId,
+      'classIds': classIds,
+      'trust': verifiedTrustKey,
+    });
+  }
+
   Future<bool> requestPermissions({String role = 'CHANNEL'}) async =>
       await _invoke<bool>(
         role,

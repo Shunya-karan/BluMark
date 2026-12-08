@@ -1,5 +1,6 @@
 
 import * as repository from "./teacher.repository.js";
+import { attendanceProofVerifier } from "../../utils/bleAttendanceProof.js";
 import AppError from "../../utils/AppError.js";
 import { randomBytes, randomInt } from "node:crypto";
 
@@ -1263,4 +1264,41 @@ export async function readNotification(user, notificationId) {
 export async function readAllNotifications(user) {
   const result = await repository.markAllTeacherNotificationsRead(user.institutionId, user.id);
   return { markedRead: result.count };
+}
+
+
+export async function issueBleSessionCredential(user, sessionId, { teacherKey }) {
+  const { teacherId, institutionId } = await teacherContext(user);
+  const verifier = attendanceProofVerifier();
+  const roster = await repository.findTeacherSessionAttendanceRoster({ teacherId, institutionId, sessionId, verifiedDevicesOnly: true });
+  const session = roster?.session;
+  if (!session) throw new AppError("Attendance session not found", 404);
+  const now = new Date();
+  if (session.status !== "ACTIVE" || session.expiresAt <= now) {
+    throw new AppError("Attendance session has expired or ended", 409);
+  }
+  const credential = await verifier.issue({
+    sessionId, teacherId, institutionId, teacherKey, sessionCode: session.sessionCode,
+    classId: session.classSubject.schoolClass.id,
+    subjectId: session.classSubject.subject.id,
+    expiresAt: session.expiresAt, now,
+  });
+  return {
+    credential, version: 2, expiresAt: session.expiresAt,
+    devices: roster.devices.filter((device) => device.publicKey).map(({ id, profileId, publicKey }) => ({
+      deviceId: id, studentId: profileId, publicKey,
+    })),
+  };
+}
+
+export async function recordVerifiedBleAttendance(user, sessionId, proof) {
+  const { teacherId, institutionId } = await teacherContext(user);
+  const verifier = attendanceProofVerifier();
+  const result = await repository.recordVerifiedBleAttendance({
+    teacherId, institutionId, sessionId, proof, verifyProof: verifier.verify,
+  });
+  if (result.notFound) throw new AppError("Attendance session not found", 404);
+  if (result.invalid) throw new AppError("Student device or class eligibility could not be verified", 403);
+  if (result.conflict) throw new AppError("Attendance could not be confirmed for this session", 409);
+  return result;
 }

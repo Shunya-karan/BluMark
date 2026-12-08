@@ -11,10 +11,12 @@ import android.util.Log
 class BleAdvertiser(private val adapter: BluetoothAdapter?, private val events: BleEventEmitter) {
     private var advertiser: BluetoothLeAdvertiser? = null
     private var advertising = false
+    private var activeCallback: AdvertiseCallback? = null
 
     fun start(sessionCode: String) {
         require(sessionCode.isNotBlank()) { "Session code is required" }
         val restart = advertising || advertiser != null
+        if (restart) stop()
         Log.i(
             BleConstants.LOG_TAG,
             "[TEACHER][ADVERTISER] ${if (restart) "Restart" else "Start"} requested; sessionCode=$sessionCode",
@@ -51,6 +53,8 @@ class BleAdvertiser(private val adapter: BluetoothAdapter?, private val events: 
                 "sessionCodeLength=${sessionCode.length} (in primary advertisement)",
         )
         try {
+            val callback = callbackForStart()
+            activeCallback = callback
             advertiser?.startAdvertising(settings, data, response, callback)
             Log.d(
                 BleConstants.LOG_TAG,
@@ -74,7 +78,9 @@ class BleAdvertiser(private val adapter: BluetoothAdapter?, private val events: 
         }
         Log.i(BleConstants.LOG_TAG, "[TEACHER][ADVERTISER] Stop requested")
         try {
-            activeAdvertiser.stopAdvertising(callback)
+            val callback = activeCallback
+            activeCallback = null
+            if (callback != null) activeAdvertiser.stopAdvertising(callback)
             advertising = false
             advertiser = null
             Log.i(
@@ -92,8 +98,9 @@ class BleAdvertiser(private val adapter: BluetoothAdapter?, private val events: 
         }
     }
 
-    private val callback = object : AdvertiseCallback() {
+    private fun callbackForStart() = object : AdvertiseCallback() {
         override fun onStartSuccess(settingsInEffect: AdvertiseSettings?) {
+            if (activeCallback !== this) return
             advertising = true
             Log.i(
                 BleConstants.LOG_TAG,
@@ -105,6 +112,9 @@ class BleAdvertiser(private val adapter: BluetoothAdapter?, private val events: 
         }
 
         override fun onStartFailure(errorCode: Int) {
+            if (activeCallback !== this) return
+            activeCallback = null
+            advertiser = null
             advertising = false
             Log.e(
                 BleConstants.LOG_TAG,

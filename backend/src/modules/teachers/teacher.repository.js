@@ -1,4 +1,5 @@
 
+import { createHash } from "node:crypto";
 import prisma from "../../config/prisma.js";
 
 const teacherProfileInclude = {
@@ -2124,6 +2125,7 @@ export async function findTeacherSessionAttendanceRoster({
   teacherId,
   institutionId,
   sessionId,
+  verifiedDevicesOnly = false,
 }) {
   return prisma.$transaction(async (tx) => {
     await lockTeacherSession(tx, teacherId);
@@ -2203,8 +2205,17 @@ export async function findTeacherSessionAttendanceRoster({
     ]);
 
     const devices = await tx.device.findMany({
-      where: { institutionId, status: "ACTIVE", profileId: { in: enrollments.map(({ student }) => student.id) } },
-      select: { id: true, profileId: true },
+      where: {
+        institutionId, status: "ACTIVE", profileId: { in: enrollments.map(({ student }) => student.id) },
+        ...(verifiedDevicesOnly ? {
+          publicKey: { not: null },
+          student: {
+            isActive: true, role: "STUDENT", institutionId,
+            enrollments: { some: { institutionId, classId: session.classSubject.classId, isActive: true } },
+          },
+        } : {}),
+      },
+      select: { id: true, profileId: true, publicKey: true },
     });
 
     return {
@@ -2373,4 +2384,92 @@ export async function findTeacherStudentAttendance({ teacherId, institutionId, c
     })),
     history,
   };
+}
+
+export async function recordVerifiedBleAttendance({ teacherId, institutionId, sessionId, proof, verifyProof }) {
+  return prisma.$transaction(async (tx) => {
+    await lockTeacherSession(tx, teacherId);
+    await lockAttendanceSessionRow(tx, { teacherId, institutionId, sessionId });
+
+    const session = await tx.attendanceSession.findFirst({
+      where: {
+        id: sessionId, institutionId, teacherId,
+        classSubject: { institutionId, teacherId, schoolClass: { isActive: true }, subject: { isActive: true } },
+      },
+      select: {
+        id: true, sessionCode: true, status: true, startsAt: true, expiresAt: true, rosterCaptured: true,
+        classSubject: { select: { classId: true, subjectId: true } },
+      },
+    });
+    if (!session) return { notFound: true };
+    const now = new Date();
+
+
+    // Serialize eligibility and device revocation with final attendance acceptance.
+    await tx.$queryRaw`
+      SELECT e.id FROM enrollments e
+      JOIN profiles p ON p.id = e.student_id AND p.institution_id = e.institution_id
+      WHERE e.class_id = ${session.classSubject.classId}::uuid
+        AND e.institution_id = ${institutionId}::uuid AND e.student_id = ${proof.studentId}::uuid
+      FOR SHARE OF e, p
+    `;
+    await tx.$queryRaw`
+      SELECT id FROM devices WHERE id = ${proof.deviceId}::uuid
+        AND institution_id = ${institutionId}::uuid AND profile_id = ${proof.studentId}::uuid
+      FOR SHARE
+    `;
+    const enrollment = await tx.enrollment.findFirst({
+      where: {
+        classId: session.classSubject.classId, institutionId, studentId: proof.studentId, isActive: true,
+        student: { institutionId, role: "STUDENT", isActive: true },
+      },
+      select: { studentId: true },
+    });
+    if (!enrollment) return { invalid: true };
+    if (session.rosterCaptured && !(await tx.attendanceSessionStudent.findFirst({
+      where: { institutionId, sessionId, studentId: proof.studentId },
+      select: { studentId: true },
+    }))) return { invalid: true };
+    const device = await tx.device.findFirst({
+      where: { id: proof.deviceId, institutionId, profileId: proof.studentId, status: "ACTIVE" },
+      select: { id: true, institutionId: true, profileId: true, status: true, publicKey: true },
+    });
+    if (!device) return { invalid: true };
+
+    const nonceHash = createHash("sha256").update(proof.nonce).digest("hex");
+    const receiptFilter = {
+      institutionId, action: "ATTENDANCE_BLE_V2_VERIFIED", entityType: "ATTENDANCE_SESSION", entityId: sessionId,
+    };
+    const used = await tx.auditLog.findFirst({
+      where: { ...receiptFilter, details: { path: ["nonceHash"], equals: nonceHash } },
+      select: { details: true },
+    });
+    if (!used && (session.status !== "ACTIVE" || session.expiresAt <= now)) return { conflict: true };
+    const proofHash = await verifyProof({ session, enrollment, device, proof, teacherId, institutionId, now, receiptOnly: Boolean(used) });
+    const existing = await tx.attendanceRecord.findFirst({
+      where: { institutionId, sessionId, studentId: proof.studentId },
+    });
+    if (used) {
+      if (used.details?.proofHash === proofHash && used.details?.recordId === existing?.id &&
+          existing?.status === "PRESENT" && existing?.method === "BLE" && existing?.deviceId === device.id) {
+        return { record: existing, verified: true, reused: true };
+      }
+      return { conflict: true };
+    }
+    if (existing && existing.status !== "ABSENT") return { conflict: true };
+
+    const values = { status: "PRESENT", method: "BLE", deviceId: device.id, markedAt: now, rssi: null, notes: null };
+    const record = existing
+      ? await tx.attendanceRecord.update({ where: { id: existing.id }, data: values })
+      : await tx.attendanceRecord.create({
+          data: { ...values, institutionId, sessionId, studentId: proof.studentId },
+        });
+    await tx.auditLog.create({
+      data: {
+        ...receiptFilter, actorId: teacherId,
+        details: { version: 2, nonceHash, proofHash, recordId: record.id },
+      },
+    });
+    return { record, verified: true, reused: false };
+  });
 }

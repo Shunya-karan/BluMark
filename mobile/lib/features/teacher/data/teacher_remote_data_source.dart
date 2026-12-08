@@ -237,6 +237,26 @@ class TeacherRemoteDataSource {
     data: {'records': records},
   );
 
+  Future<Map<String, dynamic>> issueBleCredential(
+    String token,
+    String sessionId,
+    String publicKey,
+  ) => _client.post(
+    '$_base/attendance/sessions/$sessionId/ble-credential',
+    accessToken: token,
+    data: {'teacherKey': publicKey},
+  );
+
+  Future<Map<String, dynamic>> recordVerifiedBle(
+    String token,
+    String sessionId,
+    Map<String, dynamic> proof,
+  ) => _client.post(
+    '$_base/attendance/sessions/$sessionId/records/ble-verified',
+    accessToken: token,
+    data: proof,
+  );
+
   Future<Map<String, dynamic>> recordBleAttendance(
     String token,
     String sessionId,

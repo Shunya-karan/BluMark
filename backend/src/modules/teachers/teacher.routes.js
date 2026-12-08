@@ -1,5 +1,6 @@
 
 import { Router } from "express";
+import rateLimit from "express-rate-limit";
 import { notificationsSchema, notificationParamSchema } from "../students/student.validation.js";
 
 import * as controller from "./teacher.controller.js";
@@ -26,6 +27,8 @@ import {
   correctAttendanceSchema,
   bulkManualAttendanceSchema,
   bleAttendanceSchema,
+  bleCredentialSchema,
+  bleProofSchema,
 bulkUpdateAttendanceSchema,
 createStudyMaterialSchema,
 updateStudyMaterialSchema,
@@ -33,6 +36,14 @@ studyMaterialManagementParamSchema,
 } from "./teacher.validation.js";
 
 const router = Router();
+const verifiedLimit = (limit) => rateLimit({
+  windowMs: 60_000,
+  limit,
+  keyGenerator: (req) => req.user.id,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { success: false, message: "Too many verified attendance requests. Try again shortly." },
+});
 
 // TEACHER AUTHORIZATION
 
@@ -260,6 +271,22 @@ router.post(
   validate(attendanceSessionParamSchema, "params"),
   validate(bleAttendanceSchema),
   controller.recordBleAttendance,
+);
+
+router.post(
+  "/attendance/sessions/:sessionId/ble-credential",
+  verifiedLimit(10),
+  validate(attendanceSessionParamSchema, "params"),
+  validate(bleCredentialSchema),
+  controller.issueBleSessionCredential,
+);
+
+router.post(
+  "/attendance/sessions/:sessionId/records/ble-verified",
+  verifiedLimit(180),
+  validate(attendanceSessionParamSchema, "params"),
+  validate(bleProofSchema),
+  controller.recordVerifiedBleAttendance,
 );
 
 // Get all students with their attendance status.

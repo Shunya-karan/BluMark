@@ -43,8 +43,8 @@ class _ActiveAttendanceScreenState
     final liveState = ref.watch(teacherLiveBleSessionProvider);
     final liveNotifier = ref.read(teacherLiveBleSessionProvider.notifier);
 
-    final rosterSessionStatus =
-        rosterAsync.asData?.value['session']?['status']?.toString();
+    final rosterSessionStatus = rosterAsync.asData?.value['session']?['status']
+        ?.toString();
 
     return Scaffold(
       backgroundColor: palette.background,
@@ -107,10 +107,8 @@ class _ActiveAttendanceScreenState
               final classSubject = session['classSubject'] as Map?;
               final subject = classSubject?['subject'] as Map?;
               final schoolClass = classSubject?['schoolClass'] as Map?;
-              final subjectName =
-                  subject?['name']?.toString() ?? 'Subject';
-              final className =
-                  schoolClass?['name']?.toString() ?? 'Class';
+              final subjectName = subject?['name']?.toString() ?? 'Subject';
+              final className = schoolClass?['name']?.toString() ?? 'Class';
               final division = schoolClass?['division']?.toString() ?? '';
               final fullClassName = division.isNotEmpty
                   ? '$className ($division)'
@@ -178,10 +176,10 @@ class _ActiveAttendanceScreenState
                 if (item is! Map) return false;
                 final student = item['student'] as Map?;
                 final studentId = student?['id']?.toString() ?? '';
-                final name =
-                    (student?['fullName']?.toString() ?? '').toLowerCase();
-                final studentNo =
-                    (student?['studentNumber']?.toString() ?? '').toLowerCase();
+                final name = (student?['fullName']?.toString() ?? '')
+                    .toLowerCase();
+                final studentNo = (student?['studentNumber']?.toString() ?? '')
+                    .toLowerCase();
                 final currentStatus =
                     effectiveSelections[studentId] ?? 'UNMARKED';
 
@@ -414,9 +412,8 @@ class _ActiveAttendanceScreenState
                           sessionStatus: sessionStatus,
                           enableBle: enableBle,
                           palette: palette,
-                          onRetry: () => unawaited(
-                            liveNotifier.retryAdvertising(session),
-                          ),
+                          onRetry: () =>
+                              unawaited(liveNotifier.retryAdvertising(session)),
                           onGrantPermission: () async {
                             await BleAttendanceChannel.instance
                                 .requestPermissions(role: 'TEACHER');
@@ -727,9 +724,8 @@ class _ActiveAttendanceScreenState
                       error,
                       'Unable to load the session roster.',
                     ),
-                    onRetry: () => ref.invalidate(
-                      teacherSessionRosterProvider(sessionId),
-                    ),
+                    onRetry: () =>
+                        ref.invalidate(teacherSessionRosterProvider(sessionId)),
                   ),
                 ),
               );
@@ -955,7 +951,10 @@ class _ActiveAttendanceScreenState
               ),
               const SizedBox(height: 12),
               ListTile(
-                leading: Icon(Icons.check_circle_rounded, color: palette.success),
+                leading: Icon(
+                  Icons.check_circle_rounded,
+                  color: palette.success,
+                ),
                 title: const Text('Present'),
                 onTap: () => Navigator.pop(ctx, 'PRESENT'),
               ),
@@ -1010,7 +1009,10 @@ class _ActiveAttendanceScreenState
     );
     if (confirmed && mounted) {
       _lastSyncedRosterData = null;
-      ref.read(teacherLiveBleSessionProvider.notifier).clearUnsavedSelections();
+      await ref
+          .read(teacherLiveBleSessionProvider.notifier)
+          .clearUnsavedSelections();
+      if (!mounted) return;
       ref.invalidate(teacherSessionRosterProvider(sessionId));
     }
   }
@@ -1054,7 +1056,7 @@ class _ActiveAttendanceScreenState
           records: bleRecords,
         );
         liveNotifier.rememberSavedRecords(result);
-        liveNotifier.removeBleQueuedStudents(
+        await liveNotifier.removeBleQueuedStudents(
           bleRecords.map((r) => r['studentId'].toString()),
         );
       }
@@ -1185,10 +1187,7 @@ class _ActiveAttendanceScreenState
 }
 
 class _LiveCountdownBadge extends StatefulWidget {
-  const _LiveCountdownBadge({
-    required this.expiresAt,
-    required this.palette,
-  });
+  const _LiveCountdownBadge({required this.expiresAt, required this.palette});
 
   final DateTime expiresAt;
   final TeacherPalette palette;
@@ -1270,7 +1269,7 @@ class _LiveCountdownBadgeState extends State<_LiveCountdownBadge> {
   }
 }
 
-class _BleControlCard extends StatefulWidget {
+class _BleControlCard extends ConsumerStatefulWidget {
   const _BleControlCard({
     required this.liveState,
     required this.sessionStatus,
@@ -1290,10 +1289,10 @@ class _BleControlCard extends StatefulWidget {
   final VoidCallback onOpenSettings;
 
   @override
-  State<_BleControlCard> createState() => _BleControlCardState();
+  ConsumerState<_BleControlCard> createState() => _BleControlCardState();
 }
 
-class _BleControlCardState extends State<_BleControlCard>
+class _BleControlCardState extends ConsumerState<_BleControlCard>
     with SingleTickerProviderStateMixin {
   AnimationController? _controller;
 
@@ -1463,6 +1462,14 @@ class _BleControlCardState extends State<_BleControlCard>
               ),
             ],
           ),
+          if (BleAttendanceChannel.verifiedMode)
+            OutlinedButton.icon(
+              onPressed: () => ref
+                  .read(teacherLiveBleSessionProvider.notifier)
+                  .syncVerifiedAttendance(),
+              icon: const Icon(Icons.sync, size: 16),
+              label: const Text('Sync verified check-ins'),
+            ),
           if (showRetry) ...[
             const SizedBox(height: 10),
             Wrap(

@@ -130,10 +130,10 @@ export async function login({ email, password, ipAddress, userAgent, deviceIdent
   return createSession({ ...profile, attendanceDeviceId }, { ipAddress, userAgent });
 }
 
-export async function requestReplacementAtLogin({ email, password, deviceIdentifier, reason }) {
+export async function requestReplacementAtLogin({ email, password, deviceIdentifier, reason, publicKey, keyProof }) {
   const profile = await verifyLoginCredentials(email, password);
   if (profile.role !== "STUDENT") throw new AppError("Student account required", 403);
-  return requestDeviceReplacement(profile, { deviceIdentifier, reason });
+  return requestDeviceReplacement(profile, { deviceIdentifier, reason, publicKey, keyProof });
 }
 
 export async function resolveAuthenticatedContext(accessToken, deviceIdentifier) {

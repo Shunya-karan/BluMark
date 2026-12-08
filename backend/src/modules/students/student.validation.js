@@ -51,11 +51,13 @@ export const notificationsSchema = paginationSchema.extend({
 
 export const registerDeviceSchema = z.object({
   deviceIdentifier: z.string().trim().min(8).max(255),
-  publicKey: z.string().trim().min(32).max(8192).optional(),
+  publicKey: z.string().trim().min(32).max(256).optional(),
+  keyProof: z.string().max(128).optional(),
 }).strict();
 
 export const replacementRequestSchema = z.object({
   deviceIdentifier: z.string().trim().min(8).max(255),
-  publicKey: z.string().trim().min(32).max(8192).optional(),
+  publicKey: z.string().trim().min(32).max(256).optional(),
+  keyProof: z.string().max(128).optional(),
   reason: z.string().trim().min(3).max(500).optional(),
 }).strict();

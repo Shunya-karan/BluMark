@@ -570,3 +570,29 @@ export const readAllNotifications = catchAsync(async (req, res) => {
   const data = await service.readAllNotifications(req.user);
   sendResponse(res, 200, "Notification read state updated", data);
 });
+
+
+export const issueBleSessionCredential = catchAsync(async (req, res) => {
+  const data = await service.issueBleSessionCredential(req.user, req.params.sessionId, req.body);
+  res.set("Cache-Control", "no-store");
+  return sendResponse(res, 200, "Bluetooth session credential issued", data);
+});
+
+let lastRejectedBleLogAt = 0;
+
+export const recordVerifiedBleAttendance = catchAsync(async (req, res) => {
+  try {
+    const data = await service.recordVerifiedBleAttendance(req.user, req.params.sessionId, req.body);
+    return sendResponse(res, data.reused ? 200 : 201, "Verified Bluetooth attendance recorded", data);
+  } catch (error) {
+    const now = Date.now();
+    if ([400, 403, 409].includes(error?.statusCode) && now - lastRejectedBleLogAt > 10_000) {
+      lastRejectedBleLogAt = now;
+      console.warn(JSON.stringify({
+        event: "verified_ble_rejected", requestId: req.id, statusCode: error.statusCode,
+        timestamp: new Date(now).toISOString(),
+      }));
+    }
+    throw error;
+  }
+});

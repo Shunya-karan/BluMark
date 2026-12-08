@@ -8,23 +8,39 @@ class BleGattServer(private val context: Context, private val events: BleEventEm
     private val manager = context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
     private var server: BluetoothGattServer? = null
     private var activeSessionCode: String? = null
-    private var serviceReady = false
-    private val connections = mutableSetOf<BluetoothDevice>()
-    private val service = BluetoothGattService(BleConstants.SERVICE_UUID, BluetoothGattService.SERVICE_TYPE_PRIMARY).apply {
-        addCharacteristic(BluetoothGattCharacteristic(BleConstants.ATTENDANCE_WRITE_UUID, BluetoothGattCharacteristic.PROPERTY_WRITE, BluetoothGattCharacteristic.PERMISSION_WRITE))
-        addCharacteristic(BluetoothGattCharacteristic(BleConstants.ATTENDANCE_NOTIFY_UUID, BluetoothGattCharacteristic.PROPERTY_NOTIFY, BluetoothGattCharacteristic.PERMISSION_READ))
+    @Volatile private var serviceReady = false
+    @Volatile private var generation = 0
+    private val connections = java.util.concurrent.ConcurrentHashMap.newKeySet<BluetoothDevice>()
+    @Volatile private var verified: VerifiedGattSession? = null
+    private fun createService(verifiedMode: Boolean) = BluetoothGattService(BleConstants.SERVICE_UUID, BluetoothGattService.SERVICE_TYPE_PRIMARY).apply {
+        if (verifiedMode) {
+            addCharacteristic(BluetoothGattCharacteristic(BleConstants.VERIFIED_TRANSFER_UUID,
+                BluetoothGattCharacteristic.PROPERTY_READ or BluetoothGattCharacteristic.PROPERTY_WRITE,
+                BluetoothGattCharacteristic.PERMISSION_READ or BluetoothGattCharacteristic.PERMISSION_WRITE))
+        } else {
+            addCharacteristic(BluetoothGattCharacteristic(BleConstants.ATTENDANCE_WRITE_UUID, BluetoothGattCharacteristic.PROPERTY_WRITE, BluetoothGattCharacteristic.PERMISSION_WRITE))
+            addCharacteristic(BluetoothGattCharacteristic(BleConstants.ATTENDANCE_NOTIFY_UUID, BluetoothGattCharacteristic.PROPERTY_NOTIFY, BluetoothGattCharacteristic.PERMISSION_READ))
+        }
     }
 
-    fun start(sessionCode: String) {
+    internal fun confirmVerified(nonce: String, accepted: Boolean) {
+        verified?.confirm(nonce, accepted)
+    }
+
+    internal fun start(sessionCode: String, verifiedSession: VerifiedGattSession?, onReady: (Boolean) -> Unit) {
+        if (server != null) stop()
+        val attempt = ++generation
         Log.i(
             BleConstants.LOG_TAG,
             "[TEACHER][GATT] Opening server for sessionCode=$sessionCode " +
                 "serviceUuid=${BleConstants.SERVICE_UUID}",
         )
+        verified = verifiedSession
+        val service = createService(verifiedSession != null)
         activeSessionCode = sessionCode
         serviceReady = false
         try {
-            val openedServer = manager.openGattServer(context, callback)
+            val openedServer = manager.openGattServer(context, callback(attempt, onReady))
                 ?: run {
                     Log.e(BleConstants.LOG_TAG, "[TEACHER][GATT] openGattServer returned null")
                     error("Unable to open GATT server")
@@ -57,6 +73,7 @@ class BleGattServer(private val context: Context, private val events: BleEventEm
     }
 
     fun stop() {
+        generation++
         Log.i(BleConstants.LOG_TAG, "[TEACHER][GATT] Stopping server; connectedDevices=${connections.size}")
         connections.forEach { device ->
             Log.d(BleConstants.LOG_TAG, "[TEACHER][GATT] Cancelling connection; deviceType=${device.type}")
@@ -64,6 +81,7 @@ class BleGattServer(private val context: Context, private val events: BleEventEm
         }
         connections.clear()
         activeSessionCode = null
+        verified = null
         serviceReady = false
         server?.clearServices()
         server?.close()
@@ -71,8 +89,9 @@ class BleGattServer(private val context: Context, private val events: BleEventEm
         Log.i(BleConstants.LOG_TAG, "[TEACHER][GATT] Server stopped and closed")
     }
 
-    private val callback = object : BluetoothGattServerCallback() {
+    private fun callback(attempt: Int, onReady: (Boolean) -> Unit) = object : BluetoothGattServerCallback() {
         override fun onServiceAdded(status: Int, addedService: BluetoothGattService) {
+            if (attempt != generation) return
             serviceReady = status == BluetoothGatt.GATT_SUCCESS &&
                 addedService.uuid == BleConstants.SERVICE_UUID
             if (serviceReady) {
@@ -88,11 +107,16 @@ class BleGattServer(private val context: Context, private val events: BleEventEm
                         "status=$status (${gattStatusName(status)}) serviceUuid=${addedService.uuid}",
                 )
             }
+            onReady(serviceReady)
         }
 
         override fun onConnectionStateChange(device: BluetoothDevice, status: Int, newState: Int) {
+            if (attempt != generation) return
             val connected = newState == BluetoothProfile.STATE_CONNECTED
-            if (connected) connections += device else connections -= device
+            if (connected) connections += device else {
+                connections -= device
+                verified?.disconnect(device)
+            }
             Log.i(
                 BleConstants.LOG_TAG,
                 "[TEACHER][GATT] Student device ${if (connected) "connected" else "disconnected"}; " +
@@ -102,17 +126,12 @@ class BleGattServer(private val context: Context, private val events: BleEventEm
             events.emit(mapOf("type" to BleConstants.EVENT_STATUS, "state" to if (newState == BluetoothProfile.STATE_CONNECTED) "connected" else "disconnected"))
         }
 
-        override fun onCharacteristicReadRequest(
-            device: BluetoothDevice,
-            requestId: Int,
-            offset: Int,
-            characteristic: BluetoothGattCharacteristic,
-        ) {
-            Log.d(
-                BleConstants.LOG_TAG,
-                "[TEACHER][GATT] Characteristic read request; deviceType=${device.type} " +
-                    "requestId=$requestId characteristicUuid=${characteristic.uuid} offset=$offset",
-            )
+        override fun onCharacteristicReadRequest(device: BluetoothDevice, requestId: Int, offset: Int, characteristic: BluetoothGattCharacteristic) {
+            if (attempt != generation) return
+            val bytes = if (serviceReady && offset == 0 && characteristic.uuid == BleConstants.VERIFIED_TRANSFER_UUID)
+                verified?.read(device) else null
+            server?.sendResponse(device, requestId,
+                if (bytes == null) BluetoothGatt.GATT_FAILURE else BluetoothGatt.GATT_SUCCESS, 0, bytes)
         }
 
         override fun onCharacteristicWriteRequest(device: BluetoothDevice, requestId: Int, characteristic: BluetoothGattCharacteristic, preparedWrite: Boolean, responseNeeded: Boolean, offset: Int, value: ByteArray) {
@@ -122,6 +141,15 @@ class BleGattServer(private val context: Context, private val events: BleEventEm
                     "requestId=$requestId characteristicUuid=${characteristic.uuid} " +
                     "preparedWrite=$preparedWrite responseNeeded=$responseNeeded offset=$offset bytes=${value.size}",
             )
+            if (attempt != generation) return
+            val secureSession = verified
+            if (secureSession != null) {
+                val ok = serviceReady && responseNeeded && !preparedWrite && offset == 0 &&
+                    characteristic.uuid == BleConstants.VERIFIED_TRANSFER_UUID && secureSession.write(device, value)
+                if (responseNeeded) server?.sendResponse(device, requestId,
+                    if (ok) BluetoothGatt.GATT_SUCCESS else BluetoothGatt.GATT_FAILURE, 0, null)
+                return
+            }
             val packet = if (
                 characteristic.uuid == BleConstants.ATTENDANCE_WRITE_UUID && !preparedWrite && offset == 0
             ) BleAttendancePacket.decode(value, activeSessionCode) else null

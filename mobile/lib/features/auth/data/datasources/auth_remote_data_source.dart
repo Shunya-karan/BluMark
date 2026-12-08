@@ -1,3 +1,4 @@
+import '../../../../core/ble/attendance_device_registration.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/storage/secure_storage_service.dart';
 
@@ -28,13 +29,15 @@ class AuthRemoteDataSource {
     String password,
     String reason,
   ) async {
+    final identifier = await SecureStorageService().deviceIdentifier();
     await _client.post(
       '$_base/request-device-replacement',
       data: {
         'email': email,
         'password': password,
         'reason': reason,
-        'deviceIdentifier': await SecureStorageService().deviceIdentifier(),
+        'deviceIdentifier': identifier,
+        ...await attendanceDeviceRegistration(identifier),
       },
     );
   }

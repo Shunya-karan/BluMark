@@ -1,3 +1,4 @@
+import { validateAttendanceDeviceKey } from "../../utils/attendanceDeviceKey.js";
 import AppError from "../../utils/AppError.js";
 import * as repository from "./student.repository.js";
 import { getStudyMaterialSignedUrl } from "../../utils/s3Storage.js";
@@ -290,7 +291,7 @@ export async function getDevice(user) {
 
 export async function registerDevice(user, input) {
   const context = await studentContext(user);
-  const result = await repository.registerPendingDevice({ institutionId: user.institutionId, profileId: context.profile.id, ...input });
+  const result = await repository.registerPendingDevice({ institutionId: user.institutionId, profileId: context.profile.id, deviceIdentifier: input.deviceIdentifier, publicKey: validateAttendanceDeviceKey(input) });
   if (result.kind === "active_exists") throw new AppError("An active device is already registered; request a replacement.", 409);
   if (result.kind === "pending_exists") throw new AppError("A device registration is already pending.", 409);
   if (result.kind === "identifier_in_use") throw new AppError("This device is already registered.", 409);
@@ -299,7 +300,7 @@ export async function registerDevice(user, input) {
 
 export async function requestDeviceReplacement(user, input) {
   const context = await studentContext(user);
-  const result = await repository.createReplacementRequest({ institutionId: user.institutionId, profileId: context.profile.id, ...input });
+  const result = await repository.createReplacementRequest({ institutionId: user.institutionId, profileId: context.profile.id, deviceIdentifier: input.deviceIdentifier, reason: input.reason, publicKey: validateAttendanceDeviceKey(input) });
   if (result.kind === "no_active_device") {
     throw new AppError("No active device is registered.", 409, {
       deviceSetup: "registration",

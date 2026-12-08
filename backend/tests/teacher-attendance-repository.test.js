@@ -7,7 +7,8 @@ const prisma = vi.hoisted(() => {
       findFirst: vi.fn(),
       updateMany: vi.fn(),
     },
-    device: { findMany: vi.fn() },
+    device: { findMany: vi.fn(), findFirst: vi.fn() },
+    auditLog: { findFirst: vi.fn(), create: vi.fn() },
     attendanceSessionStudent: { findFirst: vi.fn(), findMany: vi.fn() },
     enrollment: {
       findFirst: vi.fn(),
@@ -228,5 +229,85 @@ describe("teacher attendance repository lifecycle", () => {
 
     expect(result).toEqual({ success: true, records: [record] });
     expect(prisma.tx.attendanceRecord.createMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("verified BLE attendance transaction", () => {
+  const proof = { studentId: "student-id", deviceId: "device-id", nonce: "ab".repeat(16) };
+  const record = { id: "record-id", status: "PRESENT", method: "BLE", deviceId: "device-id" };
+  let verifyProof;
+  beforeEach(() => {
+    verifyProof = vi.fn().mockResolvedValue("proof-digest");
+    prisma.tx.attendanceSession.findFirst.mockResolvedValue({
+      id: sessionContext.sessionId, rosterCaptured: true, status: "ACTIVE",
+      startsAt: new Date(Date.now() - 1_000), expiresAt: new Date(Date.now() + 60_000),
+      classSubject: { classId: "class", subjectId: "subject" },
+    });
+    prisma.tx.enrollment.findFirst.mockResolvedValue({ studentId: proof.studentId });
+    prisma.tx.attendanceSessionStudent.findFirst.mockResolvedValue({ studentId: proof.studentId });
+    prisma.tx.device.findFirst.mockResolvedValue({ id: proof.deviceId });
+    prisma.tx.auditLog.findFirst.mockResolvedValue(null);
+    prisma.tx.attendanceRecord.findFirst.mockResolvedValue(null);
+    prisma.tx.attendanceRecord.create.mockResolvedValue(record);
+  });
+
+  it("records verified provenance alongside attendance", async () => {
+    expect(await repository.recordVerifiedBleAttendance({ ...sessionContext, proof, verifyProof }))
+      .toEqual({ record, verified: true, reused: false });
+    expect(prisma.tx.auditLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        institutionId: sessionContext.institutionId, entityId: sessionContext.sessionId,
+        action: "ATTENDANCE_BLE_V2_VERIFIED",
+        details: expect.objectContaining({ recordId: record.id, proofHash: "proof-digest" }),
+      }),
+    });
+  });
+
+  it("returns an idempotent receipt without writing a second record", async () => {
+    prisma.tx.auditLog.findFirst.mockResolvedValue({ details: { proofHash: "proof-digest", recordId: record.id } });
+    prisma.tx.attendanceRecord.findFirst.mockResolvedValue(record);
+    expect(await repository.recordVerifiedBleAttendance({ ...sessionContext, proof, verifyProof }))
+      .toEqual({ record, verified: true, reused: true });
+    expect(prisma.tx.attendanceRecord.create).not.toHaveBeenCalled();
+    expect(prisma.tx.auditLog.create).not.toHaveBeenCalled();
+  });
+
+  it("retrieves a stored receipt after expiry without creating attendance", async () => {
+    prisma.tx.attendanceSession.findFirst.mockResolvedValue({
+      id: sessionContext.sessionId, status: "EXPIRED", expiresAt: new Date(0),
+      rosterCaptured: false, classSubject: { classId: "class", subjectId: "subject" },
+    });
+    prisma.tx.auditLog.findFirst.mockResolvedValue({ details: { proofHash: "proof-digest", recordId: record.id } });
+    prisma.tx.attendanceRecord.findFirst.mockResolvedValue(record);
+    expect(await repository.recordVerifiedBleAttendance({ ...sessionContext, proof, verifyProof }))
+      .toEqual({ record, verified: true, reused: true });
+    expect(verifyProof).toHaveBeenCalledWith(expect.objectContaining({ receiptOnly: true }));
+    expect(prisma.tx.attendanceRecord.create).not.toHaveBeenCalled();
+  });
+
+  it("does not create a new record after expiry", async () => {
+    prisma.tx.attendanceSession.findFirst.mockResolvedValue({
+      id: sessionContext.sessionId, status: "EXPIRED", expiresAt: new Date(0),
+      rosterCaptured: false, classSubject: { classId: "class", subjectId: "subject" },
+    });
+    expect(await repository.recordVerifiedBleAttendance({ ...sessionContext, proof, verifyProof }))
+      .toEqual({ conflict: true });
+    expect(verifyProof).not.toHaveBeenCalled();
+    expect(prisma.tx.attendanceRecord.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects a reused nonce with different evidence and never creates attendance", async () => {
+    prisma.tx.auditLog.findFirst.mockResolvedValue({ details: { proofHash: "previous-digest", recordId: record.id } });
+    expect(await repository.recordVerifiedBleAttendance({ ...sessionContext, proof, verifyProof }))
+      .toEqual({ conflict: true });
+    expect(prisma.tx.attendanceRecord.create).not.toHaveBeenCalled();
+  });
+
+  it("leaves attendance unchanged when the device is revoked", async () => {
+    prisma.tx.device.findFirst.mockResolvedValue(null);
+    expect(await repository.recordVerifiedBleAttendance({ ...sessionContext, proof, verifyProof }))
+      .toEqual({ invalid: true });
+    expect(verifyProof).not.toHaveBeenCalled();
+    expect(prisma.tx.attendanceRecord.create).not.toHaveBeenCalled();
   });
 });

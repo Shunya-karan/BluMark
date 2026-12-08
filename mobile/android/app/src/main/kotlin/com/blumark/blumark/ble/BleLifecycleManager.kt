@@ -17,6 +17,8 @@ class BleLifecycleManager(private val activity: Activity, private val events: Bl
     private val advertiser = BleAdvertiser(adapter, events)
     private val gattServer = BleGattServer(activity, events)
     private val scanner = BleScanner(activity, events)
+    private var advertisingGeneration = 0
+    private var verifiedClient: VerifiedGattClient? = null
 
     init {
         val bleSupported = activity.packageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE)
@@ -41,7 +43,35 @@ class BleLifecycleManager(private val activity: Activity, private val events: Bl
     fun onRequestPermissionsResult(requestCode: Int, grantResults: IntArray): Boolean =
         permissionManager.onRequestPermissionsResult(requestCode, grantResults)
 
-    fun startTeacherSession(sessionCode: String?, result: MethodChannel.Result) {
+    fun startTeacherSession(sessionCode: String?, result: MethodChannel.Result) =
+        startTeacher(sessionCode, null, result)
+
+    fun startVerifiedTeacherSession(code: String?, credential: String, expiresAt: Long,
+                                    devices: List<Map<String, String>>, result: MethodChannel.Result) {
+        require(credential.length in 32..4096 && expiresAt > System.currentTimeMillis())
+        val approved = devices.associate { it.getValue("deviceId") to
+            (it.getValue("studentId") to it.getValue("publicKey")) }
+        startTeacher(code, VerifiedGattSession(credential, expiresAt, approved, events), result)
+    }
+
+    fun confirmVerifiedAttendance(nonce: String, accepted: Boolean) {
+        gattServer.confirmVerified(nonce, accepted)
+    }
+
+    fun submitVerifiedAttendance(address: String, sessionCode: String, deviceId: String, studentId: String,
+                                  institutionId: String, classIds: Set<String>, trust: String, result: MethodChannel.Result) {
+        check(permissionManager.hasRequiredPermissions("STUDENT")) { "Bluetooth permission is required" }
+        check(verifiedClient == null) { "An attendance request is already in progress" }
+        val device = checkNotNull(adapter?.getRemoteDevice(address))
+        val client = VerifiedGattClient(activity, studentId, deviceId, institutionId, classIds, sessionCode, trust) { error ->
+            verifiedClient = null
+            if (error == null) result.success(true) else result.error("VERIFIED_BLE_ERROR", error, null)
+        }
+        verifiedClient = client
+        client.connect(device)
+    }
+
+    private fun startTeacher(sessionCode: String?, verified: VerifiedGattSession?, result: MethodChannel.Result) {
         Log.i(
             BleConstants.LOG_TAG,
             "[TEACHER] Start session requested; sessionCode=${sessionCode ?: "<missing>"}",
@@ -71,17 +101,31 @@ class BleLifecycleManager(private val activity: Activity, private val events: Bl
             )
             error("Bluetooth is turned off")
         }
-        gattServer.start(sessionCode)
-        advertiser.start(sessionCode)
-        Log.i(
-            BleConstants.LOG_TAG,
-            "[TEACHER] Start operations submitted; awaiting GATT service and advertiser callbacks",
-        )
+        val generation = ++advertisingGeneration
+        advertiser.stop()
+        gattServer.start(sessionCode, verified) { ready ->
+            activity.runOnUiThread {
+                if (generation == advertisingGeneration) {
+                    if (!ready) {
+                        gattServer.stop()
+                        events.emit(mapOf("type" to BleConstants.EVENT_STATUS, "state" to "error", "stage" to "gatt"))
+                    } else {
+                        try {
+                            advertiser.start(sessionCode)
+                        } catch (_: Exception) {
+                            gattServer.stop()
+                            events.emit(mapOf("type" to BleConstants.EVENT_STATUS, "state" to "error", "stage" to "advertising"))
+                        }
+                    }
+                }
+            }
+        }
         result.success(true)
     }
 
     fun stopTeacherSession(result: MethodChannel.Result) {
         Log.i(BleConstants.LOG_TAG, "[TEACHER] Stop session requested")
+        advertisingGeneration++
         advertiser.stop()
         gattServer.stop()
         Log.i(BleConstants.LOG_TAG, "[TEACHER] Stop session operations completed")
@@ -146,8 +190,10 @@ class BleLifecycleManager(private val activity: Activity, private val events: Bl
 
     fun release() {
         Log.i(BleConstants.LOG_TAG, "[PLATFORM] Releasing BLE resources")
+        advertisingGeneration++
         advertiser.stop()
         gattServer.stop()
+        verifiedClient?.cancel()
         scanner.stop()
     }
 

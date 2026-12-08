@@ -5,6 +5,10 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+dependencies {
+    implementation("com.google.crypto.tink:tink-android:1.13.0")
+}
+
 android {
     namespace = "com.blumark.blumark"
     compileSdk = flutter.compileSdkVersion

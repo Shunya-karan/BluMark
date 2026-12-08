@@ -316,6 +316,17 @@ class TeacherRepository {
     return _remote.bulkMarkAttendance(token, sessionId, records);
   }
 
+  Future<Map<String, dynamic>> issueBleCredential(
+    String sessionId,
+    String publicKey,
+  ) async =>
+      _remote.issueBleCredential(await _getToken(), sessionId, publicKey);
+
+  Future<Map<String, dynamic>> recordVerifiedBle(
+    String sessionId,
+    Map<String, dynamic> proof,
+  ) async => _remote.recordVerifiedBle(await _getToken(), sessionId, proof);
+
   Future<Map<String, dynamic>> recordBleAttendance({
     required String sessionId,
     required List<Map<String, dynamic>> records,

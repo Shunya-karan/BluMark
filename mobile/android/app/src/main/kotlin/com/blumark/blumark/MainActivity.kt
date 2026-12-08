@@ -17,6 +17,7 @@ import io.flutter.plugin.common.MethodChannel
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import com.blumark.blumark.ble.BleLifecycleManager
+import com.blumark.blumark.ble.AttendanceDeviceCredential
 import java.io.File
 import java.io.FileOutputStream
 
@@ -51,6 +52,36 @@ class MainActivity : FlutterActivity() {
                         call.argument<String>("sessionCode"),
                         loggedResult,
                     )
+                    "prepareVerifiedTeacherKey" -> {
+                        check(packageName.endsWith(".teacher"))
+                        result.success(AttendanceDeviceCredential.teacherPublicKey())
+                    }
+                    "startVerifiedTeacherSession" -> {
+                        check(packageName.endsWith(".teacher"))
+                        bleManager.startVerifiedTeacherSession(
+                            call.argument<String>("sessionCode"), checkNotNull(call.argument<String>("credential")),
+                            checkNotNull(call.argument<Number>("expiresAt")).toLong(),
+                            checkNotNull(call.argument<List<Map<String, String>>>("devices")), result,
+                        )
+                    }
+                    "confirmVerifiedAttendance" -> {
+                        check(packageName.endsWith(".teacher"))
+                        bleManager.confirmVerifiedAttendance(checkNotNull(call.argument<String>("nonce")),
+                            call.argument<Boolean>("accepted") == true)
+                        result.success(true)
+                    }
+                    "submitVerifiedStudentAttendance" -> {
+                        check(packageName.endsWith(".student"))
+                        bleManager.submitVerifiedAttendance(
+                            checkNotNull(call.argument<String>("deviceAddress")),
+                            checkNotNull(call.argument<String>("sessionCode")),
+                            checkNotNull(call.argument<String>("registeredDeviceId")),
+                            checkNotNull(call.argument<String>("studentId")),
+                            checkNotNull(call.argument<String>("institutionId")),
+                            checkNotNull(call.argument<List<String>>("classIds")).toSet(),
+                            checkNotNull(call.argument<String>("trust")), result,
+                        )
+                    }
                     "stopTeacherSession" -> bleManager.stopTeacherSession(loggedResult)
                     "startStudentScan" -> bleManager.startStudentScan(loggedResult)
                     "stopStudentScan" -> bleManager.stopStudentScan(loggedResult)
@@ -70,6 +101,17 @@ class MainActivity : FlutterActivity() {
                     error,
                 )
                 loggedResult.error("BLE_ERROR", error.message, null)
+            }
+        }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "blumark/attendance_device_key").setMethodCallHandler { call, result ->
+            if (call.method != "registerKey" || !packageName.endsWith(".student")) {
+                result.notImplemented()
+                return@setMethodCallHandler
+            }
+            try {
+                result.success(AttendanceDeviceCredential.registration(call.argument<String>("deviceIdentifier").orEmpty()))
+            } catch (_: Exception) {
+                result.error("DEVICE_KEY_UNAVAILABLE", "Could not prepare the attendance device key", null)
             }
         }
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, EVENTS).setStreamHandler(eventSink)

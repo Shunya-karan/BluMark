@@ -13,6 +13,8 @@ export const loginSchema = z.object({
 
 export const requestReplacementAtLoginSchema = loginSchema.extend({
   deviceIdentifier,
+  publicKey: z.string().max(256).optional(),
+  keyProof: z.string().max(128).optional(),
   reason: z.string().trim().min(3).max(500),
 });
 

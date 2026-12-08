@@ -268,3 +268,17 @@ export const bleAttendanceSchema = z.object({
     .refine((records) => new Set(records.map(({ studentId }) => studentId)).size === records.length,
       "Duplicate student IDs are not allowed"),
 }).strict();
+
+export const bleCredentialSchema = z.object({
+  teacherKey: z.string().min(32).max(256),
+}).strict();
+
+export const bleProofSchema = z.object({
+  studentId: z.uuid(),
+  deviceId: z.uuid(),
+  credential: z.string().min(32).max(4096),
+  nonce: z.string().regex(/^[a-f0-9]{32}$/),
+  issuedAt: z.number().int().nonnegative(),
+  teacherSignature: z.string().min(32).max(128),
+  studentSignature: z.string().min(32).max(128),
+}).strict();
