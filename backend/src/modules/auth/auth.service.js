@@ -33,7 +33,7 @@ import { hashPassword, verifyPassword, validatePasswordLength, generateTemporary
 import { generateSecureToken, hashToken, validateTokenFormat } from "../../utils/auth/token.util.js";
 
 const IDLE_SESSION_MS = 7 * 24 * 60 * 60 * 1000;
-const ABSOLUTE_SESSION_MS = 30 * 24 * 60 * 60 * 1000;
+const ABSOLUTE_SESSION_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_FAILED_LOGINS = 5;
 const LOCKOUT_MS = 15 * 60 * 1000;
 const MAX_PROFILES_PER_INSTITUTION = Number(process.env.MAX_PROFILES_PER_INSTITUTION || 10000);

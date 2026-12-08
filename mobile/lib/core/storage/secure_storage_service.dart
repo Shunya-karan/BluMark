@@ -2,6 +2,27 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'dart:math';
 
 class SecureStorageService {
+  Future<void> saveRememberedCredentials(
+    String role,
+    String email,
+    String password,
+  ) async {
+    await _storage.write(key: 'remember.$role.email', value: email);
+    await _storage.write(key: 'remember.$role.password', value: password);
+  }
+
+  Future<Map<String, String>?> rememberedCredentials(String role) async {
+    final email = await _storage.read(key: 'remember.$role.email');
+    final password = await _storage.read(key: 'remember.$role.password');
+    if (email == null || password == null) return null;
+    return {'email': email, 'password': password};
+  }
+
+  Future<void> clearRememberedCredentials(String role) async {
+    await _storage.delete(key: 'remember.$role.email');
+    await _storage.delete(key: 'remember.$role.password');
+  }
+
   static const _accessToken = 'auth.access_token';
   static const _refreshToken = 'auth.refresh_token';
 

@@ -7,6 +7,7 @@ import '../storage/secure_storage_service.dart';
 
 class ApiClient {
   static const _diagnosticsEnabled = true;
+  static void Function()? onSessionExpired;
 
   ApiClient()
     : dio = Dio(
@@ -20,7 +21,77 @@ class ApiClient {
             'Content-Type': 'application/json',
           },
         ),
+      ) {
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onError: (error, handler) async {
+          final options = error.requestOptions;
+          if (error.response?.statusCode != 401 ||
+              options.headers['Authorization'] == null ||
+              options.extra['authRetried'] == true ||
+              options.path.contains('/auth/')) {
+            handler.next(error);
+            return;
+          }
+          try {
+            final stored = await SecureStorageService().getAccessToken();
+            final failed = options.headers['Authorization'];
+            final token = stored != null && failed != 'Bearer $stored'
+                ? stored
+                : await _refreshAccessToken();
+            options.headers['Authorization'] = 'Bearer $token';
+            options.extra['authRetried'] = true;
+            handler.resolve(await dio.fetch<dynamic>(options));
+          } catch (_) {
+            handler.next(error);
+          }
+        },
+      ),
+    );
+  }
+
+  static Future<String>? _refreshing;
+  static Future<String> _refreshAccessToken() {
+    return _refreshing ??= _performRefresh().whenComplete(
+      () => _refreshing = null,
+    );
+  }
+
+  static Future<String> _performRefresh() async {
+    final storage = SecureStorageService();
+    final refresh = await storage.getRefreshToken();
+    if (refresh == null) throw StateError('Session expired');
+    final client = Dio(
+      BaseOptions(
+        baseUrl: AppConfig.apiBaseUrl,
+        connectTimeout: const Duration(seconds: 12),
+        receiveTimeout: const Duration(seconds: 15),
+      ),
+    );
+    try {
+      final response = await client.post<dynamic>(
+        '/api/v1/auth/refresh',
+        data: {
+          'refreshToken': refresh,
+          'deviceIdentifier': await storage.deviceIdentifier(),
+        },
       );
+      final data = response.data['data'] as Map;
+      final access = data['accessToken'] as String;
+      await storage.saveAccessToken(access);
+      await storage.saveRefreshToken(data['refreshToken'] as String);
+      return access;
+    } on DioException catch (error) {
+      if (error.response?.statusCode == 401 ||
+          error.response?.statusCode == 403) {
+        await storage.clearTokens();
+        onSessionExpired?.call();
+      }
+      rethrow;
+    } finally {
+      client.close();
+    }
+  }
 
   final Dio dio;
 

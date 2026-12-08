@@ -6,7 +6,8 @@ import api, { errorMessage } from "../../services/api";
 export default function LoginPage() {
   const { user, signIn } = useAuth();
   const nav = useNavigate();
-  const [form, setForm] = useState({ email: "", password: "" });
+  const [form, setForm] = useState({ email: localStorage.getItem("blumark_remembered_email") || "", password: "" });
+  const [remember, setRemember] = useState(() => Boolean(localStorage.getItem("blumark_remembered_email")));
   const [error, setError] = useState("");
   const [recovery, setRecovery] = useState(false);
   const [notice, setNotice] = useState("");
@@ -24,6 +25,8 @@ export default function LoginPage() {
         return;
       }
       await signIn(form);
+      if (remember) localStorage.setItem("blumark_remembered_email", form.email);
+      else localStorage.removeItem("blumark_remembered_email");
       nav("/");
     } catch (err) {
       setError(errorMessage(err));
@@ -98,6 +101,11 @@ export default function LoginPage() {
                   onChange={(e) => setForm({ ...form, password: e.target.value })}
                 />
               </div>
+              <label className="mt-3 flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+                Remember me
+              </label>
+              {remember && <p className="text-xs">Your browser can save your password when prompted.</p>}
               <button
                 type="button"
                 className="my-2 text-sm text-brand"

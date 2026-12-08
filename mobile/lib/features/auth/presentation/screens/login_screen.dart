@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/config/app_role.dart';
+import '../../../../core/storage/secure_storage_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/student_theme.dart';
 import '../../../../core/theme/teacher_theme.dart';
@@ -23,6 +24,39 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+
+  bool _remember = false;
+  final _credentialStorage = SecureStorageService();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCredentials();
+  }
+
+  Future<void> _loadCredentials() async {
+    final saved = await _credentialStorage.rememberedCredentials(
+      _effectiveRole,
+    );
+    if (!mounted || saved == null) return;
+    setState(() {
+      _remember = true;
+      _emailController.text = saved['email']!;
+      _passwordController.text = saved['password']!;
+    });
+  }
+
+  Future<void> _saveRemembered(
+    String role,
+    String email,
+    String password,
+  ) async {
+    if (_remember) {
+      await _credentialStorage.saveRememberedCredentials(role, email, password);
+    } else {
+      await _credentialStorage.clearRememberedCredentials(role);
+    }
+  }
 
   bool _obscurePassword = true;
   bool _isSubmitting = false;
@@ -45,10 +79,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final effectiveRole = (widget.role ?? appRole.apiRole).toUpperCase();
     final isRoleTeacher = effectiveRole == 'TEACHER';
 
-    final studentPalette =
-        isRoleTeacher ? null : StudentPalette.of(context);
-    final teacherPalette =
-        isRoleTeacher ? TeacherPalette.of(context) : null;
+    final studentPalette = isRoleTeacher ? null : StudentPalette.of(context);
+    final teacherPalette = isRoleTeacher ? TeacherPalette.of(context) : null;
 
     final bgColor =
         studentPalette?.background ??
@@ -79,8 +111,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           Positioned.fill(
             child: DecoratedBox(
               decoration: BoxDecoration(
-                gradient: studentPalette?.canvas ??
-                    teacherPalette!.canvasGradient,
+                gradient:
+                    studentPalette?.canvas ?? teacherPalette!.canvasGradient,
               ),
             ),
           ),
@@ -118,9 +150,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           const SizedBox(height: 24),
                         ],
                         Text(
-                          isRoleTeacher
-                              ? 'Faculty Sign In'
-                              : 'Welcome back',
+                          isRoleTeacher ? 'Faculty Sign In' : 'Welcome back',
                           style: TextStyle(
                             color: textPrimary,
                             fontSize: isCompactPhone(context) ? 24 : 26,
@@ -221,6 +251,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                   }
                                   return null;
                                 },
+                              ),
+                              CheckboxListTile(
+                                contentPadding: EdgeInsets.zero,
+                                value: _remember,
+                                onChanged: isBusy
+                                    ? null
+                                    : (value) => setState(
+                                        () => _remember = value ?? false,
+                                      ),
+                                title: const Text('Remember me'),
+                                controlAffinity:
+                                    ListTileControlAffinity.leading,
                               ),
                               if (errorMessage != null)
                                 _ErrorMessageBox(
@@ -339,7 +381,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final auth = ref.read(authProvider.notifier);
     try {
       final success = await auth.login(email, password, role);
-      if (!mounted || success) return;
+      if (success) {
+        await _saveRemembered(role, email, password);
+        return;
+      }
+      if (!mounted) return;
 
       final authState = ref.read(authProvider);
       final deviceSetup = authState.deviceSetup;
@@ -366,7 +412,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         }
 
         final signedIn = await auth.login(email, password, role);
-        if (!mounted || signedIn) return;
+        if (signedIn) {
+          await _saveRemembered(role, email, password);
+          return;
+        }
+        if (!mounted) return;
       }
       setState(() => _localErrorMessage = ref.read(authProvider).message);
     } catch (e) {

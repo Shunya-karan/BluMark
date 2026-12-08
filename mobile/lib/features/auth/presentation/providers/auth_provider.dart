@@ -52,18 +52,30 @@ final authRepositoryProvider = Provider(
       AuthRepository(AuthRemoteDataSource(ApiClient()), SecureStorageService()),
 );
 
-final authProvider = StateNotifierProvider<AuthController, AuthState>(
-  (ref) => AuthController(
+final authProvider = StateNotifierProvider<AuthController, AuthState>((ref) {
+  final controller = AuthController(
     ref.read(authRepositoryProvider),
     ref.watch(appRoleProvider),
-  ),
-);
+  );
+  void expireSession() => controller.sessionExpired();
+  ApiClient.onSessionExpired = expireSession;
+  ref.onDispose(() {
+    if (ApiClient.onSessionExpired == expireSession) {
+      ApiClient.onSessionExpired = null;
+    }
+  });
+  return controller;
+});
 
 class AuthController extends StateNotifier<AuthState> {
   AuthController(this._repository, [this._appRole = AppRole.student])
     : super(const AuthState(AuthStatus.initial));
   final AuthRepository _repository;
   final AppRole _appRole;
+
+  void sessionExpired() {
+    state = const AuthState(AuthStatus.unauthenticated, message: 'Your session has expired. Please sign in again.');
+  }
 
   Future<void> restore() async {
     if (state.status == AuthStatus.loading ||
