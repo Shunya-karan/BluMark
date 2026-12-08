@@ -33,6 +33,7 @@ export async function verifyAccessToken(token) {
   if (!key) throw new Error("JWT signing key is not configured.");
   const { payload, protectedHeader } = await jwtVerify(token, key, {
     algorithms: ["HS256"],
+    requiredClaims: ["exp", "iat", "sub", "sid"],
     issuer: ISSUER,
     audience: AUDIENCE,
   });

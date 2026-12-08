@@ -35,26 +35,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _loadCredentials() async {
-    final saved = await _credentialStorage.rememberedCredentials(
-      _effectiveRole,
-    );
-    if (!mounted || saved == null) return;
+    final saved = await _credentialStorage.rememberedEmail(_effectiveRole);
+    if (!mounted || saved == null || _emailController.text.isNotEmpty) return;
     setState(() {
       _remember = true;
-      _emailController.text = saved['email']!;
-      _passwordController.text = saved['password']!;
+      _emailController.text = saved;
     });
   }
 
-  Future<void> _saveRemembered(
-    String role,
-    String email,
-    String password,
-  ) async {
+  Future<void> _saveRemembered(String role, String email) async {
     if (_remember) {
-      await _credentialStorage.saveRememberedCredentials(role, email, password);
+      await _credentialStorage.rememberEmail(role, email);
     } else {
-      await _credentialStorage.clearRememberedCredentials(role);
+      await _credentialStorage.forgetEmail(role);
     }
   }
 
@@ -196,6 +189,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             children: [
                               TextFormField(
                                 controller: _emailController,
+                                autofillHints: const [AutofillHints.username],
                                 keyboardType: TextInputType.emailAddress,
                                 textInputAction: TextInputAction.next,
                                 enabled: !isBusy,
@@ -220,6 +214,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               const SizedBox(height: 16),
                               TextFormField(
                                 controller: _passwordController,
+                                autofillHints: const [AutofillHints.password],
                                 obscureText: _obscurePassword,
                                 textInputAction: TextInputAction.done,
                                 enabled: !isBusy,
@@ -260,7 +255,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                     : (value) => setState(
                                         () => _remember = value ?? false,
                                       ),
-                                title: const Text('Remember me'),
+                                title: const Text('Remember email'),
                                 controlAffinity:
                                     ListTileControlAffinity.leading,
                               ),
@@ -382,7 +377,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     try {
       final success = await auth.login(email, password, role);
       if (success) {
-        await _saveRemembered(role, email, password);
+        await _saveRemembered(role, email);
         return;
       }
       if (!mounted) return;
@@ -413,7 +408,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
         final signedIn = await auth.login(email, password, role);
         if (signedIn) {
-          await _saveRemembered(role, email, password);
+          await _saveRemembered(role, email);
           return;
         }
         if (!mounted) return;

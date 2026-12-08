@@ -32,8 +32,22 @@ import AppError from "../../utils/AppError.js";
 import { hashPassword, verifyPassword, validatePasswordLength, generateTemporaryPassword } from "../../utils/auth/password.util.js";
 import { generateSecureToken, hashToken, validateTokenFormat } from "../../utils/auth/token.util.js";
 
-const IDLE_SESSION_MS = 7 * 24 * 60 * 60 * 1000;
-const ABSOLUTE_SESSION_MS = 7 * 24 * 60 * 60 * 1000;
+const SESSION_ROLES = ["STUDENT", "TEACHER", "INSTITUTION_ADMIN"];
+const DEFAULT_SESSION_HOURS = 168;
+function sessionHours(role, kind) {
+  const key = `AUTH_${role}_${kind}_HOURS`;
+  const value = Number(process.env[key] ?? DEFAULT_SESSION_HOURS);
+  if (!Number.isInteger(value) || value < 1 || value > DEFAULT_SESSION_HOURS) {
+    throw new Error(`${key} must be an integer from 1 to 168`);
+  }
+  return value * 3_600_000;
+}
+const sessionPolicies = Object.fromEntries(SESSION_ROLES.map((role) => [
+  role, { idle: sessionHours(role, "IDLE"), absolute: sessionHours(role, "ABSOLUTE") },
+]));
+function sessionPolicy(role) {
+  return sessionPolicies[role] ?? sessionPolicies.STUDENT;
+}
 const MAX_FAILED_LOGINS = 5;
 const LOCKOUT_MS = 15 * 60 * 1000;
 const MAX_PROFILES_PER_INSTITUTION = Number(process.env.MAX_PROFILES_PER_INSTITUTION || 10000);
@@ -54,13 +68,13 @@ function activeProfile(profile) {
   );
 }
 
-function tokenResponse(accessToken, refreshToken, profile) {
+function tokenResponse(accessToken, refreshToken, profile, expiresAt, now) {
   return {
     accessToken,
     refreshToken,
     tokenType: "Bearer",
     expiresIn: getAccessTokenTtl(),
-    refreshExpiresIn: Math.floor(IDLE_SESSION_MS / 1000),
+    refreshExpiresIn: Math.max(0, Math.ceil((expiresAt - now) / 1000)),
     profile: { ...sanitizeProfile(profile), attendanceDeviceApproved: Boolean(profile.attendanceDeviceId), attendanceDeviceId: profile.attendanceDeviceId },
   };
 }
@@ -69,8 +83,9 @@ async function createSession(profile, metadata = {}) {
   const now = new Date();
   const familyId = randomUUID();
   const refreshToken = generateSecureToken();
-  const absoluteExpiresAt = new Date(now.getTime() + ABSOLUTE_SESSION_MS);
-  const expiresAt = new Date(Math.min(now.getTime() + IDLE_SESSION_MS, absoluteExpiresAt.getTime()));
+  const policy = sessionPolicy(profile.role);
+  const absoluteExpiresAt = new Date(now.getTime() + policy.absolute);
+  const expiresAt = new Date(Math.min(now.getTime() + policy.idle, absoluteExpiresAt.getTime()));
   await createAuthSession({
     familyId,
     profileId: profile.id,
@@ -82,7 +97,7 @@ async function createSession(profile, metadata = {}) {
     userAgent: metadata.userAgent?.slice(0, 512) || null,
   });
   const accessToken = await signAccessToken({ profileId: profile.id, sessionId: familyId, now });
-  return tokenResponse(accessToken, refreshToken, profile);
+  return tokenResponse(accessToken, refreshToken, profile, expiresAt, now);
 }
 
 async function verifyLoginCredentials(email, password) {
@@ -158,13 +173,13 @@ export async function refreshSession(refreshToken, metadata = {}) {
 
   const now = new Date();
   const nextToken = generateSecureToken();
-  const idleExpiresAt = new Date(now.getTime() + IDLE_SESSION_MS);
+
   const result = await rotateRefreshToken({
     deviceIdentifier: metadata.deviceIdentifier,
     tokenHash: hashToken(refreshToken),
     newTokenHash: hashToken(nextToken),
     now,
-    idleExpiresAt,
+    idleExpiryForRole: (role) => new Date(now.getTime() + sessionPolicy(role).idle),
     ipAddress: metadata.ipAddress?.slice(0, 64) || null,
     userAgent: metadata.userAgent?.slice(0, 512) || null,
   });
@@ -184,7 +199,7 @@ export async function refreshSession(refreshToken, metadata = {}) {
     sessionId: result.familyId,
     now,
   });
-  return tokenResponse(accessToken, nextToken, result.profile);
+  return tokenResponse(accessToken, nextToken, result.profile, result.expiresAt ?? result.absoluteExpiresAt ?? new Date(now.getTime() + sessionPolicy(result.profile.role).idle), now);
 }
 
 export async function logout(sessionId) {
@@ -382,7 +397,7 @@ export async function provisionUsers(admin, records) {
       });
       creation.resultRef.emailDelivery = "sent";
     } catch (error) {
-      console.error({ event: "provision_email_failed", email: creation.email, code: error?.code || "MAIL_DELIVERY_FAILED" });
+      console.error({ event: "provision_email_failed", code: error?.code || "MAIL_DELIVERY_FAILED" });
       creation.resultRef.emailDelivery = "failed";
     }
   }
@@ -437,7 +452,7 @@ export async function resendCredentials(admin, profileId) {
     });
     return { status: "resent", emailDelivery: "sent" };
   } catch (error) {
-    console.error({ event: "resend_provision_email_failed", email: credential.profile.email, code: error?.code || "MAIL_DELIVERY_FAILED" });
+    console.error({ event: "resend_provision_email_failed", code: error?.code || "MAIL_DELIVERY_FAILED" });
     return { status: "resent", emailDelivery: "failed" };
   }
 }

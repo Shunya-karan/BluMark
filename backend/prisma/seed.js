@@ -43,6 +43,9 @@ async function main() {
   const tempPassword = generateTemporaryPassword();
   const passwordHash = await hashPassword(tempPassword);
 
+  if (process.env.NODE_ENV === "production" || process.env.ALLOW_DESTRUCTIVE_SEED !== "true") {
+    throw new Error("Destructive seed requires a non-production database and ALLOW_DESTRUCTIVE_SEED=true.");
+  }
   await clearDatabase();
 
   // 1. Create Institution

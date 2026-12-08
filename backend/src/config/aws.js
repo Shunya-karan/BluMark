@@ -7,10 +7,10 @@ export const SIGNED_URL_EXPIRY = Number(
   process.env.AWS_S3_SIGNED_URL_EXPIRY || 300
 );
 
+if (!Number.isInteger(SIGNED_URL_EXPIRY) || SIGNED_URL_EXPIRY < 1 || SIGNED_URL_EXPIRY > 900) {
+  throw new Error("AWS_S3_SIGNED_URL_EXPIRY must be an integer from 1 to 900 seconds");
+}
+
 export const s3Client = new S3Client({
   region: AWS_REGION,
-  credentials: {
-    accessKeyId: process.env.AWS_ACCESS_KEY_ID,
-    secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
-  },
 });

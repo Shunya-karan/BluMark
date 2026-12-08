@@ -29,7 +29,7 @@ export function useCookieTransport(req) {
 export function setAuthCookies(res, session) {
   res.set("Cache-Control", "no-store");
   res.cookie("blumark_access", session.accessToken, common(session.expiresIn * 1000));
-  res.cookie("blumark_refresh", session.refreshToken, common(7 * 24 * 60 * 60 * 1000));
+  res.cookie("blumark_refresh", session.refreshToken, common((session.refreshExpiresIn ?? 604800) * 1000));
 }
 
 export function clearAuthCookies(res) {

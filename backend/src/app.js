@@ -1,4 +1,6 @@
 import express from "express";
+import { randomUUID } from "node:crypto";
+import rateLimit from "express-rate-limit";
 import helmet from "helmet";
 import swaggerUi from "swagger-ui-express";
 import { checkDatabaseConnection } from "./repositories/database.repository.js";
@@ -20,6 +22,11 @@ import errorHandler from "./middleware/error-handler.js";
 const app = express();
 
 app.set("trust proxy", Number(process.env.TRUST_PROXY_HOPS || 0));
+app.use((req, res, next) => {
+  req.id = randomUUID();
+  res.setHeader("X-Request-ID", req.id);
+  next();
+});
 app.use(helmet());
 app.use((req, res, next) => {
   if (process.env.NODE_ENV === "production" && !req.secure) {
@@ -28,6 +35,17 @@ app.use((req, res, next) => {
   next();
 });
 app.use(createCorsMiddleware());
+app.use("/api/v1", rateLimit({
+  windowMs: 60_000,
+  limit: 600,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { success: false, message: "Too many requests. Try again shortly." },
+}));
+app.use("/api/v1/auth", (_req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
+  next();
+});
 app.use("/api/docs", (_req, res, next) => {
   res.setHeader(
     "Content-Security-Policy",
@@ -63,8 +81,10 @@ app.use("/api/v1/admin", userRoutes);
 app.use("/api/v1/admin", deviceRoutes);
 app.use("/api/v1/admin", notificationRoutes);
 
-app.get("/api/docs.json", (_req, res) => res.json(openApi));
-app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(openApi));
+if (process.env.NODE_ENV !== "production" && process.env.SWAGGER_ENABLED !== "false") {
+  app.get("/api/docs.json", (_req, res) => res.json(openApi));
+  app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(openApi));
+}
 app.use(notFound);
 app.use(errorHandler);
 export default app;

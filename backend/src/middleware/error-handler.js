@@ -12,21 +12,20 @@ const errorHandler = (err, req, res, next) => {
 
   const statusCode = e.statusCode || err.status || err.statusCode || 500;
 
-  // Print full error stack to the terminal for debugging
-  console.error("==================== API ERROR ====================");
-  console.error(`Request: ${req.method} ${req.path}`);
-  console.error(`Status:  ${statusCode}`);
-  console.error(`Code:    ${err.code || "N/A"}`);
-  console.error("Details:");
-  console.error(err.stack || err);
-  console.error("===================================================");
+  if (statusCode >= 500) {
+    console.error(JSON.stringify({
+      event: "api_error", requestId: req.id, method: req.method,
+      route: req.route?.path, statusCode, errorType: err.name,
+      errorCode: typeof err.code === "string" && /^[A-Z0-9_]{1,40}$/.test(err.code) ? err.code : undefined,
+    }));
+  }
 
   const body = {
     success: false,
-    message: e instanceof AppError ? e.message : "Internal server error",
+    message: statusCode < 500 && e instanceof AppError ? e.message : "Internal server error",
   };
 
-  if (e.details) {
+  if (statusCode < 500 && e.details) {
     body.details = e.details;
   }
 

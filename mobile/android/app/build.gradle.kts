@@ -5,6 +5,13 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+val releaseStore = providers.environmentVariable("BLUMARK_KEYSTORE_PATH").orNull
+val releaseStorePassword = providers.environmentVariable("BLUMARK_KEYSTORE_PASSWORD").orNull
+val releaseKeyAlias = providers.environmentVariable("BLUMARK_KEY_ALIAS").orNull
+val releaseKeyPassword = providers.environmentVariable("BLUMARK_KEY_PASSWORD").orNull
+val hasReleaseSigning = listOf(releaseStore, releaseStorePassword, releaseKeyAlias, releaseKeyPassword)
+    .all { !it.isNullOrBlank() }
+
 android {
     namespace = "com.blumark.blumark"
     compileSdk = flutter.compileSdkVersion
@@ -16,6 +23,7 @@ android {
     }
 
     defaultConfig {
+        manifestPlaceholders["blumarkAllowCleartext"] = "false"
         applicationId = "com.blumark.blumark"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
@@ -37,9 +45,21 @@ android {
         }
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("blumarkRelease") {
+                storeFile = file(requireNotNull(releaseStore))
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
+        debug { manifestPlaceholders["blumarkAllowCleartext"] = "true" }
         release {
-            signingConfig = signingConfigs.getByName("debug")
+            if (hasReleaseSigning) signingConfig = signingConfigs.getByName("blumarkRelease")
         }
     }
 }
@@ -52,4 +72,11 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+
+gradle.taskGraph.whenReady {
+    if (allTasks.any { it.project == project && (it.name.startsWith("package") || it.name.startsWith("bundle")) && it.name.contains("Release") } && !hasReleaseSigning) {
+        throw GradleException("BluMark release signing requires BLUMARK_KEYSTORE_PATH, BLUMARK_KEYSTORE_PASSWORD, BLUMARK_KEY_ALIAS and BLUMARK_KEY_PASSWORD.")
+    }
 }

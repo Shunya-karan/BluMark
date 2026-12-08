@@ -1,12 +1,13 @@
 import 'dart:developer' as developer;
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import '../config/app_config.dart';
 import 'api_exception.dart';
 import '../storage/secure_storage_service.dart';
 
 class ApiClient {
-  static const _diagnosticsEnabled = true;
+  static const _diagnosticsEnabled = kDebugMode;
   static void Function()? onSessionExpired;
 
   ApiClient()
@@ -29,7 +30,13 @@ class ApiClient {
           if (error.response?.statusCode != 401 ||
               options.headers['Authorization'] == null ||
               options.extra['authRetried'] == true ||
-              options.path.contains('/auth/')) {
+              (options.path.contains('/auth/') &&
+                  !options.path.endsWith('/auth/me'))) {
+            handler.next(error);
+            return;
+          }
+          final generation = options.extra['sessionGeneration'];
+          if (generation != SecureStorageService.sessionGeneration) {
             handler.next(error);
             return;
           }
@@ -39,9 +46,20 @@ class ApiClient {
             final token = stored != null && failed != 'Bearer $stored'
                 ? stored
                 : await _refreshAccessToken();
+            if (generation != SecureStorageService.sessionGeneration) {
+              handler.next(error);
+              return;
+            }
             options.headers['Authorization'] = 'Bearer $token';
             options.extra['authRetried'] = true;
+            final body = options.data;
+            if (body is FormData) {
+              options.data = body.clone();
+              options.headers.remove(Headers.contentLengthHeader);
+            }
             handler.resolve(await dio.fetch<dynamic>(options));
+          } on DioException catch (retryError) {
+            handler.next(retryError);
           } catch (_) {
             handler.next(error);
           }
@@ -59,8 +77,16 @@ class ApiClient {
 
   static Future<String> _performRefresh() async {
     final storage = SecureStorageService();
+    final generation = SecureStorageService.sessionGeneration;
     final refresh = await storage.getRefreshToken();
-    if (refresh == null) throw StateError('Session expired');
+    if (refresh == null) {
+      if (generation == SecureStorageService.sessionGeneration) {
+        await storage.clearTokens();
+        if (SecureStorageService.sessionGeneration == generation + 1)
+          onSessionExpired?.call();
+      }
+      throw StateError('Session expired');
+    }
     final client = Dio(
       BaseOptions(
         baseUrl: AppConfig.apiBaseUrl,
@@ -78,14 +104,19 @@ class ApiClient {
       );
       final data = response.data['data'] as Map;
       final access = data['accessToken'] as String;
-      await storage.saveAccessToken(access);
-      await storage.saveRefreshToken(data['refreshToken'] as String);
+      await storage.saveSession(
+        access,
+        data['refreshToken'] as String,
+        generation,
+      );
       return access;
     } on DioException catch (error) {
-      if (error.response?.statusCode == 401 ||
-          error.response?.statusCode == 403) {
+      if (generation == SecureStorageService.sessionGeneration &&
+          (error.response?.statusCode == 401 ||
+              error.response?.statusCode == 403)) {
         await storage.clearTokens();
-        onSessionExpired?.call();
+        if (SecureStorageService.sessionGeneration == generation + 1)
+          onSessionExpired?.call();
       }
       rethrow;
     } finally {
@@ -187,6 +218,7 @@ class ApiClient {
       sendTimeout: const Duration(minutes: 2),
       receiveTimeout: const Duration(minutes: 2),
       contentType: 'multipart/form-data',
+      extra: {'sessionGeneration': SecureStorageService.sessionGeneration},
       headers: {
         if (token != null) 'Authorization': 'Bearer $token',
         if (token != null)
@@ -198,6 +230,7 @@ class ApiClient {
   Future<Options> _options(String? token) async {
     if (token == null) return Options();
     return Options(
+      extra: {'sessionGeneration': SecureStorageService.sessionGeneration},
       headers: {
         'Authorization': 'Bearer $token',
         'X-Student-Device': await SecureStorageService().deviceIdentifier(),
@@ -233,12 +266,11 @@ class ApiClient {
       throw const ApiException('The server returned an unexpected response.');
     } on DioException catch (error) {
       final data = error.response?.data;
-      final responseMessage = _responseMessage(data);
       _diagnostic(
         '$method request failed type=${error.type.name} '
         'status=${error.response?.statusCode} '
         'elapsedMs=${DateTime.now().difference(startedAt).inMilliseconds} '
-        'responseMessage=${responseMessage ?? '<none>'}',
+        '',
       );
       final message = data is Map && data['message'] is String
           ? data['message'] as String
@@ -259,13 +291,6 @@ class ApiClient {
         deviceSetup: deviceSetup is String ? deviceSetup : null,
       );
     }
-  }
-
-  static String? _responseMessage(dynamic data) {
-    if (data is Map && data['message'] is String) {
-      return data['message'] as String;
-    }
-    return null;
   }
 
   static void _diagnostic(String message) {

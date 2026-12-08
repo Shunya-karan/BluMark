@@ -51,7 +51,7 @@ void main() {
     );
 
     expect(find.text('Materials'), findsNothing);
-    await tester.tap(find.text('Nearby'));
+    await tester.tap(find.text('Scan'));
     expect(selectedIndex, 2);
   });
 

@@ -563,7 +563,7 @@ void main() {
             expect(tester.takeException(), isNull);
 
             // Tap Nearby BLE tab
-            await tester.tap(find.text('Nearby'));
+            await tester.tap(find.text('Scan'));
             await tester.pumpAndSettle();
             expect(find.text('Start scanning'), findsOneWidget);
             expect(tester.takeException(), isNull);

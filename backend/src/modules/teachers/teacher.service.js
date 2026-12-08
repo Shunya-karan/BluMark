@@ -1214,7 +1214,7 @@ export async function deleteTeacherStudyMaterial(user, materialId) {
       await deleteStudyMaterialObject(existing.storageKey);
     } catch (error) {
       // The database row is gone; log the orphaned S3 object for cleanup.
-      console.error("Study material S3 deletion failed:", error);
+      console.error({ event: "study_material_s3_delete_failed", errorType: error.name });
     }
   }
 

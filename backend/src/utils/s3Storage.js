@@ -59,6 +59,8 @@ export const getStudyMaterialSignedUrl = async (storageKey) => {
   const command = new GetObjectCommand({
     Bucket: AWS_S3_BUCKET_NAME,
     Key: storageKey,
+    ResponseContentDisposition: "attachment",
+    ResponseCacheControl: "private, no-store",
   });
 
   return getSignedUrl(s3Client, command, {

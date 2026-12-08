@@ -138,7 +138,7 @@ export function revokeAllProfileSessions(profileId, reason = "PASSWORD_CHANGED",
 }
 
 /** Serialize refresh rotation on the consumed token hash; reuse commits family revocation. */
-export function rotateRefreshToken({ deviceIdentifier, tokenHash, newTokenHash, now, idleExpiresAt, ipAddress, userAgent }) {
+export function rotateRefreshToken({ deviceIdentifier, tokenHash, newTokenHash, now, idleExpiresAt, idleExpiryForRole, ipAddress, userAgent }) {
   return prisma.$transaction(async (tx) => {
     const rows = await tx.$queryRaw`
       SELECT id, family_id AS "familyId", profile_id AS "profileId",
@@ -186,22 +186,24 @@ export function rotateRefreshToken({ deviceIdentifier, tokenHash, newTokenHash, 
       throw error;
     }
 
+    const requestedExpiry = idleExpiryForRole?.(profile.role) ?? idleExpiresAt;
+    const expiresAt = new Date(Math.min(requestedExpiry.getTime(), current.absoluteExpiresAt.getTime()));
     await tx.authSession.update({
       where: { id: current.id },
-      data: { rotatedAt: now, lastUsedAt: now, expiresAt: idleExpiresAt },
+      data: { rotatedAt: now, lastUsedAt: now, expiresAt },
     });
     await tx.authSession.updateMany({
       where: { familyId: current.familyId, revokedAt: null },
-      data: { expiresAt: idleExpiresAt },
+      data: { expiresAt },
     });
     await tx.authSession.create({
       data: {
         familyId: current.familyId, profileId: current.profileId, refreshTokenHash: newTokenHash,
-        expiresAt: idleExpiresAt, absoluteExpiresAt: current.absoluteExpiresAt,
+        expiresAt, absoluteExpiresAt: current.absoluteExpiresAt,
         lastUsedAt: now, ipAddress, userAgent,
       },
     });
-    return { kind: "ok", familyId: current.familyId, profile, absoluteExpiresAt: current.absoluteExpiresAt };
+    return { kind: "ok", familyId: current.familyId, profile, expiresAt, absoluteExpiresAt: current.absoluteExpiresAt };
   });
 }
 

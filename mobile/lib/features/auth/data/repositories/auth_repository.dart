@@ -8,46 +8,32 @@ class AuthRepository {
   final SecureStorageService _storage;
 
   Future<AuthUser> login(String email, String password) async {
+    await _storage.clearTokens();
+    final generation = SecureStorageService.sessionGeneration;
     final data = await _remote.login(email, password);
-    await _saveTokens(data);
+    await _storage.saveSession(
+      data['accessToken'] as String,
+      data['refreshToken'] as String,
+      generation,
+    );
     return AuthUser.fromJson(Map<String, dynamic>.from(data['profile'] as Map));
   }
 
   Future<AuthUser> restore() async {
-    var access = await _storage.getAccessToken();
+    await _storage.removeLegacyPasswords();
+    final access = await _storage.getAccessToken();
     if (access == null) throw StateError('No saved session');
-    try {
-      final meData = await _remote.me(access);
-      return AuthUser.fromJson(meData);
-    } catch (_) {
-      final refresh = await _storage.getRefreshToken();
-      if (refresh == null) {
-        await _storage.clearTokens();
-        rethrow;
-      }
-      try {
-        final data = await _remote.refresh(refresh);
-        await _saveTokens(data);
-        access = data['accessToken'] as String;
-        final meData = await _remote.me(access);
-        return AuthUser.fromJson(meData);
-      } catch (_) {
-        await _storage.clearTokens();
-        rethrow;
-      }
-    }
+    return AuthUser.fromJson(await _remote.me(access));
   }
 
   Future<void> logout() async {
     final access = await _storage.getAccessToken();
+    await _storage.clearTokens();
+    if (access == null) return;
     try {
-      if (access != null) {
-        await _remote.logout(access);
-      }
+      await _remote.logout(access);
     } catch (_) {
-      // Ignore network errors on server-side logout, clear local tokens anyway
-    } finally {
-      await _storage.clearTokens();
+      // Local logout must work even when the device is offline.
     }
   }
 
@@ -71,16 +57,5 @@ class AuthRepository {
 
     // Re-authenticate with new password after backend confirmed password change
     return login(email, newPassword);
-  }
-
-  Future<void> _saveTokens(Map<String, dynamic> data) async {
-    final accessToken = data['accessToken'] as String?;
-    final refreshToken = data['refreshToken'] as String?;
-    if (accessToken != null) {
-      await _storage.saveAccessToken(accessToken);
-    }
-    if (refreshToken != null) {
-      await _storage.saveRefreshToken(refreshToken);
-    }
   }
 }
