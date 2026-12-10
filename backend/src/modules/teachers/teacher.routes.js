@@ -1,3 +1,4 @@
+import { teacherRiskRoutes } from "./teacher.risk.js";
 import { teacherCorrections } from "../attendanceCorrections/correction.routes.js";
 
 import { Router } from "express";
@@ -49,6 +50,7 @@ const verifiedLimit = (limit) => rateLimit({
 // TEACHER AUTHORIZATION
 
 router.use(authenticate, authorizeRoles("TEACHER"));
+router.use("/attendance/risk", teacherRiskRoutes);
 
 router.use("/attendance/correction-requests", teacherCorrections);
 

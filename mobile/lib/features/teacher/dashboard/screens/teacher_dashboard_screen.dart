@@ -1,3 +1,4 @@
+import '../../attendance/screens/teacher_risk_screen.dart';
 import '../../providers/teacher_recovery_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -70,6 +71,7 @@ class TeacherDashboardScreen extends ConsumerWidget {
             color: palette.primaryAction,
             onRefresh: () async {
               ref.invalidate(teacherDashboardProvider);
+              ref.invalidate(teacherRiskSummaryProvider);
               ref.invalidate(teacherProfileProvider);
               ref.invalidate(teacherUnreadNotificationsCountProvider);
               ref.invalidate(teacherActiveBackendSessionProvider);
@@ -122,6 +124,7 @@ class TeacherDashboardScreen extends ConsumerWidget {
                           ),
                         ),
                       const TeacherResumeSessionBanner(),
+                      const TeacherRiskDashboardCard(),
                       if (!hasActiveSession) ...[
                         _StartAttendanceCta(palette: palette),
                         const SizedBox(height: 18),

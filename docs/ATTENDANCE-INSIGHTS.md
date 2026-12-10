@@ -33,3 +33,13 @@ Validate the migration in a disposable database before deploying. Apply the migr
 3. Try an unassigned subject and a subject from another institution. Both should return 404.
 4. Refresh twice with the same risk. Verify no additional alert. Change the recorded risk in a test fixture and verify one alert after refresh, including a recovery to On track.
 5. Check a student with no history and a subject with a 100% target following a miss. Verify the screen distinguishes missing data and an unattainable target.
+
+## Teacher attendance risk
+
+The Teacher dashboard counts unique students and uses the highest risk across their assigned subjects. The list contains a row for each student and teaching assignment. Counts reuse the student risk formulas, institution defaults and subject overrides. Present, late and excused count as attended. Captured rosters determine expected attendance where available. Legacy sessions use enrollment dates. Eligible missing marks count as absent. Cancelled and future sessions are excluded.
+
+GET /api/v1/teacher/attendance/risk returns dashboard totals, authorized filter options and 25 rows per page. The studentId filter adds authorized history (up to 100 sessions per assignment), trends (up to 12 months), recent absences and pending corrections. The dataset is reusable for future exports. The API batches queries and paginates after calculating risks. Very large institutions may need database-side aggregation before broad report exports.
+
+POST /api/v1/teacher/attendance/risk/warnings accepts up to 20 assignment/student pairs and rechecks current risk, enrollment and ownership. It sends an in-app warning at most once per teacher and recipient in seven days. No schema migration or saved calculated percentages are required.
+
+Manual checks: Sign in as a teacher assigned to multiple subjects. Filter a class, academic year, dates and session type, and verify the dashboard counts a student once. Compare a newly enrolled student and a low-attendance student. Approve a correction and refresh. Try a class outside the teacher's assignments. Send a warning to two eligible students, then repeat and verify the inbox receives one warning per student.

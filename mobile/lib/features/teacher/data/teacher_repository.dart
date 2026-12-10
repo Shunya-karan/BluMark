@@ -13,6 +13,13 @@ class TeacherRepository {
     return token;
   }
 
+  Future<Map<String, dynamic>> attendanceRisk(
+    Map<String, dynamic> filters,
+  ) async => _remote.attendanceRisk(await _getToken(), filters);
+  Future<Map<String, dynamic>> sendAttendanceWarnings(
+    List<Map<String, dynamic>> targets,
+  ) async => _remote.sendAttendanceWarnings(await _getToken(), targets);
+
   Future<Map<String, dynamic>> getNotifications(
     int page, {
     int limit = 20,

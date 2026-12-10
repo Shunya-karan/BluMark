@@ -6,6 +6,23 @@ class TeacherRemoteDataSource {
   final ApiClient _client;
   static const _base = '/api/v1/teacher';
 
+  Future<Map<String, dynamic>> attendanceRisk(
+    String token,
+    Map<String, dynamic> filters,
+  ) => _client.get(
+    '$_base/attendance/risk',
+    accessToken: token,
+    queryParameters: filters,
+  );
+  Future<Map<String, dynamic>> sendAttendanceWarnings(
+    String token,
+    List<Map<String, dynamic>> targets,
+  ) => _client.post(
+    '$_base/attendance/risk/warnings',
+    accessToken: token,
+    data: {'targets': targets},
+  );
+
   Future<Map<String, dynamic>> getNotifications(
     String token,
     int page, {

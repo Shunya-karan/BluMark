@@ -33,6 +33,25 @@ export default {
     ...authOpenApi.paths,
     ...studentOpenApi.paths,
     ...teacherOpenApi.paths,
+    "/api/v1/teacher/attendance/risk": { get: {
+      tags: ["Teacher"], summary: "List assigned attendance risk and student insights",
+      security: [{ bearerAuth: [] }],
+      parameters: ["classId", "subjectId", "studentId", "period", "from", "to", "kind", "risk", "search", "sort", "page"]
+        .map(name => ({ name, in: "query", schema: { type: name === "page" ? "integer" : "string" } })),
+      responses: { 200: { description: "Paginated risk rows, assigned options and unique student totals" }, 404: { description: "Assignment not available" } },
+    } },
+    "/api/v1/teacher/attendance/risk/warnings": { post: {
+      tags: ["Teacher"], summary: "Send rate-limited warnings to eligible assigned students",
+      security: [{ bearerAuth: [] }],
+      requestBody: { required: true, content: { "application/json": { schema: {
+        type: "object", required: ["targets"], properties: { targets: { type: "array", minItems: 1, maxItems: 20, items: {
+          type: "object", required: ["assignmentId", "studentId"], properties: {
+            assignmentId: { type: "string", format: "uuid" }, studentId: { type: "string", format: "uuid" },
+          },
+        } } },
+      } } } },
+      responses: { 200: { description: "Number of warnings sent" }, 422: { description: "Ineligible targets" } },
+    } },
     ...adminOpenApi.paths,
     ...correctionPaths,
     ...academicOpenApi.paths,
