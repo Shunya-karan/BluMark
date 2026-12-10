@@ -1,3 +1,4 @@
+import { attendanceInsight, insightPolicy } from "./attendanceInsights.js";
 import { validateAttendanceDeviceKey } from "../../utils/attendanceDeviceKey.js";
 import AppError from "../../utils/AppError.js";
 import * as repository from "./student.repository.js";
@@ -150,6 +151,25 @@ export async function editProfile(user, input) {
 export async function getAttendanceSummary(user) {
   const context = await studentContext(user);
   return attendanceSummary(await repository.findEligibleSessions(context));
+}
+
+export async function getAttendanceInsights(user) {
+  const context = await studentContext(user);
+  const [sessions, assignments] = await Promise.all([
+    repository.findEligibleSessions(context),
+    repository.findSubjects(context.institutionId, context.classIds),
+  ]);
+  const summary = attendanceSummary(sessions);
+  const policy = insightPolicy();
+  const byId = new Map(summary.subjects.map((subject) => [subject.subjectId, subject]));
+  const subjects = new Map();
+  for (const assignment of assignments) {
+    const subject = assignment.subject;
+    if (subjects.has(subject.id)) continue;
+    const counts = byId.get(subject.id) ?? { subjectId: subject.id, subjectName: subject.name, subjectCode: subject.code, totalSessions: 0, presentSessions: 0, absentSessions: 0, lateSessions: 0, excusedSessions: 0 };
+    subjects.set(subject.id, { ...counts, teacher: assignment.teacher?.fullName ?? null, ...attendanceInsight(counts.presentSessions, counts.totalSessions, policy.targetPercent, policy.criticalGap, policy.warningMisses) });
+  }
+  return { overall: { totalSessions: summary.totalSessions, attendedSessions: summary.presentSessions, missedSessions: summary.absentSessions, attendancePercentage: summary.totalSessions ? summary.attendancePercentage : null }, policy, subjects: [...subjects.values()] };
 }
 
 export async function getAttendanceHistory(user, query) {

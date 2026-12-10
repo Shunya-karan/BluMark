@@ -121,3 +121,8 @@ export const enrollment = catchAsync(async (req, res) => {
   const profileData = await service.getProfile(req.user);
   return sendResponse(res, 200, "Enrollment retrieved successfully", { enrollments: profileData.enrollments });
 });
+
+export const attendanceInsights = catchAsync(async (req, res) => {
+  const data = await service.getAttendanceInsights(req.user);
+  return sendResponse(res, 200, "Attendance insights retrieved successfully", data);
+});

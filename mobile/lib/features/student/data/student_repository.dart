@@ -8,6 +8,8 @@ class StudentRepository {
   final StudentRemoteDataSource _remote;
 
   Future<Map<String, dynamic>> dashboard() => _remote.get('/dashboard');
+  Future<Map<String, dynamic>> attendanceInsights() =>
+      _remote.get('/attendance/insights');
   Future<Map<String, dynamic>> attendanceSummary() =>
       _remote.get('/attendance/summary');
   Future<Map<String, dynamic>> attendanceHistory({

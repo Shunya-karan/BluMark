@@ -28,6 +28,7 @@ class StudentDashboardScreen extends ConsumerWidget {
       onRefresh: () async {
         ref.invalidate(unreadNotificationsProvider);
         ref.invalidate(studentDashboardProvider);
+        ref.invalidate(attendanceInsightsProvider);
       },
       builder: (data) {
         final profile = studentMap(data['profile']);
@@ -54,7 +55,9 @@ class StudentDashboardScreen extends ConsumerWidget {
           user?.fullName ?? 'Student',
         );
         final formattedName = studentDisplayName(rawName);
-        final className = studentDisplayName(studentString(schoolClass['name']));
+        final className = studentDisplayName(
+          studentString(schoolClass['name']),
+        );
         final semester = schoolClass['semester'] != null
             ? 'Semester ${schoolClass['semester']}'
             : '';
@@ -202,6 +205,8 @@ class StudentDashboardScreen extends ConsumerWidget {
                 onDetails: () => onTab(1),
               ),
               const SizedBox(height: 14),
+              _InsightsShortcut(),
+              const SizedBox(height: 14),
               // Primary Mark Attendance Action
               StudentScaleTap(
                 borderRadius: BorderRadius.circular(18),
@@ -216,10 +221,11 @@ class StudentDashboardScreen extends ConsumerWidget {
                     borderRadius: BorderRadius.circular(18),
                     boxShadow: [
                       BoxShadow(
-                        color: (palette.dark
-                                ? Colors.black
-                                : const Color(0xff0f766e))
-                            .withValues(alpha: 0.25),
+                        color:
+                            (palette.dark
+                                    ? Colors.black
+                                    : const Color(0xff0f766e))
+                                .withValues(alpha: 0.25),
                         blurRadius: 16,
                         offset: const Offset(0, 6),
                       ),
@@ -363,9 +369,7 @@ class _TopBarIconButton extends StatelessWidget {
           decoration: BoxDecoration(
             color: palette.surface,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: palette.border.withValues(alpha: 0.75),
-            ),
+            border: Border.all(color: palette.border.withValues(alpha: 0.75)),
           ),
           child: Center(child: child),
         ),
@@ -383,4 +387,28 @@ String _initials(String name) {
       .map((part) => part.characters.first.toUpperCase())
       .join();
   return parts.isEmpty ? 'S' : parts;
+}
+
+class _InsightsShortcut extends ConsumerWidget {
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final data = ref.watch(attendanceInsightsProvider).asData?.value;
+    if (data == null) return const SizedBox.shrink();
+    final subjects = studentMaps(data['subjects']);
+    final atRisk = subjects
+        .where((s) => s['risk'] == 'AT_RISK' || s['risk'] == 'CRITICAL')
+        .length;
+    final warnings = subjects.where((s) => s['risk'] == 'WARNING').length;
+    final palette = StudentPalette.of(context);
+    return StudentSurfaceCard(
+      child: ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: Icon(Icons.insights_rounded, color: palette.primary),
+        title: const Text('Attendance insights'),
+        subtitle: Text('$atRisk below target · $warnings approaching target'),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => context.push('/student/attendance/insights'),
+      ),
+    );
+  }
 }

@@ -25,6 +25,7 @@ router.get("/profile", controller.profile);
 router.patch("/profile", validate(profileUpdateSchema), controller.updateProfile);
 
 router.get("/attendance/summary", controller.attendanceSummary);
+router.get("/attendance/insights", controller.attendanceInsights);
 router.get("/attendance/history", validate(attendanceHistorySchema, "query"), controller.attendanceHistory);
 router.get("/attendance/calendar", validate(attendanceCalendarSchema, "query"), controller.attendanceCalendar);
 router.get("/attendance/subjects", controller.attendanceSubjects);

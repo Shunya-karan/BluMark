@@ -8,6 +8,10 @@ final studentDashboardProvider =
     FutureProvider.autoDispose<Map<String, dynamic>>(
       (ref) => ref.watch(studentRepositoryProvider).dashboard(),
     );
+final attendanceInsightsProvider =
+    FutureProvider.autoDispose<Map<String, dynamic>>(
+      (ref) => ref.watch(studentRepositoryProvider).attendanceInsights(),
+    );
 final attendanceSummaryProvider =
     FutureProvider.autoDispose<Map<String, dynamic>>(
       (ref) => ref.watch(studentRepositoryProvider).attendanceSummary(),

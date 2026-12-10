@@ -34,6 +34,9 @@ describe("student attendance query boundaries", () => {
     });
     expect(query.include.records.where).toEqual({ institutionId: context.institutionId, studentId: context.studentId });
     await repository.countEligibleSessions(context);
-    expect(prisma.attendanceSession.count.mock.calls[0][0].where).toEqual(query.where);
+    const countWhere = prisma.attendanceSession.count.mock.calls[0][0].where;
+    expect(countWhere.startsAt.lte.getTime()).toBeLessThanOrEqual(Date.now());
+    expect(query.where.startsAt.lte.getTime()).toBeLessThanOrEqual(Date.now());
+    expect({ ...countWhere, startsAt: undefined }).toEqual({ ...query.where, startsAt: undefined });
   });
 });

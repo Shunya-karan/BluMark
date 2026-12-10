@@ -67,12 +67,14 @@ function eligibleSessionWhere({ institutionId, studentId, classIds, enrolledAfte
   if (!institutionId || !studentId) {
     throw new AppError("Student attendance context is required", 403);
   }
+  const now = new Date();
+  const requestedEnd = filters.to ? new Date(filters.to) : now;
   return {
     institutionId,
     status: { in: ["COMPLETED", "EXPIRED"] },
     startsAt: {
       ...(filters.from ? { gte: new Date(filters.from) } : {}),
-      ...(filters.to ? { lte: new Date(filters.to) } : {}),
+      lte: requestedEnd < now ? requestedEnd : now,
     },
     ...(filters.subjectId ? { classSubject: { subjectId: filters.subjectId } } : {}),
     OR: [

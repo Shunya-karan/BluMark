@@ -31,6 +31,7 @@ import '../features/student/presentation/student_shell.dart';
 import '../features/student/subjects/screens/subjects_screen.dart';
 import '../features/student/profile/screens/edit_student_profile_screen.dart';
 import '../features/student/attendance/screens/student_nearby_sessions_screen.dart';
+import '../features/student/attendance/screens/attendance_insights_screen.dart';
 import '../features/student/study_materials/screens/study_materials_screen.dart';
 import '../features/student/profile/screens/student_preferences_screen.dart';
 
@@ -112,6 +113,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'device',
             builder: (context, state) => const DeviceInformationScreen(),
+          ),
+          GoRoute(
+            path: 'attendance/insights',
+            builder: (context, state) => const AttendanceInsightsScreen(),
           ),
           GoRoute(
             path: 'attendance/nearby',

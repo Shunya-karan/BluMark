@@ -25,6 +25,7 @@ export const studentOpenApi = {
         requestBody: { required: true, content: { "application/json": { schema: ref("StudentProfileUpdate") } } },
       }),
     },
+    "/api/v1/student/attendance/insights": { get: protectedOperation("Get attendance risk and planning insights for enrolled subjects") },
     "/api/v1/student/attendance/summary": { get: protectedOperation("Get attendance totals and subject summaries") },
     "/api/v1/student/attendance/history": { get: protectedOperation("Get paginated attendance history", {
       parameters: [query("page", { type: "integer", minimum: 1 }), query("limit", { type: "integer", minimum: 1, maximum: 100 }), query("from", { type: "string", format: "date-time" }), query("to", { type: "string", format: "date-time" }), query("subjectId", { type: "string", format: "uuid" }), query("status", { type: "string", enum: ["PRESENT", "LATE", "ABSENT", "EXCUSED"] })],
