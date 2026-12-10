@@ -1,3 +1,4 @@
+import '../features/teacher/attendance/screens/teacher_recovery_screen.dart';
 import '../features/attendance_corrections/correction_screens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -197,6 +198,10 @@ final routerProvider = Provider<GoRouter>((ref) {
                 ),
               ),
             ],
+          ),
+          GoRoute(
+            path: 'attendance/recovery',
+            builder: (context, state) => const TeacherRecoveryScreen(),
           ),
           GoRoute(
             path: 'attendance',

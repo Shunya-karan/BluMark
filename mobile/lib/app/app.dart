@@ -1,3 +1,4 @@
+import '../features/teacher/providers/teacher_recovery_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,6 +15,7 @@ class BluMarkApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final appRole = ref.watch(appRoleProvider);
     final isStudent = appRole == AppRole.student;
+    if (!isStudent) ref.watch(teacherRecoveryProvider.notifier);
     final lightTheme = isStudent
         ? studentTheme(Brightness.light)
         : teacherTheme(Brightness.light);
@@ -36,9 +38,7 @@ class BluMarkApp extends ConsumerWidget {
           ),
         ),
         navigationBarTheme: base.navigationBarTheme.copyWith(
-          labelTextStyle: const WidgetStatePropertyAll(
-            TextStyle(fontSize: 11),
-          ),
+          labelTextStyle: const WidgetStatePropertyAll(TextStyle(fontSize: 11)),
         ),
       );
     }

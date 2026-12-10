@@ -37,32 +37,4 @@ void main() {
       expect(await queue.load(), isEmpty);
     },
   );
-  test(
-    'keeps signed evidence until server confirmation in the same session',
-    () async {
-      FlutterSecureStorage.setMockInitialValues({});
-      final owner = PendingBleAttendance('institution', 'teacher', 'session');
-      final evidence = <String, dynamic>{
-        'nonce': 'valid-nonce',
-        'credential': 'signed',
-      };
-      await owner.saveVerified(evidence);
-      final reopened = PendingBleAttendance(
-        'institution',
-        'teacher',
-        'session',
-      );
-      expect(await reopened.loadVerified(), [evidence]);
-      expect(
-        await PendingBleAttendance(
-          'institution',
-          'other',
-          'session',
-        ).loadVerified(),
-        isEmpty,
-      );
-      await reopened.removeVerified('valid-nonce');
-      expect(await owner.loadVerified(), isEmpty);
-    },
-  );
 }

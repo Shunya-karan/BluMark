@@ -1,3 +1,4 @@
+import '../../providers/teacher_recovery_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -23,9 +24,12 @@ class TeacherDashboardScreen extends ConsumerWidget {
     final profileAsync = ref.watch(teacherProfileProvider);
     final unreadCount =
         ref.watch(teacherUnreadNotificationsCountProvider).asData?.value ?? 0;
+    final recovery = ref.watch(teacherRecoveryProvider);
     final liveSession = ref.watch(teacherLiveBleSessionProvider);
-    final backendActive =
-        ref.watch(teacherActiveBackendSessionProvider).asData?.value;
+    final backendActive = ref
+        .watch(teacherActiveBackendSessionProvider)
+        .asData
+        ?.value;
 
     final profileData = profileAsync.asData?.value ?? const <String, dynamic>{};
     final dashData = dashboardAsync.asData?.value ?? const <String, dynamic>{};
@@ -41,7 +45,9 @@ class TeacherDashboardScreen extends ConsumerWidget {
       teacherString(profileData['fullName'], authUser?.fullName ?? 'Teacher'),
     );
     final displayName = teacherDisplayName(rawName);
-    final departmentName = teacherDisplayName(teacherString(department['name']));
+    final departmentName = teacherDisplayName(
+      teacherString(department['name']),
+    );
     final employeeId = teacherString(
       dashProfile['employeeId'],
       teacherString(teacherDetails['employeeId']),
@@ -95,6 +101,26 @@ class TeacherDashboardScreen extends ConsumerWidget {
                         palette: palette,
                       ),
                       const SizedBox(height: 14),
+                      if (recovery.unresolved > 0 || recovery.failed)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 14),
+                          child: TeacherSurfaceCard(
+                            color: palette.tealTint,
+                            padding: EdgeInsets.zero,
+                            child: ListTile(
+                              leading: const Icon(Icons.sync_problem_outlined),
+                              title: const Text('Session recovery'),
+                              subtitle: Text(
+                                recovery.failed
+                                    ? 'Could not load stored attendance'
+                                    : '${recovery.unresolved} unresolved check-ins',
+                              ),
+                              trailing: const Icon(Icons.chevron_right),
+                              onTap: () =>
+                                  context.push('/teacher/attendance/recovery'),
+                            ),
+                          ),
+                        ),
                       const TeacherResumeSessionBanner(),
                       if (!hasActiveSession) ...[
                         _StartAttendanceCta(palette: palette),
@@ -129,10 +155,7 @@ class TeacherDashboardScreen extends ConsumerWidget {
                                     context.go('/teacher/timetable'),
                               ),
                               const SizedBox(height: 10),
-                              TodayClassesCard(
-                                data: data,
-                                hidePastSlots: true,
-                              ),
+                              TodayClassesCard(data: data, hidePastSlots: true),
                             ],
                           );
                         },
@@ -202,10 +225,7 @@ class _DashboardTopBar extends StatelessWidget {
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(7),
-            child: Image.asset(
-              'assets/images/logo.png',
-              fit: BoxFit.contain,
-            ),
+            child: Image.asset('assets/images/logo.png', fit: BoxFit.contain),
           ),
         ),
         const SizedBox(width: 10),
@@ -278,7 +298,10 @@ class _DashboardTopBar extends StatelessWidget {
                     horizontal: 5,
                     vertical: 1,
                   ),
-                  constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+                  constraints: const BoxConstraints(
+                    minWidth: 18,
+                    minHeight: 18,
+                  ),
                   decoration: BoxDecoration(
                     color: palette.error,
                     borderRadius: BorderRadius.circular(99),
@@ -331,8 +354,8 @@ class _WelcomeBanner extends StatelessWidget {
     final instLine = institutionCode.isNotEmpty && institutionName.isNotEmpty
         ? '$institutionName ($institutionCode)'
         : institutionName.isNotEmpty
-            ? institutionName
-            : institutionCode;
+        ? institutionName
+        : institutionCode;
 
     return TeacherGradientCard(
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),

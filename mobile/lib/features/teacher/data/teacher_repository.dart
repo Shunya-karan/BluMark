@@ -324,8 +324,17 @@ class TeacherRepository {
 
   Future<Map<String, dynamic>> recordVerifiedBle(
     String sessionId,
-    Map<String, dynamic> proof,
-  ) async => _remote.recordVerifiedBle(await _getToken(), sessionId, proof);
+    Map<String, dynamic> proof, {
+    int? expectedGeneration,
+  }) async {
+    final generation =
+        expectedGeneration ?? SecureStorageService.sessionGeneration;
+    final token = await _getToken();
+    if (generation != SecureStorageService.sessionGeneration) {
+      throw StateError('Teacher account changed');
+    }
+    return _remote.recordVerifiedBle(token, sessionId, proof);
+  }
 
   Future<Map<String, dynamic>> recordBleAttendance({
     required String sessionId,

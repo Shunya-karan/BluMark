@@ -10,6 +10,21 @@ class PendingBleAttendance {
   String get _prefix =>
       'attendance.pending.$institutionId.$teacherId.$sessionId.';
 
+  static Future<Map<String, int>> sessionCounts(
+    String institutionId,
+    String teacherId,
+  ) async {
+    final prefix = 'attendance.pending.$institutionId.$teacherId.';
+    final entries = await _storage.readAll();
+    final counts = <String, int>{};
+    for (final key in entries.keys.where((key) => key.startsWith(prefix))) {
+      final parts = key.substring(prefix.length).split('.');
+      if (parts.length != 2 || parts.first.isEmpty) continue;
+      counts.update(parts.first, (count) => count + 1, ifAbsent: () => 1);
+    }
+    return counts;
+  }
+
   Future<void> save(String studentId, String deviceId, DateTime receivedAt) =>
       _storage.write(
         key: '$_prefix$studentId',
@@ -47,31 +62,5 @@ class PendingBleAttendance {
       }
     }
     return pending;
-  }
-
-  String get _verifiedPrefix => 'verified.$_prefix';
-
-  Future<void> saveVerified(Map<String, dynamic> proof) => _storage.write(
-    key: '$_verifiedPrefix${proof['nonce']}',
-    value: jsonEncode(proof),
-  );
-
-  Future<void> removeVerified(String nonce) =>
-      _storage.delete(key: '$_verifiedPrefix$nonce');
-
-  Future<List<Map<String, dynamic>>> loadVerified() async {
-    final values = await _storage.readAll();
-    final proofs = <Map<String, dynamic>>[];
-    for (final entry in values.entries.where(
-      (e) => e.key.startsWith(_verifiedPrefix),
-    )) {
-      try {
-        final proof = jsonDecode(entry.value);
-        if (proof is Map<String, dynamic>) proofs.add(proof);
-      } on FormatException {
-        continue;
-      }
-    }
-    return proofs;
   }
 }

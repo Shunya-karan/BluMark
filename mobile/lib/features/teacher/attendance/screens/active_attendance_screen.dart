@@ -1135,7 +1135,20 @@ class _ActiveAttendanceScreenState
 
   Future<void> _endSession(String sessionId) async {
     setState(() => _isEnding = true);
+    final live = ref.read(teacherLiveBleSessionProvider.notifier);
     try {
+      if (BleAttendanceChannel.verifiedMode &&
+          !await live.prepareVerifiedFinalization(sessionId)) {
+        if (!mounted) return;
+        showTeacherSnackBar(
+          context,
+          message:
+              'Verified check-ins are still pending. Retry synchronization before ending this session.',
+          isError: true,
+        );
+        return;
+      }
+      if (!mounted) return;
       final repository = ref.read(teacherRepositoryProvider);
       await repository.endAttendanceSession(sessionId);
       final bleStopError = await ref
@@ -1179,6 +1192,7 @@ class _ActiveAttendanceScreenState
         );
       }
     } finally {
+      live.releaseVerifiedFinalization();
       if (mounted) {
         setState(() => _isEnding = false);
       }
@@ -1466,7 +1480,7 @@ class _BleControlCardState extends ConsumerState<_BleControlCard>
             OutlinedButton.icon(
               onPressed: () => ref
                   .read(teacherLiveBleSessionProvider.notifier)
-                  .syncVerifiedAttendance(),
+                  .syncVerifiedAttendance(manual: true),
               icon: const Icon(Icons.sync, size: 16),
               label: const Text('Sync verified check-ins'),
             ),

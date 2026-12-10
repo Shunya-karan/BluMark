@@ -81,6 +81,11 @@ class _TeacherAttendanceScreenState
         ),
         actions: [
           IconButton(
+            tooltip: 'Session recovery',
+            icon: const Icon(Icons.sync_problem_outlined),
+            onPressed: () => context.push('/teacher/attendance/recovery'),
+          ),
+          IconButton(
             tooltip: pending == null
                 ? 'Attendance requests'
                 : 'Attendance requests, $pending pending',
