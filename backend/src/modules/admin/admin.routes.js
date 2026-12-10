@@ -103,6 +103,21 @@ router.patch("/attendance/policy/subjects/:id", ...updateAttendanceConfiguration
 router.patch("/attendance/policy/timetable-slots/:id", ...updateAttendanceConfiguration("timetableSlot", "TimetableSlot", "attendanceKind",
   z.object({ attendanceKind: z.enum(["LECTURE", "PRACTICAL"]).nullable() }).strict()));
 
+const correctionPolicySchema = z.object({
+  attendanceCorrectionDays: z.number().int().min(1).max(90).nullable().optional(),
+  attendanceCorrectionAllowExpired: z.boolean().nullable().optional(),
+}).strict().refine((input) => Object.keys(input).length > 0);
+router.patch("/attendance/correction-policy", validate(correctionPolicySchema), catchAsync(async (req, res) => {
+  const { institutionId, id: actorId } = req.user;
+  const policy = await prisma.$transaction(async (tx) => {
+    const updated = await tx.institution.update({ where: { id: institutionId }, data: req.body,
+      select: { attendanceCorrectionDays: true, attendanceCorrectionAllowExpired: true } });
+    await createAuditLog({ tx, institutionId, actorId, action: "ATTENDANCE_CORRECTION_POLICY_UPDATED", entityType: "Institution", entityId: institutionId });
+    return updated;
+  });
+  return sendResponse(res, 200, "Attendance correction policy updated.", policy);
+}));
+
 // ADMIN PROFILE
 router.get("/profile", controller.getProfile);
 

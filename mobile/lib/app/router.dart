@@ -1,3 +1,4 @@
+import '../features/attendance_corrections/correction_screens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -115,6 +116,32 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (context, state) => const DeviceInformationScreen(),
           ),
           GoRoute(
+            path: 'attendance/correction-requests',
+            builder: (context, state) =>
+                const CorrectionRequestsScreen(teacher: false),
+            routes: [
+              GoRoute(
+                path: ':id',
+                builder: (context, state) => CorrectionDetailScreen(
+                  teacher: false,
+                  id: state.pathParameters['id']!,
+                ),
+              ),
+            ],
+          ),
+          GoRoute(
+            path: 'attendance/correction-candidates',
+            builder: (context, state) => const CorrectionCandidatesScreen(),
+          ),
+          GoRoute(
+            path: 'attendance/correction-new',
+            builder: (context, state) => state.extra is Map<String, dynamic>
+                ? NewCorrectionScreen(
+                    record: state.extra! as Map<String, dynamic>,
+                  )
+                : const CorrectionCandidatesScreen(),
+          ),
+          GoRoute(
             path: 'attendance/insights',
             builder: (context, state) => const AttendanceInsightsScreen(),
           ),
@@ -154,6 +181,20 @@ final routerProvider = Provider<GoRouter>((ref) {
                     ],
                   ),
                 ],
+              ),
+            ],
+          ),
+          GoRoute(
+            path: 'attendance/correction-requests',
+            builder: (context, state) =>
+                const CorrectionRequestsScreen(teacher: true),
+            routes: [
+              GoRoute(
+                path: ':id',
+                builder: (context, state) => CorrectionDetailScreen(
+                  teacher: true,
+                  id: state.pathParameters['id']!,
+                ),
               ),
             ],
           ),

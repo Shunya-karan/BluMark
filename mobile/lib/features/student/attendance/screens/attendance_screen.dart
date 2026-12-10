@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/student_theme.dart';
@@ -41,8 +42,17 @@ class AttendanceScreen extends ConsumerWidget {
           subtitle: 'Participation & session analytics',
           actions: [
             IconButton(
+              tooltip: 'My attendance requests',
+              icon: const Icon(Icons.assignment_outlined),
+              onPressed: () =>
+                  context.push('/student/attendance/correction-requests'),
+            ),
+            IconButton(
               tooltip: 'How attendance is calculated',
-              icon: Icon(Icons.info_outline_rounded, color: palette.textPrimary),
+              icon: Icon(
+                Icons.info_outline_rounded,
+                color: palette.textPrimary,
+              ),
               onPressed: () => _showCalculationInfo(context),
             ),
             IconButton(
@@ -166,7 +176,9 @@ class AttendanceScreen extends ConsumerWidget {
       return '${studentDate(fromFilter)} – ${studentDate(toFilter)}';
     }
     final dates = records
-        .map((r) => DateTime.tryParse(studentString(r['date'] ?? r['startTime'])))
+        .map(
+          (r) => DateTime.tryParse(studentString(r['date'] ?? r['startTime'])),
+        )
         .whereType<DateTime>()
         .map((d) => d.toLocal())
         .toList();
@@ -335,11 +347,7 @@ class _SubjectAnalyticsCard extends StatelessWidget {
 }
 
 class _MiniChip extends StatelessWidget {
-  const _MiniChip({
-    required this.label,
-    required this.color,
-    required this.bg,
-  });
+  const _MiniChip({required this.label, required this.color, required this.bg});
 
   final String label;
   final Color color;

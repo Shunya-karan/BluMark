@@ -1,3 +1,4 @@
+import { correctionPaths } from "../modules/attendanceCorrections/correction.swagger.js";
 
 import authOpenApi from "../modules/auth/auth.swagger.js";
 import studentOpenApi from "../modules/students/student.swagger.js";
@@ -33,6 +34,7 @@ export default {
     ...studentOpenApi.paths,
     ...teacherOpenApi.paths,
     ...adminOpenApi.paths,
+    ...correctionPaths,
     ...academicOpenApi.paths,
     ...userOpenApi.paths,
     ...deviceOpenApi.paths,

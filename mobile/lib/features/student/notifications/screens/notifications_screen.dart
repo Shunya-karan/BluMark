@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/student_theme.dart';
@@ -130,6 +131,18 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                 color: palette.textPrimary,
               ),
             ),
+            if (item['attendanceCorrectionRequestId']
+                case final String requestId)
+              TextButton(
+                onPressed: () {
+                  final router = GoRouter.of(context);
+                  Navigator.of(context).pop();
+                  router.push(
+                    '/student/attendance/correction-requests/$requestId',
+                  );
+                },
+                child: const Text('View attendance request'),
+              ),
             const SizedBox(height: 24),
             FilledButton(
               onPressed: () => Navigator.of(context).pop(),
@@ -147,8 +160,10 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   @override
   Widget build(BuildContext context) {
     final palette = StudentPalette.of(context);
-    final unreadFromProvider =
-        ref.watch(unreadNotificationsProvider).asData?.value;
+    final unreadFromProvider = ref
+        .watch(unreadNotificationsProvider)
+        .asData
+        ?.value;
 
     return StudentAsyncPage(
       value: ref.watch(notificationsProvider),

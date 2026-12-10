@@ -1,3 +1,4 @@
+import { studentCorrections } from "../attendanceCorrections/correction.routes.js";
 import { Router } from "express";
 import authenticate from "../../middleware/authenticate.js";
 import authorizeRoles from "../../middleware/authorize.js";
@@ -20,6 +21,8 @@ import {
 const router = Router();
 
 router.use(authenticate, authorizeRoles("STUDENT"));
+
+router.use("/attendance/correction-requests", studentCorrections);
 
 router.get("/dashboard", controller.dashboard);
 router.get("/profile", controller.profile);

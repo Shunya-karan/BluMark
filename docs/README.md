@@ -14,3 +14,5 @@ These files are a starting point for understanding and maintaining BluMark. Upda
 - [Render deployment](RENDER.md): configuration and troubleshooting.
 
 Do not put real credentials, tokens, private student data, production database URLs, or sensitive logs in these files.
+
+- [Attendance correction requests](STUDENT-UI.md#attendance-correction-requests)

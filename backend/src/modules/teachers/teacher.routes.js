@@ -1,3 +1,4 @@
+import { teacherCorrections } from "../attendanceCorrections/correction.routes.js";
 
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
@@ -48,6 +49,8 @@ const verifiedLimit = (limit) => rateLimit({
 // TEACHER AUTHORIZATION
 
 router.use(authenticate, authorizeRoles("TEACHER"));
+
+router.use("/attendance/correction-requests", teacherCorrections);
 
 router.get("/notifications", validate(notificationsSchema, "query"), controller.notifications);
 router.patch("/notifications/read-all", controller.readAllNotifications);

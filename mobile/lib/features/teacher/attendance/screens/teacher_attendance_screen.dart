@@ -1,3 +1,4 @@
+import '../../../attendance_corrections/correction_repository.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -62,6 +63,7 @@ class _TeacherAttendanceScreenState
     final palette = TeacherPalette.of(context);
     final historyAsync = ref.watch(teacherAttendanceHistoryProvider);
 
+    final pending = ref.watch(teacherPendingCorrectionsProvider).valueOrNull;
     final btOn = _bleStatus['bluetoothOn'] == true;
     final permGranted = _bleStatus['bluetoothPermissionGranted'] == true;
     final bleReady = btOn && permGranted;
@@ -78,6 +80,20 @@ class _TeacherAttendanceScreenState
           ),
         ),
         actions: [
+          IconButton(
+            tooltip: pending == null
+                ? 'Attendance requests'
+                : 'Attendance requests, $pending pending',
+            onPressed: () async {
+              await context.push('/teacher/attendance/correction-requests');
+              if (mounted) ref.invalidate(teacherPendingCorrectionsProvider);
+            },
+            icon: Badge(
+              isLabelVisible: pending != null && pending > 0,
+              label: Text(pending.toString()),
+              child: const Icon(Icons.assignment_outlined),
+            ),
+          ),
           IconButton(
             tooltip: 'Attendance history',
             onPressed: () => context.push('/teacher/attendance/history'),
@@ -313,7 +329,8 @@ class _TeacherAttendanceScreenState
                     error,
                     'Could not load recent sessions.',
                   ),
-                  onRetry: () => ref.invalidate(teacherAttendanceHistoryProvider),
+                  onRetry: () =>
+                      ref.invalidate(teacherAttendanceHistoryProvider),
                 ),
               ),
             ],
@@ -366,9 +383,7 @@ class _RecentSessionTile extends StatelessWidget {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: status == 'ACTIVE'
-                  ? palette.greenTint
-                  : palette.tealTint,
+              color: status == 'ACTIVE' ? palette.greenTint : palette.tealTint,
               borderRadius: BorderRadius.circular(11),
             ),
             child: Icon(

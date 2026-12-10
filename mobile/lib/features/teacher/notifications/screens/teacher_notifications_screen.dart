@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/teacher_theme.dart';
@@ -473,6 +474,18 @@ class _NotificationCard extends StatelessWidget {
                   ),
                 ),
               ],
+              if (item['attendanceCorrectionRequestId']
+                  case final String requestId)
+                TextButton(
+                  onPressed: () {
+                    final router = GoRouter.of(ctx);
+                    Navigator.of(ctx).pop();
+                    router.push(
+                      '/teacher/attendance/correction-requests/$requestId',
+                    );
+                  },
+                  child: const Text('View attendance request'),
+                ),
             ],
           ),
         ),

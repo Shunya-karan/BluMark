@@ -17,6 +17,7 @@ export const profileUpdateSchema = z.object({
 });
 
 export const attendanceHistorySchema = paginationSchema.extend({
+  includeCorrections: z.enum(["true"]).optional(),
   from: date.optional(),
   to: date.optional(),
   subjectId: uuid.optional(),

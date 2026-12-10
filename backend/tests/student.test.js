@@ -92,6 +92,18 @@ describe("student API access boundary", () => {
     expect(m.getAttendanceInsights).toHaveBeenCalledWith(student, { syncAlerts: true });
   });
 
+  it("rejects correction mass assignment and disallows student review through the teacher API", async () => {
+    const id = "30000000-0000-4000-8000-000000000001";
+    const bad = await request(app).post("/api/v1/student/attendance/correction-requests")
+      .set("Authorization", "Bearer token")
+      .send({ sessionId: id, studentId: id, requestedStatus: "PRESENT", reason: "I attended the full class." });
+    expect(bad.status).toBe(400);
+    const review = await request(app).patch("/api/v1/teacher/attendance/correction-requests/" + id + "/review")
+      .set("Authorization", "Bearer token")
+      .send({ decision: "APPROVED", reviewerRemarks: "Verified." });
+    expect(review.status).toBe(403);
+  });
+
   it("publishes student routes in the existing Swagger document", async () => {
     const response = await request(app).get("/api/docs.json");
     expect(response.status).toBe(200);

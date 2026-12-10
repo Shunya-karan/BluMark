@@ -1,3 +1,5 @@
+import 'package:go_router/go_router.dart';
+import '../../../attendance_corrections/correction_screens.dart';
 import 'package:flutter/material.dart';
 import '../../../../core/theme/student_theme.dart';
 import '../../presentation/widgets/student_ui.dart';
@@ -18,12 +20,7 @@ class AttendanceRecordCard extends StatelessWidget {
         palette.green,
         Icons.check_circle_rounded,
       ),
-      'ABSENT' => (
-        'Absent',
-        palette.error,
-        palette.rose,
-        Icons.cancel_rounded,
-      ),
+      'ABSENT' => ('Absent', palette.error, palette.rose, Icons.cancel_rounded),
       'LATE' => (
         'Late',
         palette.warning,
@@ -61,6 +58,49 @@ class AttendanceRecordCard extends StatelessWidget {
       if (teacherName.isNotEmpty) teacherName,
     ].join(' · ');
 
+    final correction = studentMap(record['correction']);
+    final canRequest =
+        (record['correctionOptions'] as List?)?.isNotEmpty ?? false;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        _recordRow(palette, fg, bg, icon, subjectName, metadata, label),
+        if (correction.isNotEmpty || canRequest)
+          Padding(
+            padding: const EdgeInsets.only(right: 12, bottom: 4),
+            child: TextButton(
+              onPressed: () {
+                if (correction.isNotEmpty) {
+                  context.push(
+                    '/student/attendance/correction-requests/${studentString(correction['id'])}',
+                  );
+                } else {
+                  context.push(
+                    '/student/attendance/correction-new',
+                    extra: record,
+                  );
+                }
+              },
+              child: Text(
+                correction.isEmpty
+                    ? 'Request correction'
+                    : 'Request: ${correctionStatus(correction['status'])}',
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _recordRow(
+    StudentPalette palette,
+    Color fg,
+    Color bg,
+    IconData icon,
+    String subjectName,
+    String metadata,
+    String label,
+  ) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
       child: Row(

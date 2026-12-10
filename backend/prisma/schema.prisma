@@ -7,6 +7,8 @@ datasource db {
 }
 
 model Institution {
+  attendanceCorrectionDays Int? @map("attendance_correction_days")
+  attendanceCorrectionAllowExpired Boolean? @map("attendance_correction_allow_expired")
   attendanceTargetPercent   Decimal? @map("attendance_target_percent") @db.Decimal(5, 2)
   attendanceCriticalGap     Decimal? @map("attendance_critical_gap") @db.Decimal(5, 2)
   attendanceWarningMisses   Int? @map("attendance_warning_misses")
@@ -37,6 +39,8 @@ model Institution {
 }
 
 model Profile {
+  attendanceCorrectionRequests AttendanceCorrectionRequest[] @relation("CorrectionStudent")
+  reviewedAttendanceCorrections AttendanceCorrectionRequest[] @relation("CorrectionReviewer")
   attendanceRiskStates AttendanceRiskState[]
   id                                String                     @id @db.Uuid
   institutionId                     String                     @map("institution_id") @db.Uuid
@@ -319,6 +323,7 @@ model StudyMaterial {
 }
 
 model Notification {
+  attendanceCorrectionRequestId String? @map("attendance_correction_request_id") @db.Uuid
   id            String      @id @default(uuid()) @db.Uuid
   institutionId String      @map("institution_id") @db.Uuid
   recipientId   String      @map("recipient_id") @db.Uuid
@@ -380,6 +385,7 @@ model TimetableSlot {
 }
 
 model AttendanceSession {
+  correctionRequests AttendanceCorrectionRequest[]
   id              String             @id @default(uuid()) @db.Uuid
   institutionId   String             @map("institution_id") @db.Uuid
   classSubjectId  String             @map("class_subject_id") @db.Uuid
@@ -421,6 +427,7 @@ model AttendanceSessionStudent {
 }
 
 model AttendanceRecord {
+  correctionRequests AttendanceCorrectionRequest[]
   id            String            @id @default(uuid()) @db.Uuid
   institutionId String            @map("institution_id") @db.Uuid
   sessionId     String            @map("session_id") @db.Uuid
@@ -437,6 +444,7 @@ model AttendanceRecord {
   session       AttendanceSession @relation(fields: [sessionId, institutionId], references: [id, institutionId])
   student       Profile           @relation("StudentAttendance", fields: [studentId, institutionId], references: [id, institutionId])
 
+  @@unique([id, institutionId])
   @@unique([sessionId, studentId])
   @@index([institutionId, studentId, markedAt])
   @@index([institutionId, sessionId, status])
@@ -533,4 +541,41 @@ model AttendanceRiskState {
   @@id([institutionId, studentId, subjectId])
   @@index([subjectId, institutionId])
   @@map("attendance_risk_states")
+}
+
+enum AttendanceCorrectionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+
+  @@map("attendance_correction_status")
+}
+
+model AttendanceCorrectionRequest {
+  id String @id @default(uuid()) @db.Uuid
+  institutionId String @map("institution_id") @db.Uuid
+  studentId String @map("student_id") @db.Uuid
+  sessionId String @map("session_id") @db.Uuid
+  attendanceRecordId String? @map("attendance_record_id") @db.Uuid
+  originalStatus AttendanceStatus? @map("original_status")
+  originalRecordUpdatedAt DateTime? @map("original_record_updated_at") @db.Timestamptz(3)
+  requestedStatus AttendanceStatus @map("requested_status")
+  reason String
+  status AttendanceCorrectionStatus @default(PENDING)
+  reviewedBy String? @map("reviewed_by") @db.Uuid
+  reviewerRemarks String? @map("reviewer_remarks")
+  reviewedAt DateTime? @map("reviewed_at") @db.Timestamptz(3)
+  cancelledAt DateTime? @map("cancelled_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  student Profile @relation("CorrectionStudent", fields: [studentId, institutionId], references: [id, institutionId])
+  reviewer Profile? @relation("CorrectionReviewer", fields: [reviewedBy, institutionId], references: [id, institutionId], onDelete: Restrict)
+  session AttendanceSession @relation(fields: [sessionId, institutionId], references: [id, institutionId])
+  attendanceRecord AttendanceRecord? @relation(fields: [attendanceRecordId, institutionId], references: [id, institutionId], onDelete: Restrict)
+
+  @@unique([institutionId, studentId, sessionId])
+  @@index([institutionId, studentId, status, createdAt])
+  @@index([institutionId, sessionId, status, createdAt])
+  @@map("attendance_correction_requests")
 }

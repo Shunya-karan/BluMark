@@ -5,7 +5,7 @@ export function findNotifications({ institutionId, recipientId, unread, skip, ta
     where: { institutionId, recipientId, ...(unread ? { readAt: null } : {}) },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     skip, take,
-    select: { id: true, title: true, body: true, type: true, readAt: true, createdAt: true },
+    select: { id: true, title: true, body: true, type: true, attendanceCorrectionRequestId: true, readAt: true, createdAt: true },
   });
 }
 

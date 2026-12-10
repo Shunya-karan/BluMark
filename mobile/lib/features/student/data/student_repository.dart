@@ -31,6 +31,7 @@ class StudentRepository {
     query: {
       'page': page.toString(),
       'limit': '30',
+      'includeCorrections': 'true',
       'status': ?status,
       'subjectId': ?subjectId,
       'from': ?from?.toUtc().toIso8601String(),

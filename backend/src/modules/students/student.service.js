@@ -1,3 +1,4 @@
+import { annotateHistory } from "../attendanceCorrections/correction.service.js";
 import { attendanceInsight, insightPolicy, resolveInsightPolicy, attendanceRiskAlert } from "./attendanceInsights.js";
 import { validateAttendanceDeviceKey } from "../../utils/attendanceDeviceKey.js";
 import AppError from "../../utils/AppError.js";
@@ -240,12 +241,13 @@ export async function getAttendanceInsightDetail(user, subjectId, { page, kind }
 
 export async function getAttendanceHistory(user, query) {
   const context = await studentContext(user);
-  const { page, limit, status, ...filters } = query;
+  const { page, limit, status, includeCorrections, ...filters } = query;
   if (status) {
     const sessions = await repository.findEligibleSessions({ ...context, filters });
     const records = sessions.map(toAttendance).filter((item) => item.status === status);
+    const selected = records.slice((page - 1) * limit, page * limit);
     return {
-      records: records.slice((page - 1) * limit, page * limit),
+      records: includeCorrections ? await annotateHistory(user, selected, sessions, context.enrollments) : selected,
       pagination: pagination(page, limit, records.length),
     };
   }
@@ -254,7 +256,7 @@ export async function getAttendanceHistory(user, query) {
     repository.findEligibleSessions({ ...context, filters, skip: (page - 1) * limit, take: limit }),
   ]);
   const data = sessions.map(toAttendance).filter((item) => !status || item.status === status);
-  return { records: data, pagination: pagination(page, limit, total) };
+  return { records: includeCorrections ? await annotateHistory(user, data, sessions, context.enrollments) : data, pagination: pagination(page, limit, total) };
 }
 
 export async function getAttendanceCalendar(user, query) {
