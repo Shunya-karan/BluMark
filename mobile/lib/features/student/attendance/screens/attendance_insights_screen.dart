@@ -62,6 +62,7 @@ class _AttendanceInsightsScreenState
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               StudentSurfaceCard(
+                color: palette.lightBlue,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -91,6 +92,13 @@ class _AttendanceInsightsScreenState
                       children: [
                         for (final risk in rank.keys)
                           Chip(
+                            backgroundColor: _riskSurface(risk, palette),
+                            side: BorderSide(
+                              color: _riskColor(
+                                risk,
+                                palette,
+                              ).withValues(alpha: 0.35),
+                            ),
                             label: Text(
                               '${_riskLabel(risk)}: ${all.where((item) => item["risk"] == risk).length}',
                             ),
@@ -123,6 +131,12 @@ class _AttendanceInsightsScreenState
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: StudentSurfaceCard(
+                    color: _riskSurface(item['risk'], palette),
+                    borderColor: _riskColor(
+                      item['risk'],
+                      palette,
+                    ).withValues(alpha: 0.35),
+                    elevated: false,
                     child: InkWell(
                       onTap: () => _showDetails(context, item),
                       child: Column(
@@ -160,13 +174,17 @@ class _AttendanceInsightsScreenState
                             ),
                           ),
                           const SizedBox(height: 8),
-                          LinearProgressIndicator(
-                            value: item['attendancePercentage'] == null
-                                ? 0
-                                : (item['attendancePercentage'] as num)
-                                          .toDouble() /
-                                      100,
-                          ),
+                          if (item['attendancePercentage']
+                              case final num percentage)
+                            LinearProgressIndicator(
+                              value: percentage.toDouble() / 100,
+                              color: _riskColor(item['risk'], palette),
+                              backgroundColor: _riskColor(
+                                item['risk'],
+                                palette,
+                              ).withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
                           const SizedBox(height: 8),
                           Text(
                             '${item['presentSessions']} of ${item['totalSessions']} attended · Tap for planning details',
@@ -259,6 +277,11 @@ class _SubjectInsightScreenState extends ConsumerState<_SubjectInsightScreen> {
                 ),
               const SizedBox(height: 12),
               StudentSurfaceCard(
+                color: _riskSurface(data['risk'], palette),
+                borderColor: _riskColor(
+                  data['risk'],
+                  palette,
+                ).withValues(alpha: 0.35),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -397,7 +420,14 @@ String _riskLabel(String risk) => switch (risk) {
 };
 Color _riskColor(dynamic risk, StudentPalette palette) => switch (risk) {
   'CRITICAL' || 'AT_RISK' => palette.error,
-  'WARNING' => palette.warning,
+  'WARNING' => palette.dark ? palette.warning : const Color(0xff92400e),
   'ON_TRACK' => palette.teal,
   _ => palette.textSecondary,
+};
+
+Color _riskSurface(Object? risk, StudentPalette palette) => switch (risk) {
+  'CRITICAL' || 'AT_RISK' => palette.rose,
+  'WARNING' => palette.amber,
+  'ON_TRACK' => palette.green,
+  _ => palette.field,
 };

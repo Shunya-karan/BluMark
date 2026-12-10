@@ -56,20 +56,36 @@ void _refreshAttendance(WidgetRef ref) {
   ref.invalidate(unreadNotificationsProvider);
 }
 
+Color _requestAccent(BuildContext context, Object? status) {
+  final theme = Theme.of(context);
+  final dark = theme.brightness == Brightness.dark;
+  return switch (status) {
+    'SUBMITTED' => dark ? const Color(0xff7dd3fc) : const Color(0xff075985),
+    'PENDING' => dark ? const Color(0xfffcd34d) : const Color(0xff92400e),
+    'APPROVED' => dark ? const Color(0xff86efac) : const Color(0xff166534),
+    'REJECTED' => dark ? const Color(0xfffca5a5) : const Color(0xff991b1b),
+    _ => theme.colorScheme.onSurfaceVariant,
+  };
+}
+
+Color _requestSurface(BuildContext context, Object? status) {
+  final theme = Theme.of(context);
+  return Color.alphaBlend(
+    _requestAccent(
+      context,
+      status,
+    ).withValues(alpha: theme.brightness == Brightness.dark ? 0.16 : 0.09),
+    theme.colorScheme.surface,
+  );
+}
+
 class _StatusChip extends StatelessWidget {
   const _StatusChip(this.status);
   final Object? status;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark;
-    final color = switch (status) {
-      'PENDING' => dark ? const Color(0xfffcd34d) : const Color(0xff92400e),
-      'APPROVED' => dark ? const Color(0xff86efac) : const Color(0xff166534),
-      'REJECTED' => dark ? const Color(0xfffca5a5) : const Color(0xff991b1b),
-      _ => theme.colorScheme.onSurfaceVariant,
-    };
+    final color = _requestAccent(context, status);
     return Chip(
       backgroundColor: color.withValues(alpha: 0.10),
       side: BorderSide(color: color.withValues(alpha: 0.35)),
@@ -268,6 +284,7 @@ class _CorrectionRequestsState extends ConsumerState<CorrectionRequestsScreen> {
                       ),
                     for (final item in items)
                       Card(
+                        color: _requestSurface(context, item['status']),
                         child: ListTile(
                           title: Text(_subject(item)),
                           subtitle: Text(
@@ -657,7 +674,9 @@ class _CorrectionDetailState extends ConsumerState<CorrectionDetailScreen> {
                 child: _StatusChip(request['status']),
               ),
               SelectableText('Request reference: ${request['id']}'),
+              const SizedBox(height: 8),
               Card(
+                color: _requestSurface(context, request['status']),
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(
@@ -678,30 +697,51 @@ class _CorrectionDetailState extends ConsumerState<CorrectionDetailScreen> {
               ),
               const SizedBox(height: 12),
               Text('Timeline', style: Theme.of(context).textTheme.titleMedium),
-              ListTile(
-                leading: const Icon(Icons.send_outlined),
-                title: const Text('Submitted'),
-                subtitle: Text(_date(request['createdAt'])),
+              Card(
+                color: _requestSurface(context, 'SUBMITTED'),
+                elevation: 0,
+                child: ListTile(
+                  leading: Icon(
+                    Icons.send_outlined,
+                    color: _requestAccent(context, 'SUBMITTED'),
+                  ),
+                  title: const Text('Submitted'),
+                  subtitle: Text(_date(request['createdAt'])),
+                ),
               ),
               if (request['reviewedAt'] != null)
-                ListTile(
-                  leading: const Icon(Icons.fact_check_outlined),
-                  title: Text(correctionStatus(request['status'])),
-                  subtitle: Text(
-                    [
-                      _date(request['reviewedAt']),
-                      studentString(
-                        studentMap(request['reviewer'])['fullName'],
-                      ),
-                      studentString(request['reviewerRemarks']),
-                    ].where((part) => part.isNotEmpty).join('\n'),
+                Card(
+                  color: _requestSurface(context, request['status']),
+                  elevation: 0,
+                  child: ListTile(
+                    leading: Icon(
+                      Icons.fact_check_outlined,
+                      color: _requestAccent(context, request['status']),
+                    ),
+                    title: Text(correctionStatus(request['status'])),
+                    subtitle: Text(
+                      [
+                        _date(request['reviewedAt']),
+                        studentString(
+                          studentMap(request['reviewer'])['fullName'],
+                        ),
+                        studentString(request['reviewerRemarks']),
+                      ].where((part) => part.isNotEmpty).join('\n'),
+                    ),
                   ),
                 ),
               if (request['cancelledAt'] != null)
-                ListTile(
-                  leading: const Icon(Icons.cancel_outlined),
-                  title: const Text('Cancelled'),
-                  subtitle: Text(_date(request['cancelledAt'])),
+                Card(
+                  color: _requestSurface(context, 'CANCELLED'),
+                  elevation: 0,
+                  child: ListTile(
+                    leading: Icon(
+                      Icons.cancel_outlined,
+                      color: _requestAccent(context, 'CANCELLED'),
+                    ),
+                    title: const Text('Cancelled'),
+                    subtitle: Text(_date(request['cancelledAt'])),
+                  ),
                 ),
               if (stale)
                 Text(
