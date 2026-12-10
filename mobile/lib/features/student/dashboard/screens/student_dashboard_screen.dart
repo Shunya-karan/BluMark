@@ -418,19 +418,84 @@ class _InsightsShortcut extends ConsumerWidget {
         .length;
     final warnings = subjects.where((s) => s['risk'] == 'WARNING').length;
     final palette = StudentPalette.of(context);
+    final hasOnTrack = subjects.any((subject) => subject['risk'] == 'ON_TRACK');
+    final (
+      background,
+      accent,
+      icon,
+      status,
+    ) = switch (prioritySubject?['risk']) {
+      'CRITICAL' || 'AT_RISK' => (
+        palette.rose,
+        palette.error,
+        Icons.error_outline_rounded,
+        'Below target',
+      ),
+      'WARNING' => (
+        palette.amber,
+        palette.warning,
+        Icons.warning_amber_rounded,
+        'Close to target',
+      ),
+      _ when hasOnTrack => (
+        palette.green,
+        palette.success,
+        Icons.check_circle_outline_rounded,
+        'On track',
+      ),
+      _ => (palette.lightBlue, palette.primary, Icons.insights_rounded, null),
+    };
+    final String message;
+    if (prioritySubject != null) {
+      final name = studentDisplayName(
+        studentString(prioritySubject['subjectName']),
+      );
+      final rate = prioritySubject['attendancePercentage'];
+      final target = prioritySubject['targetPercent'];
+      message = '$name: $rate% attendance · $target% target';
+    } else if (hasOnTrack) {
+      message = 'Subjects with recorded sessions are on track.';
+    } else {
+      message = data == null
+          ? 'View attendance and plan upcoming sessions.'
+          : 'Insights appear after your first counted session.';
+    }
+
     return StudentSurfaceCard(
+      color: background,
+      borderColor: accent.withValues(alpha: 0.45),
       child: ListTile(
         contentPadding: EdgeInsets.zero,
-        leading: Icon(Icons.insights_rounded, color: palette.primary),
-        title: const Text('Attendance insights'),
-        subtitle: Text(
-          data == null
-              ? 'View attendance and plan upcoming sessions'
-              : prioritySubject == null
-              ? '$atRisk below target · $warnings approaching target'
-              : '$atRisk below target · $warnings approaching target\n${studentDisplayName(studentString(prioritySubject['subjectName']))}: ${prioritySubject['attendancePercentage']}% of ${prioritySubject['targetPercent']}% target',
+        leading: ExcludeSemantics(child: Icon(icon, color: accent)),
+        title: Text(
+          'Attendance insights',
+          style: StudentTypography.cardTitle.copyWith(
+            color: palette.textPrimary,
+          ),
         ),
-        trailing: const Icon(Icons.chevron_right),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (status != null)
+              Text(
+                status,
+                style: TextStyle(
+                  color: palette.textPrimary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            Text(message, style: TextStyle(color: palette.textSecondary)),
+            if (flagged.length > 1)
+              Text(
+                [
+                  if (atRisk > 0) '$atRisk below target',
+                  if (warnings > 0) '$warnings close to target',
+                ].join(' · '),
+                style: TextStyle(color: palette.textSecondary),
+              ),
+          ],
+        ),
+        trailing: Icon(Icons.chevron_right, color: palette.textPrimary),
         onTap: () => context.push('/student/attendance/insights'),
       ),
     );
