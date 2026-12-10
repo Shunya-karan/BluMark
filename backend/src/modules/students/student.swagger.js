@@ -26,6 +26,10 @@ export const studentOpenApi = {
       }),
     },
     "/api/v1/student/attendance/insights": { get: protectedOperation("Get attendance risk and planning insights for enrolled subjects") },
+    "/api/v1/student/attendance/insights/alerts": { post: protectedOperation("Refresh insights and create in-app alerts for risk transitions") },
+    "/api/v1/student/attendance/insights/{subjectId}": { get: protectedOperation("Get enrolled-subject planning, paginated history and monthly trends", {
+      parameters: [idParam("subjectId"), query("page", { type: "integer", minimum: 1, maximum: 10000 }), query("kind", { type: "string", enum: ["LECTURE", "PRACTICAL", "UNCLASSIFIED"] })],
+    }) },
     "/api/v1/student/attendance/summary": { get: protectedOperation("Get attendance totals and subject summaries") },
     "/api/v1/student/attendance/history": { get: protectedOperation("Get paginated attendance history", {
       parameters: [query("page", { type: "integer", minimum: 1 }), query("limit", { type: "integer", minimum: 1, maximum: 100 }), query("from", { type: "string", format: "date-time" }), query("to", { type: "string", format: "date-time" }), query("subjectId", { type: "string", format: "uuid" }), query("status", { type: "string", enum: ["PRESENT", "LATE", "ABSENT", "EXCUSED"] })],

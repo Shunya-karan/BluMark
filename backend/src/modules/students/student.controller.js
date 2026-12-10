@@ -126,3 +126,13 @@ export const attendanceInsights = catchAsync(async (req, res) => {
   const data = await service.getAttendanceInsights(req.user);
   return sendResponse(res, 200, "Attendance insights retrieved successfully", data);
 });
+
+export const attendanceInsightDetail = catchAsync(async (req, res) => {
+  const data = await service.getAttendanceInsightDetail(req.user, req.params.subjectId, req.query);
+  return sendResponse(res, 200, "Subject attendance insights retrieved", data);
+});
+
+export const syncAttendanceAlerts = catchAsync(async (req, res) => {
+  const data = await service.getAttendanceInsights(req.user, { syncAlerts: true });
+  return sendResponse(res, 200, "Attendance insights refreshed", data);
+});

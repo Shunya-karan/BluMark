@@ -1,4 +1,4 @@
-import { attendanceInsight, insightPolicy } from "./attendanceInsights.js";
+import { attendanceInsight, insightPolicy, resolveInsightPolicy, attendanceRiskAlert } from "./attendanceInsights.js";
 import { validateAttendanceDeviceKey } from "../../utils/attendanceDeviceKey.js";
 import AppError from "../../utils/AppError.js";
 import * as repository from "./student.repository.js";
@@ -153,23 +153,89 @@ export async function getAttendanceSummary(user) {
   return attendanceSummary(await repository.findEligibleSessions(context));
 }
 
-export async function getAttendanceInsights(user) {
+export async function getAttendanceInsights(user, { syncAlerts = false } = {}) {
+  const observedAt = new Date();
   const context = await studentContext(user);
-  const [sessions, assignments] = await Promise.all([
+  const [sessions, assignments, institution] = await Promise.all([
     repository.findEligibleSessions(context),
     repository.findSubjects(context.institutionId, context.classIds),
+    repository.findAttendancePolicy(context.institutionId),
   ]);
   const summary = attendanceSummary(sessions);
-  const policy = insightPolicy();
+  const policy = resolveInsightPolicy(insightPolicy(), institution);
   const byId = new Map(summary.subjects.map((subject) => [subject.subjectId, subject]));
-  const subjects = new Map();
-  for (const assignment of assignments) {
-    const subject = assignment.subject;
-    if (subjects.has(subject.id)) continue;
-    const counts = byId.get(subject.id) ?? { subjectId: subject.id, subjectName: subject.name, subjectCode: subject.code, totalSessions: 0, presentSessions: 0, absentSessions: 0, lateSessions: 0, excusedSessions: 0 };
-    subjects.set(subject.id, { ...counts, teacher: assignment.teacher?.fullName ?? null, ...attendanceInsight(counts.presentSessions, counts.totalSessions, policy.targetPercent, policy.criticalGap, policy.warningMisses) });
+  const activeSubjects = new Map(assignments.map(({ subject }) => [subject.id, subject]));
+  const targets = await repository.findSubjectTargets(context.institutionId, [...activeSubjects.keys()]);
+  const byTarget = new Map(targets.map((subject) => [subject.id, subject.attendanceTargetPercent]));
+  const subjects = [...activeSubjects.values()].map((subject) => {
+    const counts = byId.get(subject.id) ?? {
+      subjectId: subject.id, subjectName: subject.name, subjectCode: subject.code,
+      totalSessions: 0, presentSessions: 0, absentSessions: 0, lateSessions: 0, excusedSessions: 0,
+    };
+    const override = byTarget.get(subject.id);
+    const targetPercent = Number(override ?? policy.targetPercent);
+    return {
+      ...counts, targetPercent, targetSource: override == null ? policy.targetSource : "SUBJECT",
+      ...attendanceInsight(counts.presentSessions, counts.totalSessions, targetPercent, policy.criticalGap, policy.warningMisses),
+    };
+  });
+  let alertsCreated = 0;
+  if (syncAlerts) {
+    for (const subject of subjects) {
+      const created = await repository.syncAttendanceRisk({
+        institutionId: context.institutionId, studentId: context.studentId,
+        observedAt, subject, alertFor: attendanceRiskAlert,
+      });
+      if (created) alertsCreated += 1;
+    }
   }
-  return { overall: { totalSessions: summary.totalSessions, attendedSessions: summary.presentSessions, missedSessions: summary.absentSessions, attendancePercentage: summary.totalSessions ? summary.attendancePercentage : null }, policy, subjects: [...subjects.values()] };
+  return {
+    overall: { totalSessions: summary.totalSessions, attendedSessions: summary.presentSessions, missedSessions: summary.absentSessions, attendancePercentage: summary.totalSessions ? summary.attendancePercentage : null },
+    policy, subjects, alertsCreated,
+  };
+}
+
+function sessionKind(session) {
+  return session.timetableSlot?.attendanceKind ?? "UNCLASSIFIED";
+}
+
+export async function getAttendanceInsightDetail(user, subjectId, { page, kind }) {
+  const context = await studentContext(user);
+  const assignment = await repository.findSubjectForStudent(context.institutionId, context.classIds, subjectId);
+  if (!assignment) throw new AppError("Subject not found", 404);
+  const [sessions, slots, institution, targets] = await Promise.all([
+    repository.findEligibleSessions({ ...context, filters: { subjectId } }),
+    repository.findTimetableSlots(context.institutionId, context.classIds),
+    repository.findAttendancePolicy(context.institutionId),
+    repository.findSubjectTargets(context.institutionId, [subjectId]),
+  ]);
+  const policy = resolveInsightPolicy(insightPolicy(), institution);
+  const targetPercent = Number(targets[0]?.attendanceTargetPercent ?? policy.targetPercent);
+  const matching = kind ? sessions.filter((session) => sessionKind(session) === kind) : sessions;
+  const attended = matching.filter((session) => attendedStatuses.has(sessionStatus(session))).length;
+  const monthly = new Map();
+  for (const session of [...matching].reverse()) {
+    const month = session.startsAt.toISOString().slice(0, 7);
+    const counts = monthly.get(month) ?? { month, total: 0, attended: 0 };
+    counts.total += 1;
+    if (attendedStatuses.has(sessionStatus(session))) counts.attended += 1;
+    monthly.set(month, counts);
+  }
+  const upcoming = slots.filter((slot) => slot.classSubject.subject.id === subjectId && (!kind || (slot.attendanceKind ?? "UNCLASSIFIED") === kind))
+    .map((slot) => ({ ...normalizeSlot(slot, nextOccurrence(slot)), kind: slot.attendanceKind ?? "UNCLASSIFIED" }))
+    .sort((a, b) => a.nextOccurrence - b.nextOccurrence).slice(0, 12);
+  const limit = 25;
+  return {
+    subject: assignment.subject, teacher: assignment.teacher?.fullName ?? null, targetPercent,
+    targetSource: targets[0]?.attendanceTargetPercent == null ? policy.targetSource : "SUBJECT",
+    ...attendanceInsight(attended, matching.length, targetPercent, policy.criticalGap, policy.warningMisses),
+    totalSessions: matching.length, attendedSessions: attended, missedSessions: matching.length - attended,
+    kinds: [...new Set([...sessions.map(sessionKind), ...slots.filter((slot) => slot.classSubject.subject.id === subjectId).map((slot) => slot.attendanceKind ?? "UNCLASSIFIED")])],
+    history: matching.slice((page - 1) * limit, page * limit).map((session) => ({ ...toAttendance(session), kind: sessionKind(session) })),
+    pagination: pagination(page, limit, matching.length),
+    trend: [...monthly.values()].slice(-12).map((item) => ({ ...item, percentage: Number((100 * item.attended / item.total).toFixed(2)) })),
+    upcoming, targetAchievableWithinSchedule: null,
+  };
 }
 
 export async function getAttendanceHistory(user, query) {

@@ -1,28 +1,35 @@
 # Student attendance insights
 
-The authenticated student insights endpoint is GET /api/v1/student/attendance/insights.
-It uses the same eligible-session query and student summary as the dashboard: completed
-or expired sessions only, Present/Late/Excused attended, and an eligible unmarked
-session counted absent. Reads are scoped to the authenticated institution and student.
+The dashboard and insights reuse the student attendance calculation. Completed and expired eligible sessions count through the current time. Present, Late and Excused count as attended. Eligible unmarked sessions count as absent. Cancelled and future sessions are excluded.
 
-The deployment-wide target defaults to 75%; configure
-ATTENDANCE_INSIGHT_TARGET_PERCENT (0.01–100), ATTENDANCE_INSIGHT_CRITICAL_GAP
-(default 10 percentage points), and ATTENDANCE_INSIGHT_WARNING_MISSES (default 1).
-These values are deployment-wide, not per institution or subject.
+## Policy configuration
 
-Subjects below target by the critical gap are Critical; other below-target subjects
-are At risk. A subject at or above target is Warning if fewer than the configured
-number of additional absences can be taken without crossing the target, otherwise On
-track. Subjects with no counted sessions are Insufficient data.
+An institution admin can read and update their policy with GET and PATCH /api/v1/admin/attendance/policy. A PATCH accepts attendanceTargetPercent, attendanceCriticalGap and attendanceWarningMisses. Set a value to null to inherit the deployment default. A subject override takes precedence through PATCH /api/v1/admin/attendance/policy/subjects/{id}, with attendanceTargetPercent as the JSON field. These settings are managed through the authenticated API.
 
-Required consecutive attended sessions: ceil((target * total - attended) / (1 - target)),
-clamped to zero. A missed session makes a 100% target unattainable from future
-sessions alone. Safe absences are floor(attended / target - total), clamped to zero.
-The app shows projections for attending or missing one future session. Projections
-assume equal session weights and are not guarantees.
+Defaults are ATTENDANCE_INSIGHT_TARGET_PERCENT (75), ATTENDANCE_INSIGHT_CRITICAL_GAP (10 percentage points) and ATTENDANCE_INSIGHT_WARNING_MISSES (1). The app identifies the fallback target. Subject overrides affect planning and risk while the attendance numerator and denominator stay consistent across views.
 
-No tables or migrations are introduced. The existing schema does not supply
-institution-specific targets, subject-specific policy, lecture/practical types, or a
-reliable term-end schedule. Risk-transition notifications, history/trend charts,
-and schedule-based achievability are not implemented. Do not interpret timetable
-recurrence as a guaranteed future session.
+Critical means below target by at least the critical gap. At risk means below target by less than that gap. Warning means the number of safe absences is below the warning limit. On track means the student meets the target and can miss at least the warning limit. A subject without counted sessions has insufficient data.
+
+For a target as a fraction, required consecutive sessions are ceil((target * total - attended) / (1 - target)), with a minimum of zero. Safe absences are floor(attended / target - total), with a minimum of zero. A previous miss prevents recovery to a 100% target by attending future sessions alone.
+
+## Student endpoints
+
+- GET /api/v1/student/attendance/insights provides the overview and per-subject targets and projections.
+- GET /api/v1/student/attendance/insights/{subjectId} provides enrollment-scoped history, 25 rows per page, up to 12 monthly trend points, and upcoming weekly slots. It accepts page and kind.
+- POST /api/v1/student/attendance/insights/alerts refreshes insights and reconciles the latest risk. The app calls it when insights load or refresh. Alerts appear in the existing in-app inbox. The first adverse observation can alert. Repeated observations, stale updates and intermediate recoveries do not send duplicate messages. Risk state and notification writes share a transaction. No background job or push delivery is required.
+
+Classify a timetable slot with PATCH /api/v1/admin/attendance/policy/timetable-slots/{id}, using attendanceKind set to LECTURE, PRACTICAL or null. Linked history follows the current tag on that slot. Unlinked and untagged history stays Unclassified. Subject totals include all types. The chart displays when two or more months have counted sessions. Timetable slots are weekly projections and do not establish a confirmed term-end total, so term-wide achievability stays unknown.
+
+## Database and deployment
+
+Migration 20261210170000_student_attendance_insights adds attendance_risk_states with one row per institution, student and subject. It adds three policy columns to institutions, one target override column to subjects, and one classification column to timetable_slots. Notifications continue to use the existing notifications table. The migration does not backfill or rewrite attendance records.
+
+Validate the migration in a disposable database before deploying. Apply the migration before starting the updated backend and regenerate the Prisma client during the backend build. Production migration requires approval.
+
+## Manual verification
+
+1. Set an institution target of 80 and one subject target of 85. Verify fallback behavior for another subject and for a separate institution.
+2. Sign in as the student and compare counts against existing Attendance. Open a subject and change its session type filter. Check history pages and monthly counts.
+3. Try an unassigned subject and a subject from another institution. Both should return 404.
+4. Refresh twice with the same risk. Verify no additional alert. Change the recorded risk in a test fixture and verify one alert after refresh, including a recovery to On track.
+5. Check a student with no history and a subject with a 100% target following a miss. Verify the screen distinguishes missing data and an unattainable target.

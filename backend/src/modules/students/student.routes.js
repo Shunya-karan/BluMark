@@ -6,6 +6,7 @@ import * as controller from "./student.controller.js";
 import {
   attendanceCalendarSchema,
   attendanceHistorySchema,
+  attendanceInsightDetailQuery,
   materialParamSchema,
   notificationParamSchema,
   notificationsSchema,
@@ -26,6 +27,10 @@ router.patch("/profile", validate(profileUpdateSchema), controller.updateProfile
 
 router.get("/attendance/summary", controller.attendanceSummary);
 router.get("/attendance/insights", controller.attendanceInsights);
+router.post("/attendance/insights/alerts", controller.syncAttendanceAlerts);
+router.get("/attendance/insights/:subjectId",
+  validate(subjectParamSchema, "params"), validate(attendanceInsightDetailQuery, "query"), controller.attendanceInsightDetail);
+
 router.get("/attendance/history", validate(attendanceHistorySchema, "query"), controller.attendanceHistory);
 router.get("/attendance/calendar", validate(attendanceCalendarSchema, "query"), controller.attendanceCalendar);
 router.get("/attendance/subjects", controller.attendanceSubjects);

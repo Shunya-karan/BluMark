@@ -393,8 +393,26 @@ class _InsightsShortcut extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final data = ref.watch(attendanceInsightsProvider).asData?.value;
-    if (data == null) return const SizedBox.shrink();
-    final subjects = studentMaps(data['subjects']);
+    final subjects = studentMaps(data?['subjects']);
+    final flagged =
+        subjects
+            .where(
+              (subject) => const [
+                'CRITICAL',
+                'AT_RISK',
+                'WARNING',
+              ].contains(subject['risk']),
+            )
+            .toList()
+          ..sort((a, b) {
+            const priority = {'CRITICAL': 0, 'AT_RISK': 1, 'WARNING': 2};
+            final rank = priority[a['risk']]!.compareTo(priority[b['risk']]!);
+            if (rank != 0) return rank;
+            return (a['attendancePercentage'] as num).compareTo(
+              b['attendancePercentage'] as num,
+            );
+          });
+    final prioritySubject = flagged.isEmpty ? null : flagged.first;
     final atRisk = subjects
         .where((s) => s['risk'] == 'AT_RISK' || s['risk'] == 'CRITICAL')
         .length;
@@ -405,7 +423,13 @@ class _InsightsShortcut extends ConsumerWidget {
         contentPadding: EdgeInsets.zero,
         leading: Icon(Icons.insights_rounded, color: palette.primary),
         title: const Text('Attendance insights'),
-        subtitle: Text('$atRisk below target · $warnings approaching target'),
+        subtitle: Text(
+          data == null
+              ? 'View attendance and plan upcoming sessions'
+              : prioritySubject == null
+              ? '$atRisk below target · $warnings approaching target'
+              : '$atRisk below target · $warnings approaching target\n${studentDisplayName(studentString(prioritySubject['subjectName']))}: ${prioritySubject['attendancePercentage']}% of ${prioritySubject['targetPercent']}% target',
+        ),
         trailing: const Icon(Icons.chevron_right),
         onTap: () => context.push('/student/attendance/insights'),
       ),

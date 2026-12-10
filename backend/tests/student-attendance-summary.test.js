@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const repository = vi.hoisted(() => ({
   findStudentProfile: vi.fn(), findActiveEnrollments: vi.fn(),
+  findSubjectForStudent: vi.fn(), findAttendancePolicy: vi.fn(), findSubjectTargets: vi.fn(),
   findEligibleSessions: vi.fn(), countEligibleSessions: vi.fn(),
   findTimetableSlots: vi.fn(), findNotifications: vi.fn(),
 }));
@@ -74,5 +75,33 @@ describe("student attendance identity and calculations", () => {
       totalSessions: 5, presentSessions: 3, absentSessions: 2,
       lateSessions: 1, excusedSessions: 1, attendancePercentage: 60,
     });
+  });
+});
+
+describe("subject attendance insight detail", () => {
+  it.each(["foreign-subject", "unassigned-subject"])("rejects %s before loading history", async (subjectId) => {
+    repository.findSubjectForStudent.mockResolvedValueOnce(null);
+    await expect(service.getAttendanceInsightDetail(student, subjectId, { page: 1 }))
+      .rejects.toMatchObject({ statusCode: 404 });
+    expect(repository.findSubjectForStudent).toHaveBeenCalledWith("institution-a", ["class-a"], subjectId);
+    expect(repository.findEligibleSessions).not.toHaveBeenCalled();
+  });
+
+  it("computes subject override, monthly trends and history only for the requested kind", async () => {
+    repository.findSubjectForStudent.mockResolvedValueOnce({ subject: { id: "math" } });
+    repository.findAttendancePolicy.mockResolvedValueOnce({ attendanceTargetPercent: "80" });
+    repository.findSubjectTargets.mockResolvedValueOnce([{ id: "math", attendanceTargetPercent: "85" }]);
+    repository.findEligibleSessions.mockResolvedValueOnce([
+      { ...session("LATE", 1), timetableSlot: { attendanceKind: "PRACTICAL" } },
+      { ...session(null, 2), startsAt: new Date("2026-11-15T08:00Z"), timetableSlot: { attendanceKind: "PRACTICAL" } },
+      { ...session("EXCUSED", 3), timetableSlot: { attendanceKind: "LECTURE" } },
+    ]);
+    const detail = await service.getAttendanceInsightDetail(student, "math", { page: 1, kind: "PRACTICAL" });
+    expect(detail).toMatchObject({ targetPercent: 85, targetSource: "SUBJECT", totalSessions: 2, attendedSessions: 1, attendancePercentage: 50 });
+    expect(detail.history.map(({ status }) => status)).toEqual(["LATE", "ABSENT"]);
+    expect(detail.trend.map(({ month, percentage }) => [month, percentage])).toEqual([["2026-11", 0], ["2026-12", 100]]);
+    expect(repository.findEligibleSessions).toHaveBeenCalledWith(expect.objectContaining({
+      institutionId: "institution-a", studentId: "student-a", filters: { subjectId: "math" },
+    }));
   });
 });

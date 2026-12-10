@@ -61,3 +61,8 @@ export const replacementRequestSchema = z.object({
   keyProof: z.string().max(128).optional(),
   reason: z.string().trim().min(3).max(500).optional(),
 }).strict();
+
+export const attendanceInsightDetailQuery = z.object({
+  page: z.coerce.number().int().min(1).max(10000).default(1),
+  kind: z.enum(["LECTURE", "PRACTICAL", "UNCLASSIFIED"]).optional(),
+}).strict();

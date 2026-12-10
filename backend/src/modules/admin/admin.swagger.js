@@ -38,6 +38,15 @@ const protectedOperation = (summary, options = {}) => ({
   },
 });
 
+const percentage = { type: "number", minimum: 0.01, maximum: 100, nullable: true };
+const configurationId = { in: "path", name: "id", required: true, schema: { type: "string", format: "uuid" } };
+const configurationBody = (properties, required = []) => ({
+  required: true,
+  content: {
+    "application/json": { schema: { type: "object", properties, required, minProperties: 1, additionalProperties: false } },
+  },
+});
+
 const adminOpenApi = {
   tags: [
     {
@@ -47,6 +56,29 @@ const adminOpenApi = {
   ],
 
   paths: {
+    "/api/v1/admin/attendance/policy": {
+      get: protectedOperation("Read the institution attendance policy and effective defaults"),
+      patch: protectedOperation("Update the institution attendance policy", {
+        requestBody: configurationBody({
+          attendanceTargetPercent: percentage,
+          attendanceCriticalGap: percentage,
+          attendanceWarningMisses: { type: "integer", minimum: 1, maximum: 100, nullable: true },
+        }),
+      }),
+    },
+    "/api/v1/admin/attendance/policy/subjects/{id}": {
+      patch: protectedOperation("Set or clear the subject attendance target", {
+        parameters: [configurationId],
+        requestBody: configurationBody({ attendanceTargetPercent: percentage }, ["attendanceTargetPercent"]),
+      }),
+    },
+    "/api/v1/admin/attendance/policy/timetable-slots/{id}": {
+      patch: protectedOperation("Set or clear the timetable slot attendance type", {
+        parameters: [configurationId],
+        requestBody: configurationBody({ attendanceKind: { type: "string", enum: ["LECTURE", "PRACTICAL", null], nullable: true } }, ["attendanceKind"]),
+      }),
+    },
+
     "/api/v1/admin/dashboard": {
       get: protectedOperation(
         "Get the complete institution administrator dashboard",

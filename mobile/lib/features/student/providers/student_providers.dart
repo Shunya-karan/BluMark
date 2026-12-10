@@ -9,9 +9,33 @@ final studentDashboardProvider =
       (ref) => ref.watch(studentRepositoryProvider).dashboard(),
     );
 final attendanceInsightsProvider =
-    FutureProvider.autoDispose<Map<String, dynamic>>(
-      (ref) => ref.watch(studentRepositoryProvider).attendanceInsights(),
+    FutureProvider.autoDispose<Map<String, dynamic>>((ref) async {
+      var active = true;
+      ref.onDispose(() => active = false);
+      final data = await ref
+          .watch(studentRepositoryProvider)
+          .attendanceInsights();
+      if (active && studentAlertsCreated(data)) {
+        ref.invalidate(unreadNotificationsProvider);
+        ref.invalidate(notificationsProvider);
+      }
+      return data;
+    });
+
+bool studentAlertsCreated(Map<String, dynamic> data) =>
+    (data['alertsCreated'] as num? ?? 0) > 0;
+
+final attendanceInsightDetailProvider = FutureProvider.autoDispose
+    .family<Map<String, dynamic>, ({String subjectId, int page, String? kind})>(
+      (ref, key) => ref
+          .watch(studentRepositoryProvider)
+          .attendanceInsightDetail(
+            key.subjectId,
+            page: key.page,
+            kind: key.kind,
+          ),
     );
+
 final attendanceSummaryProvider =
     FutureProvider.autoDispose<Map<String, dynamic>>(
       (ref) => ref.watch(studentRepositoryProvider).attendanceSummary(),

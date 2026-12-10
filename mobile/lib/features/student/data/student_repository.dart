@@ -9,7 +9,15 @@ class StudentRepository {
 
   Future<Map<String, dynamic>> dashboard() => _remote.get('/dashboard');
   Future<Map<String, dynamic>> attendanceInsights() =>
-      _remote.get('/attendance/insights');
+      _remote.post('/attendance/insights/alerts');
+  Future<Map<String, dynamic>> attendanceInsightDetail(
+    String subjectId, {
+    required int page,
+    String? kind,
+  }) => _remote.get(
+    '/attendance/insights/$subjectId',
+    query: {'page': '$page', 'kind': ?kind},
+  );
   Future<Map<String, dynamic>> attendanceSummary() =>
       _remote.get('/attendance/summary');
   Future<Map<String, dynamic>> attendanceHistory({

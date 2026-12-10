@@ -4,6 +4,7 @@ import request from "supertest";
 const m = vi.hoisted(() => ({
   resolveAuthenticatedContext: vi.fn(),
   getDashboard: vi.fn(), getProfile: vi.fn(), editProfile: vi.fn(),
+  getAttendanceInsights: vi.fn(), getAttendanceInsightDetail: vi.fn(),
   getAttendanceSummary: vi.fn(), getAttendanceHistory: vi.fn(), getAttendanceCalendar: vi.fn(), getAttendanceSubjects: vi.fn(),
   getTimetable: vi.fn(), getTodayTimetable: vi.fn(), getUpcomingTimetable: vi.fn(),
   getSubjects: vi.fn(), getSubject: vi.fn(), getStudyMaterials: vi.fn(), getStudyMaterial: vi.fn(),
@@ -69,6 +70,26 @@ describe("student API access boundary", () => {
     const invalid = await request(app).get("/api/v1/student/subjects/not-a-uuid").set("Authorization", "Bearer token");
     expect(invalid.status).toBe(400);
     expect(m.getSubject).not.toHaveBeenCalled();
+  });
+
+  it("validates insight filters and resolves subject detail with the authenticated student", async () => {
+    const subjectId = "30000000-0000-4000-8000-000000000001";
+    const path = "/api/v1/student/attendance/insights/" + subjectId;
+    m.getAttendanceInsightDetail.mockResolvedValue({ history: [] });
+    const bad = await request(app).get(path + "?institutionId=other").set("Authorization", "Bearer token");
+    expect(bad.status).toBe(400);
+    expect(m.getAttendanceInsightDetail).not.toHaveBeenCalled();
+    const good = await request(app).get(path + "?kind=PRACTICAL&page=2").set("Authorization", "Bearer token");
+    expect(good.status).toBe(200);
+    expect(m.getAttendanceInsightDetail).toHaveBeenCalledWith(student, subjectId, { kind: "PRACTICAL", page: 2 });
+  });
+
+  it("synchronizes alerts only for the authenticated student", async () => {
+    m.getAttendanceInsights.mockResolvedValue({ alertsCreated: 1 });
+    const response = await request(app).post("/api/v1/student/attendance/insights/alerts")
+      .set("Authorization", "Bearer token").send({ studentId: "other-student" });
+    expect(response.status).toBe(200);
+    expect(m.getAttendanceInsights).toHaveBeenCalledWith(student, { syncAlerts: true });
   });
 
   it("publishes student routes in the existing Swagger document", async () => {

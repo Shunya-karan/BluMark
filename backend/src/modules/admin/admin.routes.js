@@ -1,4 +1,6 @@
 
+import AppError from "../../utils/AppError.js";
+import { insightPolicy, resolveInsightPolicy } from "../students/attendanceInsights.js";
 import prisma from "../../config/prisma.js";
 import { z } from "zod";
 import { createAuditLog } from "../../utils/auditLogger.js";
@@ -51,6 +53,55 @@ router.patch("/institution", validate(z.object({
   });
   return sendResponse(res,200,"Institution updated",institution);
 }));
+
+const attendancePolicySelection = {
+  attendanceTargetPercent: true, attendanceCriticalGap: true, attendanceWarningMisses: true,
+};
+const attendancePercent = z.number().min(0.01).max(100).multipleOf(0.01).nullable();
+const attendancePolicySchema = z.object({
+  attendanceTargetPercent: attendancePercent.optional(),
+  attendanceCriticalGap: attendancePercent.optional(),
+  attendanceWarningMisses: z.number().int().min(1).max(100).nullable().optional(),
+}).strict().refine((input) => Object.keys(input).length > 0);
+
+router.get("/attendance/policy", catchAsync(async (req, res) => {
+  const institution = await prisma.institution.findUnique({
+    where: { id: req.user.institutionId }, select: attendancePolicySelection,
+  });
+  return sendResponse(res, 200, "Attendance policy", { overrides: institution, effective: resolveInsightPolicy(insightPolicy(), institution) });
+}));
+
+router.patch("/attendance/policy", validate(attendancePolicySchema), catchAsync(async (req, res) => {
+  const { institutionId, id: actorId } = req.user;
+  const institution = await prisma.$transaction(async (tx) => {
+    const updated = await tx.institution.update({
+      where: { id: institutionId }, data: req.body, select: attendancePolicySelection,
+    });
+    await createAuditLog({ tx, institutionId, actorId, action: "ATTENDANCE_POLICY_UPDATED", entityType: "Institution", entityId: institutionId });
+    return updated;
+  });
+  return sendResponse(res, 200, "Attendance policy updated", { overrides: institution, effective: resolveInsightPolicy(insightPolicy(), institution) });
+}));
+
+const attendanceResourceParam = z.object({ id: z.uuid() });
+
+function updateAttendanceConfiguration(model, entityType, field, schema) {
+  return [validate(attendanceResourceParam, "params"), validate(schema), catchAsync(async (req, res) => {
+    const { institutionId, id: actorId } = req.user;
+    const id = req.params.id;
+    await prisma.$transaction(async (tx) => {
+      const result = await tx[model].updateMany({ where: { id, institutionId }, data: req.body });
+      if (!result.count) throw new AppError("Resource not found", 404);
+      await createAuditLog({ tx, institutionId, actorId, action: "ATTENDANCE_POLICY_UPDATED", entityType, entityId: id });
+    });
+    return sendResponse(res, 200, "Attendance configuration updated", { id, [field]: req.body[field] });
+  })];
+}
+
+router.patch("/attendance/policy/subjects/:id", ...updateAttendanceConfiguration("subject", "Subject", "attendanceTargetPercent",
+  z.object({ attendanceTargetPercent: attendancePercent }).strict()));
+router.patch("/attendance/policy/timetable-slots/:id", ...updateAttendanceConfiguration("timetableSlot", "TimetableSlot", "attendanceKind",
+  z.object({ attendanceKind: z.enum(["LECTURE", "PRACTICAL"]).nullable() }).strict()));
 
 // ADMIN PROFILE
 router.get("/profile", controller.getProfile);

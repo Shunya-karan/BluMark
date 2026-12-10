@@ -7,6 +7,9 @@ datasource db {
 }
 
 model Institution {
+  attendanceTargetPercent   Decimal? @map("attendance_target_percent") @db.Decimal(5, 2)
+  attendanceCriticalGap     Decimal? @map("attendance_critical_gap") @db.Decimal(5, 2)
+  attendanceWarningMisses   Int? @map("attendance_warning_misses")
   id                        String                     @id @default(uuid()) @db.Uuid
   name                      String
   code                      String                     @unique
@@ -34,6 +37,7 @@ model Institution {
 }
 
 model Profile {
+  attendanceRiskStates AttendanceRiskState[]
   id                                String                     @id @db.Uuid
   institutionId                     String                     @map("institution_id") @db.Uuid
   fullName                          String                     @map("full_name")
@@ -208,6 +212,8 @@ model SchoolClass {
 }
 
 model Subject {
+  attendanceTargetPercent Decimal? @map("attendance_target_percent") @db.Decimal(5, 2)
+  attendanceRiskStates AttendanceRiskState[]
   id            String         @id @default(uuid()) @db.Uuid
   institutionId String         @map("institution_id") @db.Uuid
   name          String
@@ -352,6 +358,7 @@ model DeviceReplacementRequest {
 }
 
 model TimetableSlot {
+  attendanceKind String? @map("attendance_kind") @db.VarChar(10)
   id             String              @id @default(uuid()) @db.Uuid
   institutionId  String              @map("institution_id") @db.Uuid
   classSubjectId String              @map("class_subject_id") @db.Uuid
@@ -512,4 +519,18 @@ enum DeviceReplacementStatus {
   CANCELLED
 
   @@map("device_replacement_status")
+}
+
+model AttendanceRiskState {
+  institutionId String @map("institution_id") @db.Uuid
+  studentId String @map("student_id") @db.Uuid
+  subjectId String @map("subject_id") @db.Uuid
+  risk String @db.VarChar(24)
+  observedAt DateTime @map("observed_at") @db.Timestamptz(3)
+  student Profile @relation(fields: [studentId, institutionId], references: [id, institutionId], onDelete: Cascade)
+  subject Subject @relation(fields: [subjectId, institutionId], references: [id, institutionId], onDelete: Cascade)
+
+  @@id([institutionId, studentId, subjectId])
+  @@index([subjectId, institutionId])
+  @@map("attendance_risk_states")
 }

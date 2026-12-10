@@ -7,6 +7,7 @@ These files are a starting point for understanding and maintaining BluMark. Upda
 - [Decisions](DECISIONS.md): known decisions and limitations.
 - [Handover](HANDOVER.md): current state and next steps.
 - [Constraints](CONSTRAINTS.md): project boundaries.
+- [Student attendance insights](ATTENDANCE-INSIGHTS.md)
 - [Testing](TEST-CHECKLIST.md): commands and manual checks.
 - [Rollback](ROLLBACK.md): safe recovery guidance.
 - [Email issue](issues/CREDENTIAL-EMAIL.md): investigation and outstanding work.

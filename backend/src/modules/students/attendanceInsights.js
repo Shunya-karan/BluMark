@@ -14,3 +14,21 @@ export function insightPolicy(env = process.env) {
   const value = (name, fallback, min, max) => { const n = Number(env[name] ?? fallback); if (!Number.isFinite(n) || n < min || n > max) throw new Error("Invalid " + name); return n; };
   return { targetPercent: value("ATTENDANCE_INSIGHT_TARGET_PERCENT", 75, 0.01, 100), criticalGap: value("ATTENDANCE_INSIGHT_CRITICAL_GAP", 10, 0.01, 100), warningMisses: value("ATTENDANCE_INSIGHT_WARNING_MISSES", 1, 1, 100) };
 }
+
+export function resolveInsightPolicy(defaults, institution) {
+  return {
+    targetPercent: Number(institution?.attendanceTargetPercent ?? defaults.targetPercent),
+    criticalGap: Number(institution?.attendanceCriticalGap ?? defaults.criticalGap),
+    warningMisses: institution?.attendanceWarningMisses ?? defaults.warningMisses,
+    targetSource: institution?.attendanceTargetPercent == null ? "DEFAULT" : "INSTITUTION",
+  };
+}
+
+export function attendanceRiskAlert(previous, next) {
+  if (previous === next || next === "INSUFFICIENT_DATA") return null;
+  if (next === "CRITICAL") return "Critical attendance";
+  if (next === "AT_RISK" && previous !== "CRITICAL") return "Attendance below target";
+  if (next === "WARNING" && !["CRITICAL", "AT_RISK"].includes(previous)) return "Attendance warning";
+  if (next === "ON_TRACK" && ["CRITICAL", "AT_RISK", "WARNING"].includes(previous)) return "Attendance back on track";
+  return null;
+}

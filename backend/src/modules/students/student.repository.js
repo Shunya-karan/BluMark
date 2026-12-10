@@ -15,7 +15,7 @@ const sessionInclude = {
       teacher: { select: { id: true, fullName: true } },
     },
   },
-  timetableSlot: { select: { id: true, startTime: true, endTime: true, room: true, weekday: true } },
+  timetableSlot: { select: { id: true, startTime: true, endTime: true, room: true, weekday: true, attendanceKind: true } },
 };
 
 async function expireOverdueSessions(institutionId) {
@@ -365,5 +365,44 @@ export function createReplacementRequest({
     });
 
     return { kind: "created", request };
+  });
+}
+
+export function findAttendancePolicy(institutionId) {
+  return prisma.institution.findUnique({
+    where: { id: institutionId },
+    select: { attendanceTargetPercent: true, attendanceCriticalGap: true, attendanceWarningMisses: true },
+  });
+}
+
+export function findSubjectTargets(institutionId, subjectIds) {
+  return prisma.subject.findMany({
+    where: { institutionId, id: { in: subjectIds } },
+    select: { id: true, attendanceTargetPercent: true },
+  });
+}
+
+export async function syncAttendanceRisk({ institutionId, studentId, observedAt, subject, alertFor }) {
+  const key = { institutionId, studentId, subjectId: subject.subjectId };
+  return prisma.$transaction(async (tx) => {
+    const previous = await tx.attendanceRiskState.findUnique({
+      where: { institutionId_studentId_subjectId: key },
+    });
+    const next = { risk: subject.risk, observedAt };
+    if (previous && previous.observedAt >= observedAt) return false;
+    const changed = previous
+      ? await tx.attendanceRiskState.updateMany({
+        where: { ...key, observedAt: previous.observedAt }, data: next,
+      })
+      : await tx.attendanceRiskState.createMany({ data: { ...key, ...next }, skipDuplicates: true });
+    if (!changed.count) return false;
+    // A concurrent update can replace the previously read state. Serialize on the
+    // observed version before choosing a transition and writing its notification.
+    const alert = alertFor(previous?.risk, subject.risk);
+    if (!alert) return false;
+    await tx.notification.create({
+      data: { institutionId, recipientId: studentId, type: "ATTENDANCE_RISK", title: alert, body: subject.subjectName + " · Attendance " + subject.attendancePercentage + "% · Target " + subject.targetPercent + "%" },
+    });
+    return true;
   });
 }

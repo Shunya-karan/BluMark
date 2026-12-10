@@ -80,11 +80,22 @@ class _AttendanceInsightsScreenState
                       'Planning target: ${policy['targetPercent']}% · ${overall['attendedSessions']} of ${overall['totalSessions']} sessions attended',
                     ),
                     const SizedBox(height: 8),
-                    const Text(
-                      'Planning target is configured by the service; confirm your institution requirement separately.',
-                    ),
                     Text(
-                      '${all.where((s) => s['risk'] == 'CRITICAL' || s['risk'] == 'AT_RISK').length} below target · ${all.where((s) => s['risk'] == 'WARNING').length} need attention',
+                      policy['targetSource'] == 'DEFAULT'
+                          ? 'This is the default planning target. Confirm your institution requirement separately.'
+                          : 'Individual subjects can have their own target.',
+                    ),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 2,
+                      children: [
+                        for (final risk in rank.keys)
+                          Chip(
+                            label: Text(
+                              '${_riskLabel(risk)}: ${all.where((item) => item["risk"] == risk).length}',
+                            ),
+                          ),
+                      ],
                     ),
                   ],
                 ),
@@ -113,7 +124,7 @@ class _AttendanceInsightsScreenState
                   padding: const EdgeInsets.only(bottom: 10),
                   child: StudentSurfaceCard(
                     child: InkWell(
-                      onTap: () => _showDetails(context, item, policy),
+                      onTap: () => _showDetails(context, item),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -172,65 +183,209 @@ class _AttendanceInsightsScreenState
     );
   }
 
-  void _showDetails(
-    BuildContext context,
-    Map<String, dynamic> subject,
-    Map<String, dynamic> policy,
-  ) {
-    final count = subject['totalSessions'] as int;
-    final required = subject['requiredSessions'];
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (context) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                studentDisplayName(studentString(subject['subjectName'])),
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-              Text(studentString(subject['subjectCode'])),
-              if (subject['teacher'] != null)
-                Text('Teacher: ${subject['teacher']}'),
-              const SizedBox(height: 16),
-              Text('Planning target: ${policy['targetPercent']}%'),
-              Text(
-                'Attended: ${subject['presentSessions']} · Missed: ${subject['absentSessions']}',
-              ),
-              if (count == 0)
-                const Text(
-                  'Planning becomes available after your first recorded session.',
-                )
-              else ...[
-                Text(
-                  required == null
-                      ? 'The target cannot be reached with future sessions alone.'
-                      : 'Consecutive sessions needed: $required',
-                ),
-                Text(
-                  'Safe absences at the current target: ${subject['safeAbsences']}',
-                ),
-                Text(
-                  'After attending the next session: ${subject['afterAttending']}%',
-                ),
-                Text(
-                  'After missing the next session: ${subject['afterMissing']}%',
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Projections assume each future session counts equally.',
-                ),
-              ],
-            ],
-          ),
+  void _showDetails(BuildContext context, Map<String, dynamic> subject) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => _SubjectInsightScreen(
+          subjectId: studentString(subject['subjectId']),
         ),
       ),
     );
   }
+}
+
+class _SubjectInsightScreen extends ConsumerStatefulWidget {
+  const _SubjectInsightScreen({required this.subjectId});
+  final String subjectId;
+
+  @override
+  ConsumerState<_SubjectInsightScreen> createState() =>
+      _SubjectInsightScreenState();
+}
+
+class _SubjectInsightScreenState extends ConsumerState<_SubjectInsightScreen> {
+  int page = 1;
+  String? kind;
+
+  @override
+  Widget build(BuildContext context) {
+    final source = attendanceInsightDetailProvider((
+      subjectId: widget.subjectId,
+      page: page,
+      kind: kind,
+    ));
+    final palette = StudentPalette.of(context);
+    return StudentAsyncPage(
+      value: ref.watch(source),
+      skeleton: const Scaffold(body: StudentListSkeleton(itemCount: 4)),
+      onRefresh: () async {
+        ref.invalidate(source);
+        await ref.read(source.future);
+      },
+      builder: (data) {
+        final subject = studentMap(data['subject']);
+        final trend = studentMaps(data['trend']);
+        final history = studentMaps(data['history']);
+        final upcoming = studentMaps(data['upcoming']);
+        final pagination = studentMap(data['pagination']);
+        final kinds = (data['kinds'] as List? ?? []).whereType<String>();
+        return StudentPage(
+          title: studentDisplayName(
+            studentString(subject['name'], 'Subject attendance'),
+          ),
+          subtitle: [
+            subject['code'],
+            data['teacher'],
+          ].whereType<String>().join(' · '),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (kinds.any((value) => value != 'UNCLASSIFIED'))
+                DropdownButtonFormField<String>(
+                  initialValue: kind ?? 'ALL',
+                  decoration: const InputDecoration(labelText: 'Session type'),
+                  items: ['ALL', ...kinds]
+                      .map(
+                        (value) => DropdownMenuItem(
+                          value: value,
+                          child: Text(_kindLabel(value)),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (value) => setState(() {
+                    kind = value == 'ALL' ? null : value;
+                    page = 1;
+                  }),
+                ),
+              const SizedBox(height: 12),
+              StudentSurfaceCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _riskLabel(studentString(data['risk'])),
+                      style: TextStyle(
+                        color: _riskColor(data['risk'], palette),
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    Text(
+                      data['attendancePercentage'] == null
+                          ? 'No counted sessions'
+                          : "${data['attendancePercentage']}%",
+                      style: Theme.of(context).textTheme.headlineMedium,
+                    ),
+                    Text(
+                      "Target ${data['targetPercent']}% · ${data['attendedSessions']} attended · ${data['missedSessions']} missed",
+                    ),
+                    if (data['attendancePercentage'] != null) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        data['requiredSessions'] == null
+                            ? 'Future sessions alone cannot recover this target.'
+                            : "Consecutive sessions needed: ${data['requiredSessions']}",
+                      ),
+                      Text("Safe absences: ${data['safeAbsences']}"),
+                      Text(
+                        "Attend next: ${data['afterAttending']}% · Miss next: ${data['afterMissing']}%",
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              if (trend.length >= 2) ...[
+                const SizedBox(height: 16),
+                const StudentSectionTitle(title: 'Monthly attendance trend'),
+                StudentSurfaceCard(
+                  child: Column(
+                    children: [
+                      for (final point in trend)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 6),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                "${point['month']} · ${point['percentage']}% (${point['attended']}/${point['total']})",
+                              ),
+                              LinearProgressIndicator(
+                                value:
+                                    (point['percentage'] as num).toDouble() /
+                                    100,
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 16),
+              const StudentSectionTitle(title: 'Upcoming timetable'),
+              if (upcoming.isEmpty) const Text('No matching timetable slots.'),
+              for (final slot in upcoming)
+                ListTile(
+                  title: Text(_date(slot['nextOccurrence'])),
+                  subtitle: Text(
+                    [
+                      _kindLabel(studentString(slot['kind'])),
+                      slot['room'],
+                    ].whereType<String>().join(' · '),
+                  ),
+                ),
+              const Text(
+                'Weekly timetable slots may change. The number of sessions left in the term is unconfirmed.',
+              ),
+              const SizedBox(height: 16),
+              const StudentSectionTitle(title: 'Attendance history'),
+              if (history.isEmpty)
+                const Text('No attendance sessions to show.'),
+              for (final record in history)
+                ListTile(
+                  title: Text(_date(record['startTime'])),
+                  subtitle: Text(_kindLabel(studentString(record['kind']))),
+                  trailing: Text(
+                    studentDisplayName(studentString(record['status'])),
+                  ),
+                ),
+              if (page > 1 || page < studentInt(pagination['totalPages']))
+                Wrap(
+                  spacing: 12,
+                  children: [
+                    TextButton(
+                      onPressed: page > 1 ? () => setState(() => page--) : null,
+                      child: const Text('Previous'),
+                    ),
+                    TextButton(
+                      onPressed: page < studentInt(pagination['totalPages'])
+                          ? () => setState(() => page++)
+                          : null,
+                      child: const Text('Next'),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  String _date(dynamic value) {
+    final date = DateTime.tryParse(studentString(value))?.toLocal();
+    if (date == null) return 'Date unavailable';
+    final time = MaterialLocalizations.of(
+      context,
+    ).formatTimeOfDay(TimeOfDay.fromDateTime(date));
+    return '${studentDate(date)} · $time';
+  }
+
+  String _kindLabel(String value) => switch (value) {
+    'LECTURE' => 'Lecture',
+    'PRACTICAL' => 'Practical',
+    'UNCLASSIFIED' => 'Unclassified',
+    _ => 'All types',
+  };
 }
 
 String _riskLabel(String risk) => switch (risk) {
