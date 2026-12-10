@@ -43,3 +43,17 @@ GET /api/v1/teacher/attendance/risk returns dashboard totals, authorized filter 
 POST /api/v1/teacher/attendance/risk/warnings accepts up to 20 assignment/student pairs and rechecks current risk, enrollment and ownership. It sends an in-app warning at most once per teacher and recipient in seven days. No schema migration or saved calculated percentages are required.
 
 Manual checks: Sign in as a teacher assigned to multiple subjects. Filter a class, academic year, dates and session type, and verify the dashboard counts a student once. Compare a newly enrolled student and a low-attendance student. Approve a correction and refresh. Try a class outside the teacher's assignments. Send a warning to two eligible students, then repeat and verify the inbox receives one warning per student.
+
+## Teacher Excel and PDF reports
+
+Open Teacher Attendance and select the report icon. Choose an academic period, class and assigned subject. The screen supports daily, individual session, weekly, monthly, custom range, subject, student, defaulter, lecture, practical and correction reports. Preview shows the report scope and matching detail rows. Downloads use private Android cache storage with expiring access and explicitly granted read access to the selected viewer or share recipient.
+
+The authenticated GET endpoints are /api/v1/teacher/attendance/reports/options, /preview and /download. Preview and download share the same dataset and attendance policy as Teacher Insights. The server resolves academic period from the owned assignment. Date filters use UTC calendar days. The recorded status filter limits detail rows while keeping attendance totals and targets comparable. Unmarked rows are identified separately with a counted status of absent when the student was expected. Unsynced check-ins on a teacher's phone are outside the server's dataset. Corrections use the original session's date for filtering and include the decision and its timestamps.
+
+Limits are 1 day for daily, 7 for weekly, 31 for monthly and 93 for other report types. Large exports require a shorter date range, with a maximum of 500 sessions, 1,000 enrolled students and a conservative 20,000 student-session budget per report. Downloads are private, with teacher and institution authorization and an account rate limit. There are no new database tables or production migrations.
+
+The Excel writer uses the maintained @ayocore/exceljs package and writes exact text values as string cells. Workbooks have a cover and relevant Summary, Attendance details, Defaulters or Corrections sheets. PDFKit writes landscape PDFs with page numbers, repeated table headers and wrapped names. Backend files are written directly to the authenticated response. PDF rendering uses built-in Helvetica and has limited coverage for names outside its supported glyph set.
+
+Manual checks: In staging, sign in as a teacher with two assigned subjects. Compare preview and both exports to Teacher Insights for matching filters. Verify an unmarked session, recorded absence, a cancelled session and an approved correction. Try an unassigned class or session. On Android, open XLSX and PDF with an installed viewer, share to a test recipient, and verify that another account cannot reopen the original report through BluMark. Check light and dark themes and long student names.
+
+Generate synthetic examples from the backend directory with node tests/report-example.fixture.js followed by an output folder. The sample contains fixture data only.

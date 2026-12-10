@@ -126,6 +126,25 @@ class ApiClient {
 
   final Dio dio;
 
+  Future<Uint8List> downloadReport(
+    String path,
+    String accessToken,
+    Map<String, dynamic> filters, {
+    void Function(int received, int total)? onProgress,
+  }) async {
+    final options = await _options(accessToken);
+    final response = await dio.get<List<int>>(
+      path,
+      queryParameters: filters,
+      options: options.copyWith(
+        responseType: ResponseType.bytes,
+        receiveTimeout: const Duration(seconds: 90),
+      ),
+      onReceiveProgress: onProgress,
+    );
+    return Uint8List.fromList(response.data ?? const []);
+  }
+
   Future<Map<String, dynamic>> get(
     String path, {
     String? accessToken,

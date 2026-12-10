@@ -52,6 +52,17 @@ export default {
       } } } },
       responses: { 200: { description: "Number of warnings sent" }, 422: { description: "Ineligible targets" } },
     } },
+    ...Object.fromEntries(["options", "preview", "download"].map(action => [
+      "/api/v1/teacher/attendance/reports/" + action, { get: {
+        tags: ["Teacher"], summary: "Attendance report " + action,
+        security: [{ bearerAuth: [] }],
+        parameters: (action === "options" ? ["assignmentId"] :
+          ["assignmentId", "type", "from", "to", "sessionId", "studentId", "kind", "status", "format"])
+          .map(name => ({ name, in: "query", required: action !== "options" &&
+            ["assignmentId", "type", "from", "to"].includes(name), schema: { type: "string" } })),
+        responses: { 200: { description: "Scoped report data or XLSX/PDF download" }, 404: { description: "Assignment not available" } },
+      } },
+    ])),
     ...adminOpenApi.paths,
     ...correctionPaths,
     ...academicOpenApi.paths,

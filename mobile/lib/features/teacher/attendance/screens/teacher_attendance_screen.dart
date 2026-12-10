@@ -81,6 +81,11 @@ class _TeacherAttendanceScreenState
         ),
         actions: [
           IconButton(
+            tooltip: 'Attendance reports',
+            icon: const Icon(Icons.file_download_outlined),
+            onPressed: () => context.push('/teacher/attendance/reports'),
+          ),
+          IconButton(
             tooltip: 'Session recovery',
             icon: const Icon(Icons.sync_problem_outlined),
             onPressed: () => context.push('/teacher/attendance/recovery'),

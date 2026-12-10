@@ -58,19 +58,25 @@ export async function dataset(user, q, db = prisma) {
   const [institution, enrollments, sessions, pending] = await Promise.all([
     db.institution.findUnique({ where: { id: institutionId }, select: { attendanceTargetPercent: true, attendanceCriticalGap: true, attendanceWarningMisses: true } }),
     db.enrollment.findMany({ where: { institutionId, isActive: true, classId: { in: selected.map(a => a.classId) }, ...(q.studentId && { studentId: q.studentId }), ...(q.studentIds && { studentId: { in: q.studentIds } }) },
+      ...(q.report && { take: 1001 }),
       select: { classId: true, studentId: true, enrolledAt: true, student: { select: { fullName: true, studentDetails: { select: { studentNumber: true } } } } } }),
     db.attendanceSession.findMany({ where: { ...scope, classSubjectId: { in: selected.map(a => a.id) },
       startsAt: { gte: from, lt: until, lte: now },
+      ...(q.sessionId && { id: q.sessionId }),
       OR: [{ status: { in: ["COMPLETED", "EXPIRED"] } }, { status: "ACTIVE", expiresAt: { lte: now } }] },
       orderBy: [{ startsAt: "desc" }, { id: "desc" }],
+      ...(q.report && { take: 501 }),
       select: { id: true, classSubjectId: true, startsAt: true, rosterCaptured: true,
         timetableSlot: { select: { attendanceKind: true } },
         roster: { where: { institutionId, ...(q.studentId && { studentId: q.studentId }) }, select: { studentId: true } },
         records: { where: { institutionId, ...(q.studentId && { studentId: q.studentId }) }, select: { studentId: true, status: true } } } }),
-    q.studentId ? db.attendanceCorrectionRequest.findMany({ where: { institutionId, studentId: q.studentId, status: "PENDING",
+    q.studentId && !q.report ? db.attendanceCorrectionRequest.findMany({ where: { institutionId, studentId: q.studentId, status: "PENDING",
       session: { ...scope, classSubjectId: { in: selected.map(a => a.id) } } },
       select: { id: true, sessionId: true, session: { select: { classSubjectId: true } } } }) : [],
   ]);
+  if (q.report && (enrollments.length > 1000 || sessions.length > 500 || enrollments.length * sessions.length > 20000)) {
+    throw new AppError("Report is too large. Choose a shorter date range.", 422);
+  }
   const policy = resolveInsightPolicy(insightPolicy(), institution);
   const groups = new Map();
   const byClass = new Map();
@@ -86,7 +92,7 @@ export async function dataset(user, q, db = prisma) {
       studentId: e.studentId, name: e.student.fullName, rollNumber: e.student.studentDetails?.studentNumber,
       className: [a.schoolClass.name, a.schoolClass.division].filter(Boolean).join(" "), subjectName: a.subject.name,
       assignmentId: a.id, classId: a.classId, subjectId: a.subjectId, enrolledAt: e.enrolledAt,
-      targetPercent: Number(a.subject.attendanceTargetPercent ?? policy.targetPercent), total: 0, attended: 0, history: [],
+      targetPercent: Number(a.subject.attendanceTargetPercent ?? policy.targetPercent), total: 0, attended: 0, present: 0, history: [],
     });
   }
   for (const session of sessions) {
@@ -101,10 +107,14 @@ export async function dataset(user, q, db = prisma) {
       const status = marks.get(id) ?? "ABSENT";
       row.total++;
       if (attended.has(status)) row.attended++;
-      if (q.studentId) row.history.push({ sessionId: session.id, startsAt: session.startsAt, kind, status });
+      if (status === "PRESENT") row.present++;
+      if (q.studentId || q.report) row.history.push({
+        sessionId: session.id, startsAt: session.startsAt, kind, status,
+        ...(q.report && { recordedStatus: marks.get(id) ?? "UNMARKED" }),
+      });
     }
   }
-  const rows = [...groups.values()].flatMap(members => [...members.values()]).map(({ enrolledAt, history, ...row }) => {
+  const rows = [...groups.values()].flatMap(members => [...members.values()]).map(({ enrolledAt, history, present, ...row }) => {
     const monthly = new Map();
     for (const record of history) {
       const month = record.startsAt.toISOString().slice(0, 7);
@@ -114,14 +124,14 @@ export async function dataset(user, q, db = prisma) {
       monthly.set(month, bucket);
     }
     const risk = attendanceInsight(row.attended, row.total, row.targetPercent, policy.criticalGap, policy.warningMisses);
-    return { ...row, missed: row.total - row.attended, ...risk,
-      ...(q.studentId ? { history: history.slice(0, 100), recentMissed: history.filter(r => r.status === "ABSENT").slice(0, 5),
+    return { ...row, ...(q.report && { history, present }), missed: row.total - row.attended, ...risk,
+      ...(q.studentId && !q.report ? { history: history.slice(0, 100), recentMissed: history.filter(r => r.status === "ABSENT").slice(0, 5),
         trend: [...monthly.values()].slice(0, 12).reverse().map(m => ({ ...m, percentage: 100 * m.attended / m.total })),
         pendingCorrections: pending.filter(p => p.session.classSubjectId === row.assignmentId).map(({id, sessionId}) => ({id, sessionId})) } : {}),
     };
   });
   if (q.studentId && !rows.length) throw new AppError("Assigned student not found.", 404);
-  return { rows, assignments };
+  return { rows, assignments, policy, sessions };
 }
 
 export const teacherRiskRoutes = Router();

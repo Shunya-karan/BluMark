@@ -27,6 +27,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        AttendanceReportFiles.register(this, flutterEngine.dartExecutor.binaryMessenger)
         val eventSink = BleEventSink()
         bleManager = BleLifecycleManager(this, eventSink)
 

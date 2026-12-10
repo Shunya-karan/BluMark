@@ -1,3 +1,4 @@
+import { teacherReportRoutes } from "./teacher.reports.js";
 import { teacherRiskRoutes } from "./teacher.risk.js";
 import { teacherCorrections } from "../attendanceCorrections/correction.routes.js";
 
@@ -51,6 +52,7 @@ const verifiedLimit = (limit) => rateLimit({
 
 router.use(authenticate, authorizeRoles("TEACHER"));
 router.use("/attendance/risk", teacherRiskRoutes);
+router.use("/attendance/reports", teacherReportRoutes);
 
 router.use("/attendance/correction-requests", teacherCorrections);
 

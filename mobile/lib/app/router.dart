@@ -1,3 +1,4 @@
+import '../features/teacher/attendance/screens/teacher_reports_screen.dart';
 import '../features/teacher/attendance/screens/teacher_risk_screen.dart';
 import '../features/teacher/attendance/screens/teacher_recovery_screen.dart';
 import '../features/attendance_corrections/correction_screens.dart';
@@ -203,6 +204,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'attendance/recovery',
             builder: (context, state) => const TeacherRecoveryScreen(),
+          ),
+          GoRoute(
+            path: 'attendance/reports',
+            builder: (context, state) => const TeacherReportsScreen(),
           ),
           GoRoute(
             path: 'attendance/risk',

@@ -6,6 +6,7 @@ plugins {
 }
 
 dependencies {
+    implementation("androidx.core:core:1.17.0")
     implementation("com.google.crypto.tink:tink-android:1.13.0")
 }
 

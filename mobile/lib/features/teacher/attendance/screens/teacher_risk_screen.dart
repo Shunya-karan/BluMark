@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/theme/teacher_theme.dart';
 import '../../presentation/widgets/teacher_ui.dart';
 import '../../providers/teacher_providers.dart';
 
@@ -22,10 +23,95 @@ bool _canWarn(Map<String, dynamic> row) =>
 String _rate(dynamic value) =>
     value is num ? '${value.toStringAsFixed(2)}%' : 'No data';
 
+Color _riskTint(TeacherPalette palette, Object? risk) => switch (risk) {
+  'CRITICAL' || 'AT_RISK' => palette.redTint,
+  'WARNING' => palette.amberTint,
+  'ON_TRACK' => palette.greenTint,
+  _ => palette.neutralTint,
+};
+
+class _RiskOverview extends StatelessWidget {
+  const _RiskOverview(this.summary);
+  final Map<String, dynamic> summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = TeacherPalette.of(context);
+    final most = teacherMap(summary['mostAffected']);
+    return TeacherSurfaceCard(
+      color: palette.redTint,
+      borderColor: palette.error.withValues(alpha: 0.35),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.monitor_heart_outlined, color: palette.error),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Risk overview',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleMedium?.copyWith(color: palette.error),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              for (final metric in const {
+                'students': 'Students in scope',
+                'defaulters': 'Below target',
+                'critical': 'Critical',
+                'attention': 'Need attention',
+              }.entries)
+                Container(
+                  constraints: const BoxConstraints(minWidth: 112),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: palette.surface,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        teacherString(summary[metric.key]?.toString(), '—'),
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      Text(
+                        metric.value,
+                        style: Theme.of(context).textTheme.labelMedium,
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+          if (most.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(
+              "Most affected: ${most['label']} · ${most['count']} in this assignment",
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 class TeacherRiskDashboardCard extends ConsumerWidget {
   const TeacherRiskDashboardCard({super.key});
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final palette = TeacherPalette.of(context);
     final summary = teacherMap(
       ref.watch(teacherRiskSummaryProvider).valueOrNull?['summary'],
     );
@@ -33,10 +119,15 @@ class TeacherRiskDashboardCard extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: TeacherSurfaceCard(
+        color: palette.blueTint,
+        borderColor: palette.error.withValues(alpha: 0.35),
         child: ListTile(
           contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.insights_outlined),
-          title: const Text('Attendance risk'),
+          leading: Icon(Icons.monitor_heart_outlined, color: palette.error),
+          title: Text(
+            'Attendance risk',
+            style: TextStyle(color: palette.error, fontWeight: FontWeight.bold),
+          ),
           subtitle: Text(
             summary.isEmpty
                 ? 'View defaulters'
@@ -90,21 +181,24 @@ class _RiskState extends ConsumerState<TeacherRiskScreen> {
   }
 
   Widget filter(String key, String title, Map<String, String> options) =>
-      DropdownButtonFormField<String>(
-        key: ValueKey((key, filters[key])),
-        initialValue: filters[key] as String?,
-        isExpanded: true,
-        decoration: InputDecoration(labelText: title),
-        items: [
-          const DropdownMenuItem(value: '', child: Text('All')),
-          ...options.entries.map(
-            (item) => DropdownMenuItem(
-              value: item.key,
-              child: Text(item.value, overflow: TextOverflow.ellipsis),
+      Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: DropdownButtonFormField<String>(
+          key: ValueKey((key, filters[key])),
+          initialValue: filters[key] as String?,
+          isExpanded: true,
+          decoration: InputDecoration(labelText: title),
+          items: [
+            const DropdownMenuItem(value: '', child: Text('All')),
+            ...options.entries.map(
+              (item) => DropdownMenuItem(
+                value: item.key,
+                child: Text(item.value, overflow: TextOverflow.ellipsis),
+              ),
             ),
-          ),
-        ],
-        onChanged: (value) => update(key, value),
+          ],
+          onChanged: (value) => update(key, value),
+        ),
       );
 
   Future<void> dates() async {
@@ -187,7 +281,12 @@ class _RiskState extends ConsumerState<TeacherRiskScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Attendance risk')),
+    appBar: AppBar(
+      title: Text(
+        'Attendance risk',
+        style: TextStyle(color: TeacherPalette.of(context).error),
+      ),
+    ),
     body: FutureBuilder(
       future: result,
       builder: (context, snapshot) {
@@ -197,45 +296,68 @@ class _RiskState extends ConsumerState<TeacherRiskScreen> {
         }
         final assignments = teacherMaps(previous['assignments']);
         final rows = teacherMaps(previous['rows']);
+        final palette = TeacherPalette.of(context);
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            if (previous['summary']
+                case final Map<String, dynamic> summary) ...[
+              _RiskOverview(summary),
+              const SizedBox(height: 16),
+            ],
             TextField(
               decoration: const InputDecoration(
                 labelText: 'Search name or roll number',
+                prefixIcon: Icon(Icons.search),
               ),
               onSubmitted: (value) => update('search', value),
             ),
             const SizedBox(height: 10),
-            filter('classId', 'Class', {
-              for (final a in assignments)
-                a['classId'] as String: [
-                  teacherMap(a['schoolClass'])['name'],
-                  teacherMap(a['schoolClass'])['division'],
-                ].whereType<String>().join(' '),
-            }),
-            filter('subjectId', 'Subject', {
-              for (final a in assignments)
-                if (filters['classId'] == null ||
-                    a['classId'] == filters['classId'])
-                  a['subjectId'] as String: a['subjectName'] as String,
-            }),
-            filter('period', 'Academic year', {
-              for (final a in assignments)
-                if (teacherMap(a['schoolClass'])['academicYear']
-                    case final String year)
-                  year: year,
-            }),
-            filter('kind', 'Session type', const {
-              'LECTURE': 'Lecture',
-              'PRACTICAL': 'Practical',
-              'UNCLASSIFIED': 'Unclassified',
-            }),
-            filter('risk', 'Risk', _labels),
-            filter('sort', 'Attendance order', const {
-              'lowest': 'Lowest first',
-              'highest': 'Highest first',
-            }),
+            TeacherSurfaceCard(
+              padding: EdgeInsets.zero,
+              child: ExpansionTile(
+                leading: const Icon(Icons.tune_rounded),
+                title: const Text('Filters and sorting'),
+                subtitle: filters.isEmpty
+                    ? null
+                    : Text(
+                        '${filters.length - (filters.containsKey('to') ? 1 : 0)} active',
+                      ),
+                childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+                children: [
+                  filter('classId', 'Class', {
+                    for (final a in assignments)
+                      a['classId'] as String: [
+                        teacherMap(a['schoolClass'])['name'],
+                        teacherMap(a['schoolClass'])['division'],
+                      ].whereType<String>().join(' '),
+                  }),
+                  filter('subjectId', 'Subject', {
+                    for (final a in assignments)
+                      if (filters['classId'] == null ||
+                          a['classId'] == filters['classId'])
+                        a['subjectId'] as String: a['subjectName'] as String,
+                  }),
+                  filter('period', 'Academic year', {
+                    for (final a in assignments)
+                      if (teacherMap(a['schoolClass'])['academicYear']
+                          case final String year)
+                        year: year,
+                  }),
+                  filter('kind', 'Session type', const {
+                    'LECTURE': 'Lecture',
+                    'PRACTICAL': 'Practical',
+                    'UNCLASSIFIED': 'Unclassified',
+                  }),
+                  filter('risk', 'Risk', _labels),
+                  filter('sort', 'Attendance order', const {
+                    'lowest': 'Lowest first',
+                    'highest': 'Highest first',
+                  }),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
             Wrap(
               spacing: 8,
               children: [
@@ -271,41 +393,85 @@ class _RiskState extends ConsumerState<TeacherRiskScreen> {
               )
             else ...[
               if (rows.isEmpty) const Text('No students match these filters.'),
+              if (rows.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12, bottom: 10),
+                  child: Text(
+                    'Student results',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
               for (final row in rows)
-                Card(
-                  child: ListTile(
-                    title: Text(
-                      "${row['name']} · ${row['rollNumber'] ?? 'No roll number'}",
-                    ),
-                    subtitle: Text(
-                      "${row['className']} · ${row['subjectName']}\n${_status(row)} · ${_rate(row['attendancePercentage'])} / ${row['targetPercent']}% target\n${row['attended']} attended, ${row['missed']} missed, ${row['total']} counted",
-                    ),
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute<void>(
-                        builder: (_) => _StudentRisk(
-                          studentId: row['studentId'] as String,
-                          filters: Map.of(filters),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: TeacherSurfaceCard(
+                    padding: const EdgeInsets.all(12),
+                    color: _riskTint(palette, row['risk']),
+                    child: ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        "${row['name']} · ${row['rollNumber'] ?? 'No roll number'}",
+                      ),
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text("${row['className']} · ${row['subjectName']}"),
+                          const SizedBox(height: 7),
+                          Text(
+                            _status(row),
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            "${_rate(row['attendancePercentage'])} · ${row['targetPercent']}% target",
+                          ),
+                          if (row['attendancePercentage']
+                              case final num rate) ...[
+                            const SizedBox(height: 5),
+                            LinearProgressIndicator(
+                              value: rate.toDouble() / 100,
+                              minHeight: 5,
+                              borderRadius: BorderRadius.circular(8),
+                              color: switch (row['risk']) {
+                                'CRITICAL' || 'AT_RISK' => palette.error,
+                                'WARNING' => palette.warning,
+                                _ => palette.success,
+                              },
+                            ),
+                          ],
+                          const SizedBox(height: 7),
+                          Text(
+                            "${row['attended']} attended · ${row['missed']} missed · ${row['total']} counted",
+                          ),
+                        ],
+                      ),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (_) => _StudentRisk(
+                            studentId: row['studentId'] as String,
+                            filters: Map.of(filters),
+                          ),
                         ),
                       ),
+                      trailing: _canWarn(row)
+                          ? Checkbox(
+                              semanticLabel:
+                                  "Select ${row['name']} for a warning",
+                              value: selected.containsKey(row['studentId']),
+                              onChanged: sending
+                                  ? null
+                                  : (on) => setState(() {
+                                      if (on == true && selected.length < 20) {
+                                        selected[row['studentId'] as String] =
+                                            row;
+                                      } else {
+                                        selected.remove(row['studentId']);
+                                      }
+                                    }),
+                            )
+                          : null,
                     ),
-                    trailing: _canWarn(row)
-                        ? Checkbox(
-                            semanticLabel:
-                                "Select ${row['name']} for a warning",
-                            value: selected.containsKey(row['studentId']),
-                            onChanged: sending
-                                ? null
-                                : (on) => setState(() {
-                                    if (on == true && selected.length < 20) {
-                                      selected[row['studentId'] as String] =
-                                          row;
-                                    } else {
-                                      selected.remove(row['studentId']);
-                                    }
-                                  }),
-                          )
-                        : null,
                   ),
                 ),
               Wrap(
@@ -382,6 +548,7 @@ class _StudentRiskState extends ConsumerState<_StudentRisk> {
               Text("${rows.first['name']} · ${rows.first['rollNumber'] ?? ''}"),
             for (final row in rows)
               Card(
+                color: _riskTint(TeacherPalette.of(context), row['risk']),
                 child: ExpansionTile(
                   title: Text(
                     "${row['subjectName']} · ${_rate(row['attendancePercentage'])}",
