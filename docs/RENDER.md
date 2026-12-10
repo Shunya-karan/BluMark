@@ -24,3 +24,17 @@ Open the backend's HTTPS `/api/health/db` endpoint and confirm its response, the
 If a browser reports a network error, inspect the failed request URL and status in developer tools and check the backend logs. Do not copy passwords, cookies, tokens, or personal information into documentation.
 
 Password-reset emails use the first `FRONTEND_URL` origin and open the public `/auth/reset-password` page. Deploy the frontend, ensure its rewrite is configured, and test a reset link on a phone. `FRONTEND_URL` is also used for CORS; review both uses before changing it.
+
+## Prisma P2022 on deployed API routes
+
+P2022 means a query referenced a column missing from the database it reached. The attendance insights release requires migration 20261210170000_student_attendance_insights. The correction request release additionally requires 20261211170000_attendance_correction_requests. Missing timetable classification or notification request-link columns can break existing dashboard, attendance, timetable and inbox reads. The database health route can still return OK because it checks connectivity.
+
+Run the following from the backend directory of the deployed revision, in an authorized environment with the production connection already configured:
+
+    npx prisma migrate status --config prisma7.config.ts
+
+The Prisma CLI prefers DIRECT_URL. The running API uses DATABASE_URL. Verify both point to the same Supabase project, database and schema before applying any changes. If migration status reports pending migrations and their application is approved, use:
+
+    npx prisma migrate deploy --config prisma7.config.ts
+
+If status already reports everything applied or reports a failed migration, investigate the connection and migration history before making schema changes. Regenerating Prisma Client alone cannot add missing columns. If the schema change must wait and the service is failing, an operator can roll back the backend to its last healthy schema-compatible deploy. After recovery, verify the authenticated dashboard, attendance summary and history, timetable, and notification inbox.
