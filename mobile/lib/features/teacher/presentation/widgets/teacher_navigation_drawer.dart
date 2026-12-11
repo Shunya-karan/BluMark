@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/teacher_theme.dart';
+import '../../../../core/widgets/navigation_drawer_profile.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../providers/teacher_providers.dart';
 import 'teacher_ui.dart';
@@ -214,75 +215,28 @@ class TeacherNavigationDrawer extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: 8),
-            TeacherGradientCard(
+            NavigationDrawerProfile(
+              name: name,
+              nameStyle: TeacherTypography.sectionHeading,
+              detailStyle: TeacherTypography.supporting,
               gradient: palette.actionGradient,
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      ExcludeSemantics(
-                        child: MediaQuery.withClampedTextScaling(
-                          maxScaleFactor: 1.3,
-                          child: TeacherAvatar(
-                            name: name,
-                            radius: 23,
-                            backgroundColor: const Color(0xFFD9F3F0),
-                            foregroundColor: const Color(0xFF075451),
-                          ),
-                        ),
-                      ),
-                      const Spacer(),
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Image.asset(
-                          'assets/images/logo2.png',
-                          width: 34,
-                          height: 34,
-                          excludeFromSemantics: true,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    name,
-                    style: TeacherTypography.sectionHeading.copyWith(
-                      color: Colors.white,
-                    ),
-                  ),
-                  for (final detail in [
-                    teacherDisplayName(
-                      department is Map
-                          ? teacherString(department['name'])
-                          : teacherString(department),
-                    ),
-                    institutionName,
-                  ])
-                    if (detail.isNotEmpty)
-                      Text(
-                        detail,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TeacherTypography.supporting.copyWith(
-                          color: Colors.white,
-                        ),
-                      ),
-                  const SizedBox(height: 4),
-                  TextButton(
-                    style: TextButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      padding: EdgeInsets.zero,
-                      alignment: AlignmentDirectional.centerStart,
-                    ),
-                    onPressed: () => open(_profilePath, primary: true),
-                    child: const Text('View profile'),
-                  ),
-                ],
+              details: [
+                teacherDisplayName(
+                  department is Map
+                      ? teacherString(department['name'])
+                      : teacherString(department),
+                ),
+                institutionName,
+              ],
+              onViewProfile: () => open(_profilePath, primary: true),
+              avatar: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.3,
+                child: TeacherAvatar(
+                  name: name,
+                  radius: 23,
+                  backgroundColor: const Color(0xFFD9F3F0),
+                  foregroundColor: const Color(0xFF075451),
+                ),
               ),
             ),
             for (final section in sections) ...[

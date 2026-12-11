@@ -707,6 +707,14 @@ void main() {
       final drawer = find.byType(Drawer);
       expect(drawer, findsOneWidget);
       expect(tester.getRect(drawer).right, 320);
+      final logo = find.byKey(const ValueKey('drawer-logo'));
+      final logoBounds = tester.getRect(logo);
+      final image = find.descendant(of: logo, matching: find.byType(Image));
+      final imageBounds = tester.getRect(image);
+      expect(logoBounds.size, const Size.square(36));
+      expect(logoBounds.contains(imageBounds.topLeft), isTrue);
+      expect(logoBounds.contains(imageBounds.bottomRight), isTrue);
+      expect(tester.widget<Image>(image).fit, BoxFit.contain);
       final scrollable = find.descendant(
         of: drawer,
         matching: find.byType(Scrollable),

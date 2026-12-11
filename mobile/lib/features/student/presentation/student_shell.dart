@@ -6,6 +6,7 @@ import '../profile/screens/student_profile_screen.dart';
 import '../attendance/screens/student_nearby_sessions_screen.dart';
 import '../timetable/screens/timetable_screen.dart';
 import 'widgets/student_bottom_navigation.dart';
+import 'widgets/student_navigation_drawer.dart';
 
 class StudentShell extends ConsumerStatefulWidget {
   const StudentShell({super.key});
@@ -35,6 +36,7 @@ class _StudentShellState extends ConsumerState<StudentShell> {
         const StudentProfileScreen(),
       ],
     ),
+    endDrawer: StudentNavigationDrawer(activeTab: _index, onSelectTab: _select),
     bottomNavigationBar: StudentBottomNavigation(
       index: _index,
       onChanged: _select,

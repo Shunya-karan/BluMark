@@ -25,6 +25,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 
 class _FakeAuthRepository extends AuthRepository {
   _FakeAuthRepository(this._user)
@@ -576,9 +577,45 @@ void main() {
             expect(find.text('Timetable'), findsWidgets);
             expect(tester.takeException(), isNull);
 
-            // Tap Profile tab and verify avatar is not clipped
-            await tester.tap(find.text('Profile'));
+            await tester.tap(find.text('Menu'));
             await tester.pumpAndSettle();
+            final drawer = find.byType(Drawer);
+            expect(drawer, findsOneWidget);
+            expect(tester.getRect(drawer).right, size.width);
+            expect(
+              find.descendant(of: drawer, matching: find.text('Karan Yadav')),
+              findsOneWidget,
+            );
+
+            final menuScroll = find.descendant(
+              of: drawer,
+              matching: find.byType(Scrollable),
+            );
+            final help = find.descendant(
+              of: drawer,
+              matching: find.text('Help & support'),
+            );
+            await tester.scrollUntilVisible(
+              help.hitTestable(),
+              240,
+              scrollable: menuScroll,
+            );
+            await tester.pumpAndSettle();
+            expect(help.hitTestable(), findsOneWidget);
+
+            final profileLink = find.descendant(
+              of: drawer,
+              matching: find.text('View profile'),
+            );
+            await tester.scrollUntilVisible(
+              profileLink.hitTestable(),
+              -240,
+              scrollable: menuScroll,
+            );
+            await tester.pumpAndSettle();
+            await tester.tap(profileLink);
+            await tester.pumpAndSettle();
+            expect(drawer, findsNothing);
             final headerFinder = find.byType(ProfileHeader);
             expect(headerFinder, findsOneWidget);
             final headerBox = tester.getRect(headerFinder);
@@ -594,6 +631,64 @@ void main() {
         );
       }
     }
+
+    testWidgets('Student menu opens a routed screen and returns to its tab', (
+      tester,
+    ) async {
+      final router = GoRouter(
+        initialLocation: '/student',
+        routes: [
+          GoRoute(
+            path: '/student',
+            builder: (_, _) => const StudentShell(),
+            routes: [
+              GoRoute(
+                path: 'subjects',
+                builder: (_, _) => const SubjectsScreen(),
+              ),
+            ],
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            studentRepositoryProvider.overrideWithValue(_FakeStudentRepository()),
+            authProvider.overrideWith((ref) => _FakeAuthController(_testUser)),
+          ],
+          child: MaterialApp.router(
+            routerConfig: router,
+            theme: studentTheme(Brightness.light),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final bottomBar = find.byType(NavigationBar);
+      await tester.tap(
+        find.descendant(of: bottomBar, matching: find.text('Timetable')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Menu'));
+      await tester.pumpAndSettle();
+      final drawer = find.byType(Drawer);
+      final subjects = find.descendant(
+        of: drawer,
+        matching: find.text('My subjects'),
+      );
+      await tester.ensureVisible(subjects);
+      await tester.pumpAndSettle();
+      await tester.tap(subjects);
+      await tester.pumpAndSettle();
+      expect(find.byType(SubjectsScreen), findsOneWidget);
+
+      router.pop();
+      await tester.pumpAndSettle();
+      expect(drawer, findsNothing);
+      expect(tester.widget<NavigationBar>(bottomBar).selectedIndex, 3);
+      expect(tester.takeException(), isNull);
+    });
 
     testWidgets('Attendance screen opens info dialog and advanced filters sheet cleanly', (tester) async {
       tester.view.physicalSize = const Size(390, 844);

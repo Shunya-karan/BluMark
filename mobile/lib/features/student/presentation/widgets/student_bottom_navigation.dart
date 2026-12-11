@@ -20,7 +20,10 @@ class StudentBottomNavigation extends StatelessWidget {
       decoration: BoxDecoration(
         color: palette.surface,
         border: Border(
-          top: BorderSide(color: palette.border.withValues(alpha: 0.7), width: 0.8),
+          top: BorderSide(
+            color: palette.border.withValues(alpha: 0.7),
+            width: 0.8,
+          ),
         ),
         boxShadow: [
           BoxShadow(
@@ -61,7 +64,13 @@ class StudentBottomNavigation extends StatelessWidget {
           ),
           child: NavigationBar(
             selectedIndex: index,
-            onDestinationSelected: onChanged,
+            onDestinationSelected: (destination) {
+              if (destination == 4) {
+                Scaffold.of(context).openEndDrawer();
+                return;
+              }
+              onChanged(destination);
+            },
             animationDuration: MediaQuery.disableAnimationsOf(context)
                 ? Duration.zero
                 : const Duration(milliseconds: 180),
@@ -87,9 +96,9 @@ class StudentBottomNavigation extends StatelessWidget {
                 label: 'Timetable',
               ),
               const NavigationDestination(
-                icon: Icon(Icons.person_outline_rounded),
-                selectedIcon: Icon(Icons.person_rounded),
-                label: 'Profile',
+                icon: Icon(Icons.menu_rounded),
+
+                label: 'Menu',
               ),
             ],
           ),

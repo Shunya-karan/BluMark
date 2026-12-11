@@ -20,3 +20,7 @@ The backend emails a one-time link to `/auth/reset-password?token=...` on the fi
 ## Teacher navigation
 
 The Teacher bottom bar keeps Home, Classes, Attendance and Timetable as tabs. Menu opens a scrollable drawer on the right with a profile summary, workspace, attendance, teaching resources, and account and support links. Use the existing list and overview screens to reach class, student, session, and material details that require a selection. The drawer uses the signed-in teacher's initials and available profile details alongside the BluMark logo.
+
+## Student navigation
+
+The Student bottom bar keeps Home, Attendance, Scan and Timetable. Menu opens a scrollable right-side drawer with academic, attendance, and account links. View profile opens the existing Profile tab. Scan and the drawer shortcut share the same Nearby Sessions screen, and the dashboard avatar still opens Profile. Both mobile flavors use a padded logo tile in their navigation drawers.
