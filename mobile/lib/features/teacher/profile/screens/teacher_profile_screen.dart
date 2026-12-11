@@ -5,6 +5,7 @@ import '../../../../core/theme/teacher_theme.dart';
 import '../../../../core/widgets/phone_layout.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../presentation/widgets/teacher_bottom_navigation.dart';
+import '../../presentation/widgets/teacher_navigation_drawer.dart';
 import '../../presentation/widgets/teacher_ui.dart';
 import '../../providers/teacher_live_session_provider.dart';
 import '../../providers/teacher_providers.dart';
@@ -406,6 +407,7 @@ class TeacherProfileScreen extends ConsumerWidget {
           ),
         ),
       ),
+      endDrawer: const TeacherNavigationDrawer(),
       bottomNavigationBar: const TeacherBottomNavigation(currentIndex: 4),
     );
   }

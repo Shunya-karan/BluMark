@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/theme/teacher_theme.dart';
 import '../../../../core/widgets/phone_layout.dart';
 import '../../presentation/widgets/teacher_bottom_navigation.dart';
+import '../../presentation/widgets/teacher_navigation_drawer.dart';
 import '../../presentation/widgets/teacher_ui.dart';
 import '../../providers/teacher_providers.dart';
 
@@ -219,6 +220,7 @@ class _TeacherClassesScreenState extends ConsumerState<TeacherClassesScreen> {
           ),
         ),
       ),
+      endDrawer: const TeacherNavigationDrawer(),
       bottomNavigationBar: const TeacherBottomNavigation(currentIndex: 1),
     );
   }

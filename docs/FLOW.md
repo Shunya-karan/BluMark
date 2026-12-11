@@ -16,3 +16,7 @@ Other flows, including BLE and account creation, should be documented after trac
 ## Password reset
 
 The backend emails a one-time link to `/auth/reset-password?token=...` on the first `FRONTEND_URL` origin. `admin/src/pages/auth/ResetPasswordPage.jsx` accepts the token and posts it with the new password to the existing `/auth/reset-password` API. The backend validates and consumes the token. Students and teachers return to their app to sign in. The deployed flow and expiry behavior still require end-to-end testing.
+
+## Teacher navigation
+
+The Teacher bottom bar keeps Home, Classes, Attendance and Timetable as tabs. Menu opens a scrollable drawer on the right with a profile summary, workspace, attendance, teaching resources, and account and support links. Use the existing list and overview screens to reach class, student, session, and material details that require a selection. The drawer uses the signed-in teacher's initials and available profile details alongside the BluMark logo.

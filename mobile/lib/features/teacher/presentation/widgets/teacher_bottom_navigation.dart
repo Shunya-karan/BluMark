@@ -23,9 +23,6 @@ class TeacherBottomNavigation extends StatelessWidget {
       case 3:
         context.go('/teacher/timetable');
         break;
-      case 4:
-        context.go('/teacher/profile');
-        break;
     }
   }
 
@@ -33,16 +30,17 @@ class TeacherBottomNavigation extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = TeacherPalette.of(context);
     final compact = isCompactPhone(context);
-    final hideLabels =
-        compact && MediaQuery.textScalerOf(context).scale(11) > 14;
+    final labelSize = MediaQuery.textScalerOf(context).scale(11);
+    final hideLabels = compact && labelSize > 14;
+    final height =
+        (compact ? 64.0 : 68.0) +
+        (hideLabels ? 0 : (labelSize - 11).clamp(0.0, double.infinity) * 1.45);
     final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     return Container(
       decoration: BoxDecoration(
         color: palette.surface,
-        border: Border(
-          top: BorderSide(color: palette.divider, width: 1),
-        ),
+        border: Border(top: BorderSide(color: palette.divider, width: 1)),
         boxShadow: palette.dark
             ? null
             : [
@@ -55,7 +53,7 @@ class TeacherBottomNavigation extends StatelessWidget {
       ),
       padding: EdgeInsets.only(bottom: bottomInset),
       child: SizedBox(
-        height: compact ? 64 : 68,
+        height: height,
         child: Row(
           children: [
             Expanded(
@@ -97,12 +95,12 @@ class TeacherBottomNavigation extends StatelessWidget {
             ),
             Expanded(
               child: _NavTabItem(
-                icon: Icons.person_outline_rounded,
-                selectedIcon: Icons.person_rounded,
-                label: 'Profile',
+                icon: Icons.menu_rounded,
+                selectedIcon: Icons.menu_rounded,
+                label: 'Menu',
                 selected: currentIndex == 4,
                 hideLabel: hideLabels,
-                onTap: () => _navigate(context, 4),
+                onTap: () => Scaffold.of(context).openEndDrawer(),
               ),
             ),
           ],
@@ -226,7 +224,9 @@ class _CenterAttendanceTab extends StatelessWidget {
                       ? null
                       : [
                           BoxShadow(
-                            color: palette.primaryAction.withValues(alpha: 0.25),
+                            color: palette.primaryAction.withValues(
+                              alpha: 0.25,
+                            ),
                             blurRadius: 8,
                             offset: const Offset(0, 2),
                           ),

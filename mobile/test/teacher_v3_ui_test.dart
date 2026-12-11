@@ -686,6 +686,59 @@ void main() {
         .setMockMethodCallHandler(storageChannel, null);
   });
 
+  for (final brightness in Brightness.values) {
+    testWidgets('Teacher menu opens and routes in ${brightness.name} mode', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(320, 640));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        _wrapRouter(
+          initialLocation: '/teacher',
+          repo: _FakeTeacherRepository(),
+          brightness: brightness,
+          textScale: 1.6,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Menu'));
+      await tester.pumpAndSettle();
+      final drawer = find.byType(Drawer);
+      expect(drawer, findsOneWidget);
+      expect(tester.getRect(drawer).right, 320);
+      final scrollable = find.descendant(
+        of: drawer,
+        matching: find.byType(Scrollable),
+      );
+      expect(
+        find.descendant(of: drawer, matching: find.text('Vijay Kumar Sharma')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byTooltip('Close menu'));
+      await tester.pumpAndSettle();
+      expect(drawer, findsNothing);
+
+      await tester.tap(find.byTooltip('Menu'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.descendant(of: drawer, matching: find.text('Help & support')).hitTestable(),
+        250,
+        scrollable: scrollable,
+      );
+      await tester.tap(
+        find.descendant(of: drawer, matching: find.text('Help & support')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(TeacherHelpScreen), findsOneWidget);
+      expect(drawer, findsNothing);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byType(TeacherDashboardScreen), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   test('Teacher design tokens, default theme & safe display formatting', () async {
     const light = TeacherPalette(Brightness.light);
     const dark = TeacherPalette(Brightness.dark);
