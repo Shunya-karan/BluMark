@@ -12,6 +12,7 @@ import 'package:blumark/features/student/attendance/screens/student_nearby_sessi
 import 'package:blumark/features/student/data/student_remote_data_source.dart';
 import 'package:blumark/features/student/data/student_repository.dart';
 import 'package:blumark/features/student/device/screens/device_information_screen.dart';
+import 'package:blumark/features/student/fees/screens/student_fees_screen.dart';
 import 'package:blumark/features/student/notifications/screens/notifications_screen.dart';
 import 'package:blumark/features/student/presentation/student_shell.dart';
 import 'package:blumark/features/student/presentation/widgets/student_ui.dart';
@@ -175,6 +176,40 @@ class _FakeStudentRepository extends StudentRepository {
       },
     },
   ];
+
+  @override
+  Future<Map<String, dynamic>> feeAssignments(int page) async => {
+    'assignments': [
+      {
+        'id': 'sample-assignment',
+        'academicYear': '2026-2027',
+        'snapshot': {'name': 'Annual tuition'},
+      }
+    ],
+    'hasMore': false,
+  };
+
+  @override
+  Future<Map<String, dynamic>> feeAssignment(String id) async => {
+    'academicYear': '2026-2027',
+    'currency': 'INR',
+    'snapshot': {'name': 'Annual tuition', 'items': <Object>[]},
+    'status': 'PARTIALLY_PAID',
+    'originalMinor': 2500000,
+    'payableMinor': 2500000,
+    'paidMinor': 1000000,
+    'outstandingMinor': 1500000,
+    'overdueMinor': 0,
+    'installments': [
+      {
+        'label': 'First installment',
+        'dueOn': '2026-12-08T00:00:00.000Z',
+        'payableMinor': 2500000,
+        'paidMinor': 1000000,
+        'outstandingMinor': 1500000,
+      }
+    ],
+  };
 
   @override
   Future<Map<String, dynamic>> dashboard() async => {
@@ -688,6 +723,32 @@ void main() {
       expect(drawer, findsNothing);
       expect(tester.widget<NavigationBar>(bottomBar).selectedIndex, 3);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('My Fees displays the read-only balance in both themes', (tester) async {
+      tester.view.physicalSize = const Size(320, 700);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+        await tester.pumpWidget(
+          KeyedSubtree(
+            key: ValueKey(mode),
+            child: _harness(
+              repo: _FakeStudentRepository(),
+              child: const StudentFeesScreen(assignmentId: 'sample-assignment'),
+              themeMode: mode,
+              textScale: 1.35,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Annual tuition'), findsOneWidget);
+        expect(find.text('Partially paid'), findsOneWidget);
+        expect(find.text('₹15,000.00'), findsWidgets);
+        expect(find.text('Pay now'), findsNothing);
+        expect(tester.takeException(), isNull);
+      }
     });
 
     testWidgets('Attendance screen opens info dialog and advanced filters sheet cleanly', (tester) async {

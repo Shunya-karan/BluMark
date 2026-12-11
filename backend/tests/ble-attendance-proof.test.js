@@ -52,7 +52,13 @@ describe("verified BLE attendance", () => {
     for (const override of [{ status: "REVOKED" }, { publicKey: null }, { profileId: "other" }]) {
       await expect(proofVerifier.verify({ ...payload, device: { ...payload.device, ...override } })).rejects.toMatchObject({ statusCode: 400 });
     }
-    await expect(proofVerifier.verify({ ...payload, now: new Date(payload.now.getTime() + 31_000) })).rejects.toMatchObject({ statusCode: 400 });
+    const stale = { ...payload, now: new Date(payload.now.getTime() + 31_000) };
+    await expect(proofVerifier.verify(stale)).rejects.toMatchObject({
+      statusCode: 400, details: { attendanceRecovery: "REQUIRES_REVIEW" },
+    });
+    await expect(proofVerifier.verify({
+      ...stale, proof: { ...stale.proof, nonce: "04".repeat(16) },
+    })).rejects.not.toHaveProperty("details");
   });
 
   it("rejects a modified signed challenge or a credential from an untrusted signer", async () => {

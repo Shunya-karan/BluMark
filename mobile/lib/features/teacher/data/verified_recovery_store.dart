@@ -6,7 +6,7 @@ import 'package:sqflite/sqflite.dart';
 
 typedef RecoveryOwner = ({String institutionId, String teacherId});
 
-enum RecoveryStatus { pending, retry, confirmed, rejected }
+enum RecoveryStatus { pending, retry, confirmed, requiresReview, rejected }
 
 class VerifiedCheckIn {
   const VerifiedCheckIn({

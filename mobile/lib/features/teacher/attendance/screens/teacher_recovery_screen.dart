@@ -92,6 +92,9 @@ class _RecoverySession extends ConsumerWidget {
     final rejected = items
         .where((item) => item.status == RecoveryStatus.rejected)
         .length;
+    final review = items
+        .where((item) => item.status == RecoveryStatus.requiresReview)
+        .length;
     final attempts =
         items.map((item) => item.lastAttempt).whereType<DateTime>().toList()
           ..sort();
@@ -132,6 +135,7 @@ class _RecoverySession extends ConsumerWidget {
                 Chip(label: Text('${items.length} locally accepted')),
                 Chip(label: Text('$confirmed confirmed')),
                 Chip(label: Text('$pending pending')),
+                if (review > 0) Chip(label: Text('$review require review')),
                 Chip(label: Text('$rejected rejected')),
               ],
             ),
@@ -154,10 +158,10 @@ class _RecoverySession extends ConsumerWidget {
                         context.push('/teacher/attendance/active/$sessionId'),
                     child: const Text('Resume session'),
                   ),
-                if (pending + rejected > 0)
+                if (pending + rejected + review > 0)
                   TextButton(
                     onPressed: () => _showRecords(context),
-                    child: const Text('View pending records'),
+                    child: const Text('View unresolved records'),
                   ),
               ],
             ),
@@ -206,7 +210,9 @@ class _RecoverySession extends ConsumerWidget {
                     : switch (item.status) {
                         RecoveryStatus.rejected =>
                           'Rejected by server · Review attendance in the register',
-                        RecoveryStatus.retry => 'Retry required',
+                        RecoveryStatus.requiresReview =>
+                          'Requires review · Check the attendance register',
+                        RecoveryStatus.retry => 'Retry scheduled',
                         _ => 'Pending synchronization',
                       },
               ),

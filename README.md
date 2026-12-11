@@ -101,6 +101,10 @@ The APKs are written to `mobile/build/app/outputs/flutter-apk/`. Release builds 
 
 Bluetooth handles the nearby check-in. Signing in and saving attendance still require access to the API.
 
+## Developer docs
+
+See [the documentation index](docs/README.md) for deployment, attendance recovery, and the release hardening status.
+
 ## Tests
 
 Run `npm test` from `backend/`. Run `flutter analyze` from `mobile/` to check the Dart code.

@@ -1299,6 +1299,9 @@ export async function recordVerifiedBleAttendance(user, sessionId, proof) {
   });
   if (result.notFound) throw new AppError("Attendance session not found", 404);
   if (result.invalid) throw new AppError("Student device or class eligibility could not be verified", 403);
-  if (result.conflict) throw new AppError("Attendance could not be confirmed for this session", 409);
+  if (result.conflict) {
+    throw new AppError("Attendance could not be confirmed for this session", 409,
+      result.requiresReview ? { attendanceRecovery: "REQUIRES_REVIEW" } : undefined);
+  }
   return result;
 }

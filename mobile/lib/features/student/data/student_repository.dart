@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../../../core/ble/attendance_device_registration.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/storage/secure_storage_service.dart';
@@ -7,6 +9,12 @@ class StudentRepository {
   StudentRepository(this._remote);
   final StudentRemoteDataSource _remote;
 
+  Future<Uint8List> downloadFeeReceipt(String id) =>
+      _remote.downloadFeeReceipt(id);
+  Future<Map<String, dynamic>> feeAssignments(int page) =>
+      _remote.get('/fees/overview', query: {'page': page});
+  Future<Map<String, dynamic>> feeAssignment(String id) =>
+      _remote.get('/fees/assignments/$id');
   Future<Map<String, dynamic>> dashboard() => _remote.get('/dashboard');
   Future<Map<String, dynamic>> attendanceInsights() =>
       _remote.post('/attendance/insights/alerts');

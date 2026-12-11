@@ -19,7 +19,7 @@ The admin website is a Render Static Site built from `admin/`; the backend is a 
 
 ## Checks
 
-Open the backend's HTTPS `/api/health/db` endpoint and confirm its response, then sign in from the deployed admin site and open an authenticated page. A `GET /` 404 can simply mean the backend has no root route; it is not proof that its API is down.
+Use `/api/health/live` to check that the API process responds, `/api/health/db` to check PostgreSQL connectivity, and `/api/health/ready` to verify the required attendance and fees schema objects are reachable. A readiness 503 with a successful connectivity check warrants checking migration status against the deployed revision. After the checks pass, sign in from the deployed Admin site and open an authenticated page. A `GET /` 404 can simply mean the backend has no root route; it is not proof that its API is down.
 
 If a browser reports a network error, inspect the failed request URL and status in developer tools and check the backend logs. Do not copy passwords, cookies, tokens, or personal information into documentation.
 
@@ -27,13 +27,13 @@ Password-reset emails use the first `FRONTEND_URL` origin and open the public `/
 
 ## Prisma P2022 on deployed API routes
 
-P2022 means a query referenced a column missing from the database it reached. The attendance insights release requires migration 20261210170000_student_attendance_insights. The correction request release additionally requires 20261211170000_attendance_correction_requests. Missing timetable classification or notification request-link columns can break existing dashboard, attendance, timetable and inbox reads. The database health route can still return OK because it checks connectivity.
+P2022 means a query referenced a column missing from the database it reached. The attendance insights release requires migration 20261210170000_student_attendance_insights. The correction request release additionally requires 20261211170000_attendance_correction_requests. Missing timetable classification or notification request-link columns can break existing dashboard, attendance, timetable and inbox reads. The readiness route checks those required schema objects without returning database details. It also checks the fees ledger tables introduced in `20261211190000_fee_ledger_foundation`.
 
 Run the following from the backend directory of the deployed revision, in an authorized environment with the production connection already configured:
 
     npx prisma migrate status --config prisma7.config.ts
 
-The Prisma CLI prefers DIRECT_URL. The running API uses DATABASE_URL. Verify both point to the same Supabase project, database and schema before applying any changes. If migration status reports pending migrations and their application is approved, use:
+The Prisma CLI prefers DIRECT_URL. The running API uses DATABASE_URL. Verify both point to the same Supabase project, database and schema before applying any changes. Review and verify a database backup and rehearse deployment on disposable PostgreSQL. If production migration status reports pending migrations and their application is approved, use:
 
     npx prisma migrate deploy --config prisma7.config.ts
 

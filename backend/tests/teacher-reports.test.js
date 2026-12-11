@@ -57,6 +57,10 @@ describe("teacher attendance report files", () => {
   it("rejects out-of-range, incompatible and client-supplied scope parameters", () => {
     const valid = { assignmentId: "11111111-1111-4111-8111-111111111111", type: "daily", from: "2026-01-01", to: "2026-01-01" };
     expect(reportQuery.safeParse(valid).success).toBe(true);
+    const individual = { ...valid, type: "student" };
+    const studentId = "22222222-2222-4222-8222-222222222222";
+    expect(reportQuery.safeParse(individual).success).toBe(false);
+    expect(reportQuery.safeParse({ ...individual, studentId }).success).toBe(true);
     for (const input of [
       { to: "2026-01-02" }, { type: "session" }, { type: "lecture", kind: "PRACTICAL" },
       { institutionId: "another" }, { from: "2024-01-01", type: "custom" },

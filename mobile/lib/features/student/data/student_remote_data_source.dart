@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../../../core/network/api_client.dart';
 import '../../../core/storage/secure_storage_service.dart';
 
@@ -16,6 +18,12 @@ class StudentRemoteDataSource {
     }
     return token;
   }
+
+  Future<Uint8List> downloadFeeReceipt(String id) async => _api.downloadReport(
+    '$_base/fees/receipts/$id/download',
+    await _token(),
+    const {},
+  );
 
   Future<Map<String, dynamic>> get(
     String path, {

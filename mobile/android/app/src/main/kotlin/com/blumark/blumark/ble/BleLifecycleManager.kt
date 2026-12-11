@@ -74,7 +74,7 @@ class BleLifecycleManager(private val activity: Activity, private val events: Bl
     private fun startTeacher(sessionCode: String?, verified: VerifiedGattSession?, result: MethodChannel.Result) {
         Log.i(
             BleConstants.LOG_TAG,
-            "[TEACHER] Start session requested; sessionCode=${sessionCode ?: "<missing>"}",
+            "[TEACHER] Start session requested",
         )
         if (!permissionManager.hasRequiredPermissions("TEACHER")) {
             Log.e(BleConstants.LOG_TAG, "[TEACHER] Start blocked: required Bluetooth permission missing")
@@ -160,8 +160,7 @@ class BleLifecycleManager(private val activity: Activity, private val events: Bl
     ) {
         Log.i(
             BleConstants.LOG_TAG,
-            "[STUDENT] Attendance submission requested; " +
-                "sessionCode=${sessionCode ?: "<missing>"}",
+            "[STUDENT] Attendance submission requested",
         )
         require(!deviceAddress.isNullOrBlank() && !sessionCode.isNullOrBlank() && !registeredDeviceId.isNullOrBlank()) {
             Log.e(
@@ -174,13 +173,13 @@ class BleLifecycleManager(private val activity: Activity, private val events: Bl
             if (success) {
                 Log.i(
                     BleConstants.LOG_TAG,
-                    "[STUDENT] GATT write completed successfully; sessionCode=$sessionCode",
+                    "[STUDENT] GATT write completed successfully",
                 )
                 result.success(true)
             } else {
                 Log.e(
                     BleConstants.LOG_TAG,
-                    "[STUDENT] Attendance GATT write failed; sessionCode=$sessionCode " +
+                    "[STUDENT] Attendance GATT write failed; " +
                         "error=${error ?: "<none>"}",
                 )
                 result.error("BLE_SUBMIT_FAILED", error, null)

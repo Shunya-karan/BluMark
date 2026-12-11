@@ -7,6 +7,7 @@ datasource db {
 }
 
 model Institution {
+  feeCategories FeeCategory[]
   attendanceCorrectionDays Int? @map("attendance_correction_days")
   attendanceCorrectionAllowExpired Boolean? @map("attendance_correction_allow_expired")
   attendanceTargetPercent   Decimal? @map("attendance_target_percent") @db.Decimal(5, 2)
@@ -39,6 +40,11 @@ model Institution {
 }
 
 model Profile {
+  createdFeeStructures FeeStructure[] @relation("FeeStructureCreator")
+  assignedFees FeeAssignment[] @relation("FeeAssigningAdmin")
+  recordedFeePayments FeePayment[] @relation("FeePaymentRecorder")
+  approvedFeeAdjustments FeeAdjustment[] @relation("FeeAdjustmentApprover")
+  reversedFeePayments FeePaymentReversal[] @relation("FeeReversalApprover")
   attendanceCorrectionRequests AttendanceCorrectionRequest[] @relation("CorrectionStudent")
   reviewedAttendanceCorrections AttendanceCorrectionRequest[] @relation("CorrectionReviewer")
   attendanceRiskStates AttendanceRiskState[]
@@ -193,6 +199,7 @@ model TeacherDetail {
 }
 
 model SchoolClass {
+  feeStructures FeeStructure[]
   id            String         @id @default(uuid()) @db.Uuid
   institutionId String         @map("institution_id") @db.Uuid
   departmentId  String?        @map("department_id") @db.Uuid
@@ -258,6 +265,7 @@ model ClassSubject {
 }
 
 model Enrollment {
+  feeAssignments FeeAssignment[]
   id            String      @id @default(uuid()) @db.Uuid
   institutionId String      @map("institution_id") @db.Uuid
   studentId     String      @map("student_id") @db.Uuid
@@ -578,4 +586,226 @@ model AttendanceCorrectionRequest {
   @@index([institutionId, studentId, status, createdAt])
   @@index([institutionId, sessionId, status, createdAt])
   @@map("attendance_correction_requests")
+}
+
+enum FeeStructureStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+
+  @@map("fee_structure_status")
+}
+
+enum FeePaymentStatus {
+  PENDING_CLEARANCE
+  CONFIRMED
+  REVERSED
+
+  @@map("fee_payment_status")
+}
+
+enum FeePaymentMethod {
+  CASH
+  UPI
+  BANK_TRANSFER
+  CHEQUE
+  DEMAND_DRAFT
+  OTHER
+
+  @@map("fee_payment_method")
+}
+
+enum FeeAdjustmentKind {
+  SCHOLARSHIP
+  DISCOUNT
+  CONCESSION
+  WAIVER
+  CHARGE
+
+  @@map("fee_adjustment_kind")
+}
+
+model FeeCategory {
+  id            String             @id @default(uuid()) @db.Uuid
+  institutionId String             @map("institution_id") @db.Uuid
+  name          String             @db.VarChar(100)
+  code          String             @db.VarChar(40)
+  active        Boolean            @default(true)
+  institution   Institution        @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  items         FeeStructureItem[]
+
+  @@unique([id, institutionId])
+  @@unique([institutionId, code])
+  @@map("fee_categories")
+}
+
+model FeeStructure {
+  id            String                   @id @default(uuid()) @db.Uuid
+  institutionId String                   @map("institution_id") @db.Uuid
+  classId       String                   @map("class_id") @db.Uuid
+  academicYear  String                   @map("academic_year") @db.VarChar(50)
+  name          String                   @db.VarChar(120)
+  description   String?                  @db.VarChar(1000)
+  currency      String                   @default("INR") @db.Char(3)
+  effectiveOn   DateTime                 @map("effective_on") @db.Date
+  status        FeeStructureStatus       @default(DRAFT)
+  createdBy     String                   @map("created_by") @db.Uuid
+  createdAt     DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(3)
+  schoolClass   SchoolClass              @relation(fields: [classId, institutionId], references: [id, institutionId], onDelete: Restrict)
+  creator       Profile                  @relation("FeeStructureCreator", fields: [createdBy, institutionId], references: [id, institutionId], onDelete: Restrict)
+  items         FeeStructureItem[]
+  schedule      FeeScheduleEntry[]
+  assignments   FeeAssignment[]
+
+  @@unique([id, institutionId])
+  @@unique([id, institutionId, classId])
+  @@index([institutionId, academicYear, classId, status])
+  @@map("fee_structures")
+}
+
+model FeeStructureItem {
+  id            String       @id @default(uuid()) @db.Uuid
+  institutionId String       @map("institution_id") @db.Uuid
+  structureId   String       @map("structure_id") @db.Uuid
+  categoryId    String       @map("category_id") @db.Uuid
+  label         String       @db.VarChar(160)
+  amountMinor   Int          @map("amount_minor")
+  mandatory     Boolean      @default(true)
+  structure     FeeStructure @relation(fields: [structureId, institutionId], references: [id, institutionId], onDelete: Restrict)
+  category      FeeCategory  @relation(fields: [categoryId, institutionId], references: [id, institutionId], onDelete: Restrict)
+
+  @@index([structureId, institutionId])
+  @@map("fee_structure_items")
+}
+
+model FeeScheduleEntry {
+  id            String       @id @default(uuid()) @db.Uuid
+  institutionId String       @map("institution_id") @db.Uuid
+  structureId   String       @map("structure_id") @db.Uuid
+  position      Int
+  label         String       @db.VarChar(120)
+  dueOn         DateTime     @map("due_on") @db.Date
+  amountMinor   Int          @map("amount_minor")
+  structure     FeeStructure @relation(fields: [structureId, institutionId], references: [id, institutionId], onDelete: Restrict)
+
+  @@unique([structureId, position])
+  @@map("fee_schedule_entries")
+}
+
+model FeeAssignment {
+  id            String           @id @default(uuid()) @db.Uuid
+  institutionId String           @map("institution_id") @db.Uuid
+  classId       String           @map("class_id") @db.Uuid
+  studentId     String           @map("student_id") @db.Uuid
+  structureId   String           @map("structure_id") @db.Uuid
+  academicYear  String           @map("academic_year") @db.VarChar(50)
+  currency      String           @db.Char(3)
+  originalMinor Int              @map("original_minor")
+  snapshot      Json
+  assignedBy    String           @map("assigned_by") @db.Uuid
+  assignedAt    DateTime         @default(now()) @map("assigned_at") @db.Timestamptz(3)
+  structure     FeeStructure     @relation(fields: [structureId, institutionId, classId], references: [id, institutionId, classId], onDelete: Restrict)
+  enrollment    Enrollment       @relation(fields: [studentId, classId], references: [studentId, classId], onDelete: Restrict)
+  assignee      Profile          @relation("FeeAssigningAdmin", fields: [assignedBy, institutionId], references: [id, institutionId], onDelete: Restrict)
+  installments  FeeInstallment[]
+  payments      FeePayment[]
+
+  @@unique([id, institutionId])
+  @@unique([structureId, studentId])
+  @@index([institutionId, studentId, academicYear])
+  @@index([institutionId, classId, academicYear])
+  @@map("fee_assignments")
+}
+
+model FeeInstallment {
+  id            String                 @id @default(uuid()) @db.Uuid
+  institutionId String                 @map("institution_id") @db.Uuid
+  assignmentId  String                 @map("assignment_id") @db.Uuid
+  position      Int
+  label         String                 @db.VarChar(120)
+  dueOn         DateTime               @map("due_on") @db.Date
+  originalMinor Int                    @map("original_minor")
+  assignment    FeeAssignment          @relation(fields: [assignmentId, institutionId], references: [id, institutionId], onDelete: Restrict)
+  allocations   FeePaymentAllocation[]
+  adjustments   FeeAdjustment[]
+
+  @@unique([id, institutionId])
+  @@unique([id, institutionId, assignmentId])
+  @@unique([assignmentId, position])
+  @@index([institutionId, dueOn])
+  @@map("fee_installments")
+}
+
+model FeePayment {
+  id             String                 @id @default(uuid()) @db.Uuid
+  institutionId  String                 @map("institution_id") @db.Uuid
+  assignmentId   String                 @map("assignment_id") @db.Uuid
+  idempotencyKey String                 @map("idempotency_key") @db.Uuid
+  requestDigest  String                 @map("request_digest") @db.Char(64)
+  amountMinor    Int                    @map("amount_minor")
+  paidOn         DateTime               @map("paid_on") @db.Date
+  method         FeePaymentMethod
+  reference      String?                @db.VarChar(100)
+  remarks        String?                @db.VarChar(500)
+  receiptNumber  String?                @map("receipt_number") @db.VarChar(64)
+  receiptSnapshot Json?                 @map("receipt_snapshot")
+  status         FeePaymentStatus
+  recordedBy     String                 @map("recorded_by") @db.Uuid
+  createdAt      DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  assignment     FeeAssignment          @relation(fields: [assignmentId, institutionId], references: [id, institutionId], onDelete: Restrict)
+  recorder       Profile                @relation("FeePaymentRecorder", fields: [recordedBy, institutionId], references: [id, institutionId], onDelete: Restrict)
+  allocations    FeePaymentAllocation[]
+  reversal       FeePaymentReversal?
+
+  @@unique([id, institutionId])
+  @@unique([id, institutionId, assignmentId])
+  @@unique([institutionId, idempotencyKey])
+  @@unique([institutionId, receiptNumber])
+  @@index([institutionId, paidOn])
+  @@index([assignmentId, institutionId, status])
+  @@map("fee_payments")
+}
+
+model FeePaymentAllocation {
+  institutionId String         @map("institution_id") @db.Uuid
+  assignmentId  String         @map("assignment_id") @db.Uuid
+  paymentId     String         @map("payment_id") @db.Uuid
+  installmentId String         @map("installment_id") @db.Uuid
+  amountMinor   Int            @map("amount_minor")
+  payment       FeePayment     @relation(fields: [paymentId, institutionId, assignmentId], references: [id, institutionId, assignmentId], onDelete: Restrict)
+  installment   FeeInstallment @relation(fields: [installmentId, institutionId, assignmentId], references: [id, institutionId, assignmentId], onDelete: Restrict)
+
+  @@id([paymentId, installmentId])
+  @@index([installmentId, institutionId])
+  @@map("fee_payment_allocations")
+}
+
+model FeeAdjustment {
+  id            String            @id @default(uuid()) @db.Uuid
+  institutionId String            @map("institution_id") @db.Uuid
+  installmentId String            @map("installment_id") @db.Uuid
+  kind          FeeAdjustmentKind
+  amountMinor   Int               @map("amount_minor")
+  reason        String            @db.VarChar(500)
+  approvedBy    String            @map("approved_by") @db.Uuid
+  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  installment   FeeInstallment    @relation(fields: [installmentId, institutionId], references: [id, institutionId], onDelete: Restrict)
+  approver      Profile           @relation("FeeAdjustmentApprover", fields: [approvedBy, institutionId], references: [id, institutionId], onDelete: Restrict)
+
+  @@index([installmentId, institutionId])
+  @@map("fee_adjustments")
+}
+
+model FeePaymentReversal {
+  paymentId     String     @id @map("payment_id") @db.Uuid
+  institutionId String     @map("institution_id") @db.Uuid
+  reversedBy    String     @map("reversed_by") @db.Uuid
+  reason        String     @db.VarChar(500)
+  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  payment       FeePayment @relation(fields: [paymentId, institutionId], references: [id, institutionId], onDelete: Restrict)
+  approver      Profile    @relation("FeeReversalApprover", fields: [reversedBy, institutionId], references: [id, institutionId], onDelete: Restrict)
+
+  @@unique([paymentId, institutionId])
+  @@map("fee_payment_reversals")
 }

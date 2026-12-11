@@ -1,3 +1,4 @@
+import '../features/student/fees/screens/student_fees_screen.dart';
 import '../features/teacher/attendance/screens/teacher_reports_screen.dart';
 import '../features/teacher/attendance/screens/teacher_risk_screen.dart';
 import '../features/teacher/attendance/screens/teacher_recovery_screen.dart';
@@ -85,6 +86,18 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/student',
         builder: (context, state) => const StudentShell(),
         routes: [
+          GoRoute(
+            path: 'fees',
+            builder: (context, state) => const StudentFeesScreen(),
+            routes: [
+              GoRoute(
+                path: ':assignmentId',
+                builder: (context, state) => StudentFeesScreen(
+                  assignmentId: state.pathParameters['assignmentId'],
+                ),
+              ),
+            ],
+          ),
           GoRoute(
             path: 'settings',
             builder: (context, state) => const StudentPreferencesScreen(),

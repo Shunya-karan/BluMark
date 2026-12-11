@@ -50,9 +50,10 @@ internal object AttendanceReportFiles {
                         } else {
                             Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
                         }
-                        intent.clipData = ClipData.newRawUri("Attendance report", uri)
+                        val title = if (call.argument<Boolean>("feeReceipt") == true) "Fee receipt" else "Attendance report"
+                        intent.clipData = ClipData.newRawUri(title, uri)
                         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        activity.startActivity(Intent.createChooser(intent, "Attendance report"))
+                        activity.startActivity(Intent.createChooser(intent, title))
                         result.success(null)
                     }
                     else -> result.notImplemented()

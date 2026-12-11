@@ -20,6 +20,7 @@ import NotificationsPage from "./pages/notifications/NotificationsPage";
 import DevicesPage from "./pages/settings/DevicesPage";
 import SettingsPage from "./pages/settings/SettingsPage";
 import ProfilePage from "./pages/profile/ProfilePage";
+import FeesPage from "./pages/fees/FeesPage";
 const Page = ({ children }) => <AppLayout>{children}</AppLayout>;
 export default function App() {
   return (
@@ -28,6 +29,7 @@ export default function App() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/auth/reset-password" element={<ResetPasswordPage />} />
       <Route element={<ProtectedRoute />}>
+        <Route path="/fees" element={<Page><FeesPage /></Page>} />
         <Route path="/change-password" element={<ChangePasswordPage />} />
         <Route
           path="/"

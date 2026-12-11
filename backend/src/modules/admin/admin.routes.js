@@ -1,3 +1,4 @@
+import { adminFeesRoutes } from "../fees/fee.routes.js";
 
 import AppError from "../../utils/AppError.js";
 import { insightPolicy, resolveInsightPolicy } from "../students/attendanceInsights.js";
@@ -27,6 +28,8 @@ router.use(
   authenticate,
   authorizeRoles("INSTITUTION_ADMIN"),
 );
+
+router.use("/fees", adminFeesRoutes);
 
 // DASHBOARD
 router.get("/dashboard", controller.dashboard);

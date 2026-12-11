@@ -2444,7 +2444,10 @@ export async function recordVerifiedBleAttendance({ teacherId, institutionId, se
       where: { ...receiptFilter, details: { path: ["nonceHash"], equals: nonceHash } },
       select: { details: true },
     });
-    if (!used && (session.status !== "ACTIVE" || session.expiresAt <= now)) return { conflict: true };
+    if (!used && (session.status !== "ACTIVE" || session.expiresAt <= now)) {
+      return { conflict: true, requiresReview: session.status === "EXPIRED" ||
+        (session.status === "ACTIVE" && session.expiresAt <= now) };
+    }
     const proofHash = await verifyProof({ session, enrollment, device, proof, teacherId, institutionId, now, receiptOnly: Boolean(used) });
     const existing = await tx.attendanceRecord.findFirst({
       where: { institutionId, sessionId, studentId: proof.studentId },

@@ -82,14 +82,17 @@ export function createAttendanceProofVerifier(privateKey, previousPublicKey) {
       const seconds = Math.floor(now.getTime() / 1000);
       if (!/^[a-f0-9]{32}$/.test(proof.nonce) || !Number.isSafeInteger(proof.issuedAt) ||
           proof.issuedAt < claims.iat || proof.issuedAt >= claims.exp ||
-          proof.issuedAt < Math.floor(session.startsAt.getTime() / 1000) ||
-          (!receiptOnly && proof.issuedAt < seconds - 30)) throw rejectProof();
+          proof.issuedAt < Math.floor(session.startsAt.getTime() / 1000)) throw rejectProof();
 
       verifySignature(proof.teacherSignature,
         attendanceStatement("BluMark/attendance-challenge/v2", proof.credential, proof),
         readBlePublicKey(claims.teacherKey));
       const studentStatement = attendanceStatement("BluMark/attendance-response/v2", proof.credential, proof);
       verifySignature(proof.studentSignature, studentStatement, readBlePublicKey(device.publicKey));
+      if (!receiptOnly && proof.issuedAt < seconds - 30) {
+        throw new AppError("Bluetooth check-in arrived too late for automatic confirmation", 400,
+          { attendanceRecovery: "REQUIRES_REVIEW" });
+      }
       return hash(studentStatement);
     },
   };

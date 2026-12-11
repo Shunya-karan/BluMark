@@ -1,3 +1,4 @@
+import feePaths from "../modules/fees/fee.swagger.js";
 import { correctionPaths } from "../modules/attendanceCorrections/correction.swagger.js";
 
 import authOpenApi from "../modules/auth/auth.swagger.js";
@@ -19,6 +20,7 @@ export default {
 
   tags: [
     ...authOpenApi.tags,
+    { name: "Fees" },
     ...studentOpenApi.tags,
     ...teacherOpenApi.tags,
     ...adminOpenApi.tags,
@@ -55,6 +57,9 @@ export default {
     ...Object.fromEntries(["options", "preview", "download"].map(action => [
       "/api/v1/teacher/attendance/reports/" + action, { get: {
         tags: ["Teacher"], summary: "Attendance report " + action,
+        ...(action === "options" ? {} : {
+          description: "Student reports require studentId. Individual session reports require sessionId.",
+        }),
         security: [{ bearerAuth: [] }],
         parameters: (action === "options" ? ["assignmentId"] :
           ["assignmentId", "type", "from", "to", "sessionId", "studentId", "kind", "status", "format"])
@@ -65,6 +70,7 @@ export default {
     ])),
     ...adminOpenApi.paths,
     ...correctionPaths,
+    ...feePaths,
     ...academicOpenApi.paths,
     ...userOpenApi.paths,
     ...deviceOpenApi.paths,

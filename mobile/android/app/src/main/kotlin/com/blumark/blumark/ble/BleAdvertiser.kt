@@ -19,7 +19,7 @@ class BleAdvertiser(private val adapter: BluetoothAdapter?, private val events: 
         if (restart) stop()
         Log.i(
             BleConstants.LOG_TAG,
-            "[TEACHER][ADVERTISER] ${if (restart) "Restart" else "Start"} requested; sessionCode=$sessionCode",
+            "[TEACHER][ADVERTISER] ${if (restart) "Restart" else "Start"} requested",
         )
         if (adapter == null) {
             Log.e(BleConstants.LOG_TAG, "[TEACHER][ADVERTISER] Bluetooth adapter unavailable")

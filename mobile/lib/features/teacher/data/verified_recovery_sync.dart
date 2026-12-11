@@ -34,7 +34,10 @@ Future<void> synchronizeVerifiedCheckIns({
       if (code == 401) {
         return; // Keep the evidence for the next authenticated session.
       }
-      if (const {400, 403, 404, 409, 422}.contains(code)) {
+      if (error.attendanceRecovery == 'REQUIRES_REVIEW' &&
+          (code == 400 || code == 409)) {
+        status = RecoveryStatus.requiresReview;
+      } else if (const {400, 403, 404, 409, 422}.contains(code)) {
         status = RecoveryStatus.rejected;
       }
     } catch (_) {

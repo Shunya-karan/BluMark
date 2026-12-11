@@ -290,6 +290,14 @@ class StudentDashboardScreen extends ConsumerWidget {
               const SizedBox(height: 20),
               const StudentSectionTitle(title: 'Quick actions'),
               QuickActions(onTab: onTab, unreadCount: unreadCount),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  onPressed: () => context.push('/student/fees'),
+                  icon: const Icon(Icons.receipt_long_outlined),
+                  label: const Text('My Fees'),
+                ),
+              ),
               const SizedBox(height: 22),
               StudentSectionTitle(
                 title: today.isEmpty

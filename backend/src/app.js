@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import rateLimit from "express-rate-limit";
 import helmet from "helmet";
 import swaggerUi from "swagger-ui-express";
-import { checkDatabaseConnection } from "./repositories/database.repository.js";
+import { checkApplicationSchema, checkDatabaseConnection } from "./repositories/database.repository.js";
 import openApi from "./config/swagger.js";
 import { createCorsMiddleware } from "./config/cors.js";
 import authRoutes from "./modules/auth/auth.routes.js";
@@ -54,6 +54,21 @@ app.use("/api/docs", (_req, res, next) => {
   next();
 });
 app.use(express.json({ limit: "1mb" }));
+app.use("/api/health", (_req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
+  next();
+});
+app.get("/api/health/live", (_req, res) => {
+  return res.status(200).json({ success: true, message: "API available" });
+});
+app.get("/api/health/ready", async (_req, res) => {
+  try {
+    await checkApplicationSchema();
+    return res.status(200).json({ success: true, message: "API ready" });
+  } catch {
+    return res.status(503).json({ success: false, message: "API not ready" });
+  }
+});
 app.get("/api/health/db", async (_req, res) => {
   try {
     await checkDatabaseConnection();

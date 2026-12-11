@@ -108,13 +108,25 @@ void main() {
     'partial failure leaves confirmed, rejected and retryable records distinguishable',
     () async {
       final db = MemoryStore();
-      for (final nonce in ['success', 'expired', 'retry', 'unconfirmed']) {
+      for (final nonce in [
+        'success',
+        'expired',
+        'revoked',
+        'retry',
+        'unconfirmed',
+      ]) {
         await db.accept(owner, 'session', {'nonce': nonce});
       }
       await sync(db, (item) async {
         switch (item.nonce) {
           case 'expired':
-            throw const ApiException('Session expired', statusCode: 409);
+            throw const ApiException(
+              'Session expired',
+              statusCode: 409,
+              attendanceRecovery: 'REQUIRES_REVIEW',
+            );
+          case 'revoked':
+            throw const ApiException('Device revoked', statusCode: 403);
           case 'retry':
             throw const ApiException('Service unavailable', statusCode: 503);
           case 'unconfirmed':
@@ -125,6 +137,7 @@ void main() {
       });
       expect((await db.list(owner)).map((item) => item.status), [
         RecoveryStatus.confirmed,
+        RecoveryStatus.requiresReview,
         RecoveryStatus.rejected,
         RecoveryStatus.retry,
         RecoveryStatus.retry,

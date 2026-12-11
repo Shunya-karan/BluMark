@@ -79,7 +79,8 @@ class _ReportsState extends State<TeacherReportsScreen> {
     final range = _range;
     if (_assignment == null ||
         range == null ||
-        (_type == 'session' && _session == null)) {
+        (_type == 'session' && _session == null) ||
+        (_type == 'student' && _student == null)) {
       return null;
     }
     return {
@@ -89,7 +90,7 @@ class _ReportsState extends State<TeacherReportsScreen> {
       'from': _day(range.start),
       'to': _day(range.end),
       if (_type == 'session') 'sessionId': _session,
-      if (_type == 'student' && _student != null) 'studentId': _student,
+      if (_type == 'student') 'studentId': _student,
       if (_kind != null && !const {'lecture', 'practical'}.contains(_type))
         'kind': _kind,
       if (_status != null && _type != 'correction') 'status': _status,

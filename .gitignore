@@ -14,6 +14,8 @@ pnpm-debug.log*
 
 # Build output
 /dist/
+/admin/dist/
+/mobile/android/build/
 /build/
 /coverage/
 
@@ -24,7 +26,8 @@ pnpm-debug.log*
 .DS_Store
 Thumbs.db
 .vscode/
+/.idea/caches/
+/.idea/libraries/
 
 # TypeScript build artifacts
 *.tsbuildinfo
-/docs

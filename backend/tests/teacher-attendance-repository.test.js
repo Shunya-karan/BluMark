@@ -291,7 +291,7 @@ describe("verified BLE attendance transaction", () => {
       rosterCaptured: false, classSubject: { classId: "class", subjectId: "subject" },
     });
     expect(await repository.recordVerifiedBleAttendance({ ...sessionContext, proof, verifyProof }))
-      .toEqual({ conflict: true });
+      .toEqual({ conflict: true, requiresReview: true });
     expect(verifyProof).not.toHaveBeenCalled();
     expect(prisma.tx.attendanceRecord.create).not.toHaveBeenCalled();
   });

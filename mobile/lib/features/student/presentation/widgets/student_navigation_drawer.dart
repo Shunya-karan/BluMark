@@ -126,6 +126,11 @@ class StudentNavigationDrawer extends ConsumerWidget {
             accent: palette.indigoAccent,
             items: const [
               (
+                title: 'My Fees',
+                icon: Icons.receipt_long_outlined,
+                destination: '/student/fees',
+              ),
+              (
                 title: 'Notifications',
                 icon: Icons.notifications_outlined,
                 destination: '/student/notifications',

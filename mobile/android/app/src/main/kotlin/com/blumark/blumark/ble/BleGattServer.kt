@@ -32,7 +32,7 @@ class BleGattServer(private val context: Context, private val events: BleEventEm
         val attempt = ++generation
         Log.i(
             BleConstants.LOG_TAG,
-            "[TEACHER][GATT] Opening server for sessionCode=$sessionCode " +
+            "[TEACHER][GATT] Opening server; " +
                 "serviceUuid=${BleConstants.SERVICE_UUID}",
         )
         verified = verifiedSession

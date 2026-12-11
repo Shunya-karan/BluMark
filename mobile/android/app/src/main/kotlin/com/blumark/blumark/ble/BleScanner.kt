@@ -99,8 +99,7 @@ class BleScanner(private val context: Context, private val events: BleEventEmitt
         val payload = BleAttendancePacket(sessionCode, registeredDeviceId).encode()
         Log.i(
             BleConstants.LOG_TAG,
-            "[STUDENT][GATT] Attendance submission requested; " +
-                "sessionCode=$sessionCode",
+            "[STUDENT][GATT] Attendance submission requested",
         )
         val device = adapter?.getRemoteDevice(deviceAddress) ?: run {
             Log.e(BleConstants.LOG_TAG, "[STUDENT][GATT] Cannot connect: teacher device unavailable")
@@ -108,8 +107,7 @@ class BleScanner(private val context: Context, private val events: BleEventEmitt
         }
         Log.i(
             BleConstants.LOG_TAG,
-            "[STUDENT][GATT] Starting connection attempt; " +
-                "sessionCode=$sessionCode",
+            "[STUDENT][GATT] Starting connection attempt",
         )
         val completed = java.util.concurrent.atomic.AtomicBoolean()
         var connection: BluetoothGatt? = null
@@ -190,7 +188,7 @@ class BleScanner(private val context: Context, private val events: BleEventEmitt
                 Log.i(
                     BleConstants.LOG_TAG,
                     "[STUDENT][GATT] Attendance write payload prepared; " +
-                        "sessionCode=$sessionCode bytes=${payload.size}",
+                        "bytes=${payload.size}",
                 )
                 characteristic.value = payload
                 characteristic.writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
@@ -277,7 +275,7 @@ class BleScanner(private val context: Context, private val events: BleEventEmitt
                 Log.i(
                     BleConstants.LOG_TAG,
                     "[STUDENT][SCANNER] Advertisement discovered; serviceUuidMatched=true " +
-                        "sessionCode=$sessionCode RSSI=${result.rssi} callbackType=$callbackType",
+                        "RSSI=${result.rssi} callbackType=$callbackType",
                 )
             }
             events.emit(

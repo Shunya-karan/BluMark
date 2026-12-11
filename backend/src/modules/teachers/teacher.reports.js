@@ -7,7 +7,7 @@ import catchAsync from "../../utils/catchAsync.js";
 import sendResponse from "../../utils/apiResponse.js";
 import validate from "../../middleware/validate.js";
 import { dataset } from "./teacher.risk.js";
-import { reportTables, writePdf, writeXlsx } from "./teacher.report-files.js";
+import { writePdf, writeXlsx } from "./teacher.report-files.js";
 
 export const reportTypes = {
   daily: "Daily attendance", session: "Individual session attendance", weekly: "Weekly attendance",
@@ -32,6 +32,9 @@ export const reportQuery = base.superRefine((input, ctx) => {
   }
   if ((input.type === "session") !== Boolean(input.sessionId)) {
     ctx.addIssue({ code: "custom", path: ["sessionId"], message: "Select a session for an individual session report." });
+  }
+  if (input.type === "student" && !input.studentId) {
+    ctx.addIssue({ code: "custom", path: ["studentId"], message: "Select a student for an individual student report." });
   }
   if ((forceKind && input.kind && input.kind !== forceKind) || (input.type === "correction" && input.status)) {
     ctx.addIssue({ code: "custom", path: ["kind"], message: "This filter is not available for the selected report." });
@@ -107,10 +110,14 @@ teacherReportRoutes.get("/options", validate(z.object({ assignmentId: assignment
 }));
 teacherReportRoutes.get("/preview", validate(reportQuery, "query"), catchAsync(async (req, res) => {
   const report = await buildReport(req.user, req.query);
-  const tables = reportTables(report);
+  const entries = report.corrections ?? report.rows;
+  const recordCount = report.corrections?.length ?? report.rows.reduce((count, row) =>
+    count + row.history.reduce((subtotal, item) =>
+      subtotal + Number(!report.status || report.status === item.recordedStatus), 0), 0);
   return sendResponse(res, 200, "Report preview", {
-    title: report.title, policy: report.policyText, students: new Set((report.corrections ?? report.rows).map(row => row.studentId)).size,
-    recordCount: (tables[report.corrections ? 0 : 1]?.[2] ?? []).length,
+    title: report.title, policy: report.policyText,
+    students: new Set(entries.map(row => row.studentId)).size,
+    recordCount,
   });
 }));
 teacherReportRoutes.get("/download", validate(reportQuery, "query"), catchAsync(async (req, res) => {
