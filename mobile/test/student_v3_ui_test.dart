@@ -178,13 +178,16 @@ class _FakeStudentRepository extends StudentRepository {
   ];
 
   @override
-  Future<Map<String, dynamic>> feeAssignments(int page) async => {
+  Future<Map<String, dynamic>> feeAssignments(
+    int page, {
+    String? academicYear,
+  }) async => {
     'assignments': [
       {
         'id': 'sample-assignment',
         'academicYear': '2026-2027',
         'snapshot': {'name': 'Annual tuition'},
-      }
+      },
     ],
     'hasMore': false,
   };
@@ -744,7 +747,7 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.text('Annual tuition'), findsOneWidget);
-        expect(find.text('Partially paid'), findsOneWidget);
+        expect(find.text('Partially paid'), findsWidgets);
         expect(find.text('₹15,000.00'), findsWidgets);
         expect(find.text('Pay now'), findsNothing);
         expect(tester.takeException(), isNull);

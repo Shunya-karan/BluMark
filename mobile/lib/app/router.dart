@@ -1,3 +1,8 @@
+import '../features/student/fees/screens/fee_details_screen.dart';
+import '../features/student/fees/screens/fee_installments_screen.dart';
+import '../features/student/fees/screens/fee_payment_details_screen.dart';
+import '../features/student/fees/screens/fee_payment_history_screen.dart';
+import '../features/student/fees/screens/fee_receipts_screen.dart';
 import '../features/student/fees/screens/student_fees_screen.dart';
 import '../features/teacher/attendance/screens/teacher_reports_screen.dart';
 import '../features/teacher/attendance/screens/teacher_risk_screen.dart';
@@ -91,10 +96,38 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (context, state) => const StudentFeesScreen(),
             routes: [
               GoRoute(
+                path: 'installments',
+                builder: (context, state) => const FeeInstallmentsScreen(),
+              ),
+              GoRoute(
+                path: 'payments',
+                builder: (context, state) => const FeePaymentHistoryScreen(),
+                routes: [
+                  GoRoute(
+                    path: ':paymentId',
+                    builder: (context, state) => FeePaymentDetailsScreen(
+                      paymentId: state.pathParameters['paymentId']!,
+                    ),
+                  ),
+                ],
+              ),
+              GoRoute(
+                path: 'receipts',
+                builder: (context, state) => const FeeReceiptsScreen(),
+              ),
+              GoRoute(
                 path: ':assignmentId',
-                builder: (context, state) => StudentFeesScreen(
-                  assignmentId: state.pathParameters['assignmentId'],
+                builder: (context, state) => FeeDetailsScreen(
+                  assignmentId: state.pathParameters['assignmentId']!,
                 ),
+                routes: [
+                  GoRoute(
+                    path: 'installments',
+                    builder: (context, state) => FeeInstallmentsScreen(
+                      assignmentId: state.pathParameters['assignmentId'],
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

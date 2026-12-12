@@ -11,10 +11,36 @@ class StudentRepository {
 
   Future<Uint8List> downloadFeeReceipt(String id) =>
       _remote.downloadFeeReceipt(id);
-  Future<Map<String, dynamic>> feeAssignments(int page) =>
-      _remote.get('/fees/overview', query: {'page': page});
+  Future<Map<String, dynamic>> feeAssignments(
+    int page, {
+    String? academicYear,
+  }) => _remote.get(
+    '/fees/overview',
+    query: {'page': page, 'academicYear': ?academicYear},
+  );
   Future<Map<String, dynamic>> feeAssignment(String id) =>
       _remote.get('/fees/assignments/$id');
+  Future<Map<String, dynamic>> feePayments({
+    int page = 1,
+    String? academicYear,
+    String? status,
+  }) => _remote.get(
+    '/fees/payments',
+    query: {
+      'page': page,
+      'academicYear': ?academicYear,
+      'status': ?status,
+    },
+  );
+  Future<Map<String, dynamic>> feePaymentDetails(String id) =>
+      _remote.get('/fees/payments/$id');
+  Future<Map<String, dynamic>> feeReceipts({
+    int page = 1,
+    String? academicYear,
+  }) => _remote.get(
+    '/fees/receipts',
+    query: {'page': page, 'academicYear': ?academicYear},
+  );
   Future<Map<String, dynamic>> dashboard() => _remote.get('/dashboard');
   Future<Map<String, dynamic>> attendanceInsights() =>
       _remote.post('/attendance/insights/alerts');

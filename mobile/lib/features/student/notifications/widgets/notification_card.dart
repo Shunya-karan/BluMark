@@ -119,6 +119,11 @@ class NotificationCard extends StatelessWidget {
     bool unread,
   ) {
     return switch (type) {
+      _ when type.startsWith('FEE_') => (
+        Icons.receipt_long_rounded,
+        palette.teal,
+        palette.lightTeal,
+      ),
       _ when type.contains('ATTENDANCE') => (
         Icons.fact_check_rounded,
         palette.teal,

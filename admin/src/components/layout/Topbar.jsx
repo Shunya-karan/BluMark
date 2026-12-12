@@ -1,13 +1,26 @@
 import { Bell, Menu } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
-import { nav } from "./Sidebar";
+import { searchableNav } from "./Sidebar";
 import { useState } from "react";
 import { useAuth } from "../../hooks/useAuth";
+
+function resolvePageTitle(pathname) {
+  const exact = searchableNav.find((item) => item.to === pathname);
+  if (exact) return exact.label;
+  if (pathname.startsWith("/fees/structures/")) return "Fee structure details";
+  if (pathname.startsWith("/fees/students/")) return "Student fee account";
+  if (pathname.startsWith("/fees/accounts/")) return "Fee assignment ledger";
+  if (pathname.startsWith("/fees")) return "Fees management";
+  return "Account";
+}
+
 export default function Topbar({ onMenu }) {
   const { user, signOut } = useAuth();
   const { pathname } = useLocation();
   const [query, setQuery] = useState("");
   const hour = new Date().getHours();
+  const matches = searchableNav.filter((n) => n.label.toLowerCase().includes(query.toLowerCase()));
+
   return (
     <header className="relative z-20 flex min-h-16 items-center gap-3 border-b bg-white px-4 py-2">
       <button aria-label="Open navigation" onClick={onMenu} className="lg:hidden">
@@ -19,8 +32,7 @@ export default function Topbar({ onMenu }) {
           {user?.fullName?.split(" ")[0]}
         </p>
         <strong>
-          {user?.institution?.name || "BluMark"} /{" "}
-          {nav.find((item) => item.to === pathname)?.label || "Account"}
+          {user?.institution?.name || "BluMark"} / {resolvePageTitle(pathname)}
         </strong>
       </div>
       <div className="relative hidden sm:block">
@@ -36,15 +48,12 @@ export default function Topbar({ onMenu }) {
         />
         {query && (
           <div className="card absolute right-0 w-56">
-            {nav
-              .filter((n) => n.label.toLowerCase().includes(query.toLowerCase()))
-              .map((n) => (
-                <Link onClick={() => setQuery("")} className="block py-1" key={n.to} to={n.to}>
-                  {n.label}
-                </Link>
-              ))}
-            {!nav.some((n) => n.label.toLowerCase().includes(query.toLowerCase())) &&
-              "No matching pages"}
+            {matches.map((n) => (
+              <Link onClick={() => setQuery("")} className="block py-1" key={n.to} to={n.to}>
+                {n.label}
+              </Link>
+            ))}
+            {matches.length === 0 && "No matching pages"}
           </div>
         )}
       </div>

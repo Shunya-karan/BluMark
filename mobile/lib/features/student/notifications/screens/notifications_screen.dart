@@ -143,6 +143,24 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                 },
                 child: const Text('View attendance request'),
               ),
+            if (type.toUpperCase().startsWith('FEE_'))
+              TextButton.icon(
+                onPressed: () {
+                  final router = GoRouter.of(context);
+                  Navigator.of(context).pop();
+                  router.push(
+                    type.toUpperCase().contains('PAYMENT')
+                        ? '/student/fees/payments'
+                        : '/student/fees',
+                  );
+                },
+                icon: const Icon(Icons.receipt_long_outlined, size: 18),
+                label: Text(
+                  type.toUpperCase().contains('PAYMENT')
+                      ? 'View payment history'
+                      : 'Open My Fees',
+                ),
+              ),
             const SizedBox(height: 24),
             FilledButton(
               onPressed: () => Navigator.of(context).pop(),

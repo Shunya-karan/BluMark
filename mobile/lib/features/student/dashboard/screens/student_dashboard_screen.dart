@@ -5,6 +5,8 @@ import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../../core/theme/student_theme.dart';
 import '../../presentation/widgets/student_ui.dart';
 import '../../providers/student_providers.dart';
+import '../../fees/providers/fee_providers.dart';
+import '../../fees/utils/fee_formatters.dart';
 import '../widgets/attendance_summary_card.dart';
 import '../widgets/dashboard_header.dart';
 import '../widgets/quick_actions.dart';
@@ -29,6 +31,7 @@ class StudentDashboardScreen extends ConsumerWidget {
         ref.invalidate(unreadNotificationsProvider);
         ref.invalidate(studentDashboardProvider);
         ref.invalidate(attendanceInsightsProvider);
+        ref.invalidate(feeOverviewProvider);
       },
       builder: (data) {
         final profile = studentMap(data['profile']);
@@ -290,14 +293,8 @@ class StudentDashboardScreen extends ConsumerWidget {
               const SizedBox(height: 20),
               const StudentSectionTitle(title: 'Quick actions'),
               QuickActions(onTab: onTab, unreadCount: unreadCount),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: TextButton.icon(
-                  onPressed: () => context.push('/student/fees'),
-                  icon: const Icon(Icons.receipt_long_outlined),
-                  label: const Text('My Fees'),
-                ),
-              ),
+              const SizedBox(height: 14),
+              const _FeesShortcut(),
               const SizedBox(height: 22),
               StudentSectionTitle(
                 title: today.isEmpty
@@ -505,6 +502,106 @@ class _InsightsShortcut extends ConsumerWidget {
         ),
         trailing: Icon(Icons.chevron_right, color: palette.textPrimary),
         onTap: () => context.push('/student/attendance/insights'),
+      ),
+    );
+  }
+}
+
+class _FeesShortcut extends ConsumerWidget {
+  const _FeesShortcut();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final palette = StudentPalette.of(context);
+    final overview = ref.watch(feeOverviewProvider).asData?.value;
+    final summary = overview?.summary;
+
+    final String subtitle;
+    final Color accent;
+    final Color background;
+    final IconData icon;
+
+    if (summary == null) {
+      subtitle = 'View balances, installments, and PDF receipts';
+      accent = palette.teal;
+      background = palette.surface;
+      icon = Icons.receipt_long_rounded;
+    } else if (summary.assignmentCount == 0) {
+      subtitle = 'No fees currently assigned';
+      accent = palette.textSecondary;
+      background = palette.surface;
+      icon = Icons.receipt_long_outlined;
+    } else if (summary.outstandingMinor == 0) {
+      subtitle = 'All assigned fees paid';
+      accent = palette.success;
+      background = palette.green;
+      icon = Icons.verified_rounded;
+    } else if (summary.overdueMinor > 0) {
+      subtitle =
+          '${formatInrMinor(summary.outstandingMinor, currency: summary.currency)} due · Overdue ${formatInrMinor(summary.overdueMinor, currency: summary.currency)}';
+      accent = palette.error;
+      background = palette.rose;
+      icon = Icons.warning_amber_rounded;
+    } else {
+      final next = summary.nextInstallment;
+      final nextText = next?.dueOn != null
+          ? ' · Next due ${formatFeeCalendarDate(next!.dueOn)}'
+          : '';
+      subtitle =
+          '${formatInrMinor(summary.outstandingMinor, currency: summary.currency)} remaining$nextText';
+      accent = palette.teal;
+      background = palette.surface;
+      icon = Icons.account_balance_wallet_outlined;
+    }
+
+    return StudentSurfaceCard(
+      color: background,
+      borderColor: summary != null && summary.overdueMinor > 0
+          ? palette.error.withValues(alpha: 0.45)
+          : null,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      onTap: () => context.push('/student/fees'),
+      child: Row(
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Icon(icon, color: accent, size: 20),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'My Fees',
+                  style: StudentTypography.cardTitle.copyWith(
+                    color: palette.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: StudentTypography.secondaryInfo.copyWith(
+                    color: summary != null && summary.overdueMinor > 0
+                        ? palette.error
+                        : palette.textSecondary,
+                    fontWeight: summary != null && summary.overdueMinor > 0
+                        ? FontWeight.w600
+                        : FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Icon(Icons.chevron_right_rounded, color: palette.textPrimary),
+        ],
       ),
     );
   }

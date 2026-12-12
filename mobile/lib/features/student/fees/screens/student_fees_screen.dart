@@ -1,295 +1,361 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/student_theme.dart';
-import '../../../../core/storage/secure_storage_service.dart';
 import '../../presentation/widgets/student_ui.dart';
-import '../../providers/student_providers.dart';
+import '../models/fee_overview.dart';
+import '../providers/fee_providers.dart';
+import '../widgets/fee_assignment_card.dart';
+import '../widgets/fee_balance_card.dart';
+import '../widgets/upcoming_payment_card.dart';
+import 'fee_details_screen.dart';
 
-final _feesProvider = FutureProvider.autoDispose.family(
-  (ref, int page) => ref.watch(studentRepositoryProvider).feeAssignments(page),
-);
-final _feeProvider = FutureProvider.autoDispose.family(
-  (ref, String id) => ref.watch(studentRepositoryProvider).feeAssignment(id),
-);
-
-String _money(Object? minor, Object? currency) {
-  final value = studentInt(minor);
-  final whole = (value ~/ 100).toString().replaceAllMapped(
-    RegExp(r'\B(?=(?:\d{2})*\d{3}$)'),
-    (_) => ',',
-  );
-  final fraction = (value % 100).toString().padLeft(2, '0');
-  final code = studentString(currency, 'INR');
-  return '${code == "INR" ? "₹" : "$code "}$whole.$fraction';
-}
-
-String _date(BuildContext context, Object? date) {
-  final value = DateTime.tryParse(studentString(date));
-  return value == null
-      ? ''
-      : MaterialLocalizations.of(context).formatMediumDate(value);
-}
-
-class StudentFeesScreen extends ConsumerStatefulWidget {
+class StudentFeesScreen extends ConsumerWidget {
   const StudentFeesScreen({super.key, this.assignmentId});
 
   final String? assignmentId;
 
   @override
-  ConsumerState<StudentFeesScreen> createState() => _StudentFeesScreenState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (assignmentId != null && assignmentId!.isNotEmpty) {
+      return FeeDetailsScreen(assignmentId: assignmentId!);
+    }
+    return const _StudentFeesOverviewView();
+  }
 }
 
-class _StudentFeesScreenState extends ConsumerState<StudentFeesScreen> {
-  int _page = 1;
-  String? _downloading;
-  static const _files = MethodChannel('blumark/attendance_reports');
-
-  Future<void> _receipt(String id) async {
-    if (_downloading != null) return;
-    final generation = SecureStorageService.sessionGeneration;
-    setState(() => _downloading = id);
-    try {
-      final bytes = await ref
-          .read(studentRepositoryProvider)
-          .downloadFeeReceipt(id);
-      if (!mounted || generation != SecureStorageService.sessionGeneration) {
-        return;
-      }
-      final file = await _files.invokeMethod<String>('save', {
-        'bytes': bytes,
-        'format': 'pdf',
-      });
-      if (!mounted ||
-          generation != SecureStorageService.sessionGeneration ||
-          file == null) {
-        return;
-      }
-      await _files.invokeMethod<void>('open', {'id': file, 'feeReceipt': true});
-    } catch (_) {
-      if (mounted && generation == SecureStorageService.sessionGeneration) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Unable to open the receipt. Please try again.'),
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _downloading = null);
-    }
-  }
+class _StudentFeesOverviewView extends ConsumerWidget {
+  const _StudentFeesOverviewView();
 
   @override
-  Widget build(BuildContext context) {
-    final id = widget.assignmentId;
-    final provider = id == null ? _feesProvider(_page) : _feeProvider(id);
-    final value = ref.watch(provider);
-    return StudentPage(
-      title: 'My Fees',
-      showBack: true,
-      actions: [
-        IconButton(
-          onPressed: () => ref.invalidate(provider),
-          tooltip: 'Refresh fees',
-          icon: const Icon(Icons.refresh_rounded),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final palette = StudentPalette.of(context);
+    final selectedYear = ref.watch(feeAcademicYearProvider);
+    final overviewAsync = ref.watch(feeOverviewProvider);
+
+    return RefreshIndicator(
+      color: palette.teal,
+      backgroundColor: palette.surface,
+      onRefresh: () async => ref.invalidate(feeOverviewProvider),
+      child: StudentPage(
+        title: 'My Fees',
+        showBack: true,
+        actions: [
+          IconButton(
+            onPressed: () => context.push('/student/notifications'),
+            tooltip: 'Notifications',
+            icon: const Icon(Icons.notifications_outlined),
+          ),
+          IconButton(
+            onPressed: () => ref.invalidate(feeOverviewProvider),
+            tooltip: 'Refresh fees',
+            icon: const Icon(Icons.refresh_rounded),
+          ),
+        ],
+        child: overviewAsync.when(
+          loading: () => const Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              StudentSkeletonBox(height: 196, radius: 20),
+              SizedBox(height: 14),
+              StudentSkeletonBox(height: 112, radius: 16),
+              SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(child: StudentSkeletonBox(height: 82, radius: 16)),
+                  SizedBox(width: 10),
+                  Expanded(child: StudentSkeletonBox(height: 82, radius: 16)),
+                ],
+              ),
+              SizedBox(height: 14),
+              StudentSkeletonBox(height: 132, radius: 16),
+            ],
+          ),
+          error: (error, _) => StudentEmptyCard(
+            icon: Icons.cloud_off_outlined,
+            title: 'Fees are unavailable',
+            message: studentFriendlyError(
+              error,
+              'Try again or contact your institution’s accounts office.',
+            ),
+            actionLabel: 'Retry',
+            onAction: () => ref.invalidate(feeOverviewProvider),
+          ),
+          data: (data) => _OverviewBody(
+            data: data,
+            selectedYear: selectedYear,
+            onSelectYear: (year) =>
+                ref.read(feeAcademicYearProvider.notifier).state = year,
+          ),
         ),
-      ],
-      child: value.when(
-        loading: () => const Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            StudentSkeletonBox(height: 104),
-            SizedBox(height: 12),
-            StudentSkeletonBox(height: 72),
-            SizedBox(height: 12),
-            StudentSkeletonBox(height: 72),
-          ],
-        ),
-        error: (_, _) => StudentEmptyCard(
-          icon: Icons.cloud_off_outlined,
-          title: 'Fees are unavailable',
-          message: 'Try again or contact your institution’s accounts office.',
-          actionLabel: 'Retry',
-          onAction: () => ref.invalidate(provider),
-        ),
-        data: (data) => id == null
-            ? _list(context, data)
-            : _FeeDetails(data, downloading: _downloading, onReceipt: _receipt),
       ),
     );
   }
-
-  Widget _list(BuildContext context, Map<String, dynamic> data) {
-    final assignments = studentMaps(data['assignments']);
-    if (assignments.isEmpty) {
-      return const StudentEmptyCard(
-        icon: Icons.receipt_long_outlined,
-        title: 'No fees assigned',
-        message: 'Your institution’s fee assignments will appear here.',
-      );
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final item in assignments)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: StudentSurfaceCard(
-              child: ListTile(
-                leading: const Icon(Icons.receipt_long_outlined),
-                title: Text(
-                  studentString(
-                    studentMap(item['snapshot'])['name'],
-                    'Assigned fees',
-                  ),
-                ),
-                subtitle: Text(studentString(item['academicYear'])),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () => context.push('/student/fees/${item['id']}'),
-              ),
-            ),
-          ),
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          children: [
-            if (_page > 1)
-              TextButton(
-                onPressed: () => setState(() => _page--),
-                child: const Text('Previous'),
-              ),
-            if (data['hasMore'] == true)
-              TextButton(
-                onPressed: () => setState(() => _page++),
-                child: const Text('Next'),
-              ),
-          ],
-        ),
-      ],
-    );
-  }
 }
 
-class _FeeDetails extends StatelessWidget {
-  const _FeeDetails(
-    this.data, {
-    required this.downloading,
-    required this.onReceipt,
+class _OverviewBody extends StatelessWidget {
+  const _OverviewBody({
+    required this.data,
+    required this.selectedYear,
+    required this.onSelectYear,
   });
-  final String? downloading;
-  final ValueChanged<String> onReceipt;
-  final Map<String, dynamic> data;
+
+  final FeeOverviewData data;
+  final String? selectedYear;
+  final ValueChanged<String?> onSelectYear;
 
   @override
   Widget build(BuildContext context) {
     final palette = StudentPalette.of(context);
-    final snapshot = studentMap(data['snapshot']);
-    final overview = {
-      'Assigned': data['originalMinor'],
-      'Concessions': data['concessionsMinor'],
-      'Additional charges': data['chargesMinor'],
-      'Net payable': data['payableMinor'],
-      'Paid': data['paidMinor'],
-      'Overdue': data['overdueMinor'],
-    };
-    final status = switch (data['status']) {
-      'PAID' => ('Paid', palette.success),
-      'PARTIALLY_PAID' => ('Partially paid', palette.warning),
-      _ => ('Unpaid', palette.textSecondary),
-    };
-    final payable = studentInt(data['payableMinor']);
-    final paid = studentInt(data['paidMinor']);
-    String money(Object? amount) => _money(amount, data['currency']);
+    final years = data.availableAcademicYears;
+    final assignments = data.assignments;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        StudentSurfaceCard(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+        if (years.isNotEmpty) ...[
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
               children: [
-                Text(
-                  studentString(snapshot['name'], 'Assigned fees'),
-                  style: StudentTypography.sectionHeading,
+                ChoiceChip(
+                  label: const Text('All years'),
+                  selected: selectedYear == null,
+                  onSelected: (_) => onSelectYear(null),
                 ),
-                Text(studentString(data['academicYear'])),
-                const SizedBox(height: 12),
-                const Text('Outstanding balance'),
-                Text(
-                  money(data['outstandingMinor']),
-                  style: StudentTypography.numericMetric,
-                ),
-                Text(
-                  status.$1,
-                  style: StudentTypography.body.copyWith(color: status.$2),
-                ),
-                const SizedBox(height: 12),
-                LinearProgressIndicator(
-                  value: payable == 0 ? 1 : (paid / payable).clamp(0.0, 1.0),
-                  semanticsLabel: 'Payment progress',
-                ),
-                const SizedBox(height: 12),
-                for (final row in overview.entries)
-                  Text('${row.key} · ${money(row.value)}'),
+                for (final year in years) ...[
+                  const SizedBox(width: 8),
+                  ChoiceChip(
+                    label: Text(year),
+                    selected: selectedYear == year,
+                    onSelected: (_) =>
+                        onSelectYear(selectedYear == year ? null : year),
+                  ),
+                ],
               ],
             ),
           ),
-        ),
-        const SizedBox(height: 16),
-        const StudentSectionTitle(title: 'Fee breakdown'),
-        for (final item in studentMaps(snapshot['items']))
-          ListTile(
-            title: Text(studentString(item['label'])),
-            subtitle: Text(studentString(item['category'])),
-            trailing: Text(money(item['amountMinor'])),
+          const SizedBox(height: 14),
+        ],
+        if (assignments.isEmpty) ...[
+          StudentEmptyCard(
+            icon: Icons.receipt_long_outlined,
+            title: 'No fees assigned',
+            message: selectedYear == null
+                ? 'Your institution’s fee assignments and payment schedules will appear here once assigned.'
+                : 'No fee assignments were found for $selectedYear.',
+            actionLabel: selectedYear != null ? 'Show all years' : null,
+            onAction: selectedYear != null ? () => onSelectYear(null) : null,
           ),
-        const StudentSectionTitle(title: 'Installments'),
-        for (final item in studentMaps(data['installments']))
-          ListTile(
-            title: Text(studentString(item['label'])),
-            subtitle: Text(
-              'Due ${_date(context, item['dueOn'])} · ${money(item['paidMinor'])} paid of ${money(item['payableMinor'])}'
-              '${studentInt(item['overdueMinor']) > 0 ? ' · Overdue' : ''}',
+        ] else ...[
+          FeeBalanceCard(
+            summary: data.summary,
+            title: selectedYear == null
+                ? 'Total outstanding balance'
+                : 'Outstanding ($selectedYear)',
+          ),
+          const SizedBox(height: 14),
+          UpcomingPaymentCard(
+            summary: data.summary,
+            onViewInstallments: (assignmentId) =>
+                context.push('/student/fees/$assignmentId/installments'),
+          ),
+          const SizedBox(height: 18),
+          const StudentSectionTitle(title: 'Explore fees'),
+          _QuickNavigationGrid(
+            onInstallments: () {
+              if (assignments.length == 1) {
+                context.push(
+                  '/student/fees/${assignments.first.id}/installments',
+                );
+              } else {
+                context.push('/student/fees/installments');
+              }
+            },
+            onPayments: () => context.push('/student/fees/payments'),
+            onReceipts: () => context.push('/student/fees/receipts'),
+            onDetails: () => context.push('/student/fees/${assignments.first.id}'),
+            detailsSubtitle: assignments.length > 1
+                ? 'Open ${assignments.first.name}'
+                : 'Breakdown & adjustments',
+          ),
+          const SizedBox(height: 20),
+          StudentSectionTitle(
+            title: 'Assigned fees (${assignments.length})',
+          ),
+          for (final item in assignments)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: FeeAssignmentCard(
+                assignment: item,
+                onTap: () => context.push('/student/fees/${item.id}'),
+              ),
             ),
-            trailing: Text(money(item['outstandingMinor'])),
-          ),
-        const StudentSectionTitle(title: 'Payment history'),
-        if (studentMaps(data['payments']).isEmpty)
-          const Text('No payments have been recorded.'),
-        for (final item in studentMaps(data['payments']))
-          ListTile(
-            title: Text(money(item['amountMinor'])),
-            trailing: item['receiptNumber'] == null
-                ? null
-                : IconButton(
-                    tooltip: 'Download receipt',
-                    onPressed: downloading == null
-                        ? () => onReceipt(studentString(item['id']))
-                        : null,
-                    icon: downloading == item['id']
-                        ? const SizedBox.square(
-                            dimension: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.download_outlined),
+        ],
+        const SizedBox(height: 8),
+        StudentSurfaceCard(
+          color: palette.field,
+          elevated: false,
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                Icons.info_outline_rounded,
+                size: 18,
+                color: palette.textSecondary,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Fee balances are verified and maintained by your institution. If a recent payment or concession is missing, contact your accounts office.',
+                  style: StudentTypography.secondaryInfo.copyWith(
+                    color: palette.textSecondary,
                   ),
-            subtitle: Text(
-              '${_date(context, item['paidOn'])} · ${studentString(item['method']).replaceAll('_', ' ')}\n'
-              '${studentDisplayName(studentString(item['status']).replaceAll('_', ' '))}'
-              '${item['receiptNumber'] == null ? '' : ' · ${item['receiptNumber']}'}',
-            ),
-          ),
-        const SizedBox(height: 12),
-        Text(
-          'If a payment is missing, contact your institution’s accounts office.',
-          style: StudentTypography.secondaryInfo.copyWith(
-            color: palette.textSecondary,
+                ),
+              ),
+            ],
           ),
         ),
       ],
+    );
+  }
+}
+
+class _QuickNavigationGrid extends StatelessWidget {
+  const _QuickNavigationGrid({
+    required this.onInstallments,
+    required this.onPayments,
+    required this.onReceipts,
+    required this.onDetails,
+    required this.detailsSubtitle,
+  });
+
+  final VoidCallback onInstallments;
+  final VoidCallback onPayments;
+  final VoidCallback onReceipts;
+  final VoidCallback onDetails;
+  final String detailsSubtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = StudentPalette.of(context);
+    return Column(
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: _NavTile(
+                icon: Icons.timeline_rounded,
+                iconColor: palette.teal,
+                iconBg: palette.lightTeal,
+                title: 'Installments',
+                subtitle: 'Schedule & due dates',
+                onTap: onInstallments,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _NavTile(
+                icon: Icons.payments_outlined,
+                iconColor: palette.blueAccent,
+                iconBg: palette.lightBlue,
+                title: 'Payments',
+                subtitle: 'History & status',
+                onTap: onPayments,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: _NavTile(
+                icon: Icons.picture_as_pdf_outlined,
+                iconColor: palette.indigoAccent,
+                iconBg: palette.lavender,
+                title: 'Receipts',
+                subtitle: 'Download PDFs',
+                onTap: onReceipts,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _NavTile(
+                icon: Icons.summarize_outlined,
+                iconColor: palette.warning,
+                iconBg: palette.amber,
+                title: 'Fee details',
+                subtitle: detailsSubtitle,
+                onTap: onDetails,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _NavTile extends StatelessWidget {
+  const _NavTile({
+    required this.icon,
+    required this.iconColor,
+    required this.iconBg,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final Color iconColor;
+  final Color iconBg;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = StudentPalette.of(context);
+    return StudentSurfaceCard(
+      onTap: onTap,
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: iconBg,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, color: iconColor, size: 19),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: StudentTypography.cardTitle.copyWith(
+              color: palette.textPrimary,
+              fontSize: 14.5,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: StudentTypography.secondaryInfo.copyWith(
+              color: palette.textSecondary,
+              fontSize: 11.5,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

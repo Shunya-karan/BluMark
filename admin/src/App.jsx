@@ -20,16 +20,123 @@ import NotificationsPage from "./pages/notifications/NotificationsPage";
 import DevicesPage from "./pages/settings/DevicesPage";
 import SettingsPage from "./pages/settings/SettingsPage";
 import ProfilePage from "./pages/profile/ProfilePage";
-import FeesPage from "./pages/fees/FeesPage";
+import FeesOverviewPage from "./pages/fees/pages/FeesOverviewPage";
+import FeeStructuresPage from "./pages/fees/pages/FeeStructuresPage";
+import FeeStructureDetailsPage from "./pages/fees/pages/FeeStructureDetailsPage";
+import FeeCategoriesPage from "./pages/fees/pages/FeeCategoriesPage";
+import StudentFeesPage from "./pages/fees/pages/StudentFeesPage";
+import StudentFeeDetailsPage from "./pages/fees/pages/StudentFeeDetailsPage";
+import PaymentsPage from "./pages/fees/pages/PaymentsPage";
+import OutstandingFeesPage from "./pages/fees/pages/OutstandingFeesPage";
+import FeeReceiptsPage from "./pages/fees/pages/FeeReceiptsPage";
+import FeeRemindersPage from "./pages/fees/pages/FeeRemindersPage";
+import FeeReportsPage from "./pages/fees/pages/FeeReportsPage";
+
 const Page = ({ children }) => <AppLayout>{children}</AppLayout>;
+
 export default function App() {
   return (
     <Routes>
-      <Route path="/help" element={<HelpPage/>} />
+      <Route path="/help" element={<HelpPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/auth/reset-password" element={<ResetPasswordPage />} />
       <Route element={<ProtectedRoute />}>
-        <Route path="/fees" element={<Page><FeesPage /></Page>} />
+        <Route
+          path="/fees"
+          element={
+            <Page>
+              <FeesOverviewPage />
+            </Page>
+          }
+        />
+        <Route
+          path="/fees/structures"
+          element={
+            <Page>
+              <FeeStructuresPage />
+            </Page>
+          }
+        />
+        <Route
+          path="/fees/structures/:id"
+          element={
+            <Page>
+              <FeeStructureDetailsPage />
+            </Page>
+          }
+        />
+        <Route
+          path="/fees/categories"
+          element={
+            <Page>
+              <FeeCategoriesPage />
+            </Page>
+          }
+        />
+        <Route
+          path="/fees/students"
+          element={
+            <Page>
+              <StudentFeesPage />
+            </Page>
+          }
+        />
+        <Route
+          path="/fees/students/:studentId"
+          element={
+            <Page>
+              <StudentFeeDetailsPage />
+            </Page>
+          }
+        />
+        <Route
+          path="/fees/accounts/:assignmentId"
+          element={
+            <Page>
+              <StudentFeeDetailsPage />
+            </Page>
+          }
+        />
+        <Route
+          path="/fees/payments"
+          element={
+            <Page>
+              <PaymentsPage />
+            </Page>
+          }
+        />
+        <Route
+          path="/fees/outstanding"
+          element={
+            <Page>
+              <OutstandingFeesPage />
+            </Page>
+          }
+        />
+        <Route
+          path="/fees/receipts"
+          element={
+            <Page>
+              <FeeReceiptsPage />
+            </Page>
+          }
+        />
+        <Route
+          path="/fees/reminders"
+          element={
+            <Page>
+              <FeeRemindersPage />
+            </Page>
+          }
+        />
+        <Route
+          path="/fees/reports"
+          element={
+            <Page>
+              <FeeReportsPage />
+            </Page>
+          }
+        />
         <Route path="/change-password" element={<ChangePasswordPage />} />
         <Route
           path="/"
