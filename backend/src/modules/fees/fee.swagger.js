@@ -115,7 +115,7 @@ add("admin", "/assignments", "get", "List student fee assignments with server-si
 add("admin", "/assignments", "post", "Assign fees to selected students", 201, assignment);
 add("admin", "/assignments/preview", "post", "Preview eligibility and amounts before assigning fees", 200, assignment);
 add("admin", "/assignments/{id}", "get", "Read an assignment and its current balances");
-add("admin", "/assignments/{id}/reminder", "post", "Send a deduplicated in-app reminder", 201, object({}));
+add("admin", "/assignments/{id}/reminder", "post", "Send a deduplicated in-app and email fee reminder", 201, object({}));
 add("admin", "/students", "get", "List student fee accounts including unassigned students", 200, null, [
   query("classId", uuid),
   query("academicYear", string),

@@ -3,13 +3,21 @@ import { Prisma } from "@prisma/client";
 import prisma from "../../config/prisma.js";
 import AppError from "../../utils/AppError.js";
 import { createAuditLog } from "../../utils/auditLogger.js";
+import { isEmailConfigured, sendFeeReminderEmail } from "../../config/email.js";
 
 const assignmentDetails = {
   enrollment: {
     select: {
       institution: { select: { name: true } },
       schoolClass: { select: { id: true, name: true, division: true } },
-      student: { select: { id: true, fullName: true, studentDetails: { select: { studentNumber: true } } } },
+      student: {
+        select: {
+          id: true,
+          fullName: true,
+          email: true,
+          studentDetails: { select: { studentNumber: true } },
+        },
+      },
     },
   },
   installments: {
@@ -1800,11 +1808,12 @@ export async function receiptFor(user, id, studentId) {
   return receipt;
 }
 
-export const remindFees = (user, id) =>
-  transaction(async (tx) => {
+export async function remindFees(user, id) {
+  const { studentEmail, reminderData } = await transaction(async (tx) => {
     const { institutionId } = user;
     const assignment = await loadAssignment(tx, institutionId, id);
-    if (balances(assignment, today()).outstandingMinor <= 0)
+    const serialized = serializeAssignment(assignment);
+    if (serialized.outstandingMinor <= 0)
       throw conflict("This fee assignment has no outstanding balance");
     const prior = await tx.notification.findFirst({
       where: {
@@ -1825,5 +1834,39 @@ export const remindFees = (user, id) =>
       "Please review your outstanding balance and due dates in My Fees."
     );
     await audit(tx, user, "FEE_REMINDER_SENT", "FeeAssignment", id);
-    return { sent: true };
+    return {
+      studentEmail: assignment.enrollment?.student?.email ?? null,
+      reminderData: {
+        studentName: serialized.studentName ?? "Student",
+        studentNumber: serialized.studentNumber ?? null,
+        institutionName: serialized.institutionName ?? "Your Institution",
+        className: serialized.className ?? null,
+        structureName: serialized.snapshot?.name ?? "Fee Assignment",
+        academicYear: serialized.academicYear ?? null,
+        currency: serialized.currency ?? "INR",
+        payableMinor: serialized.payableMinor,
+        paidMinor: serialized.paidMinor,
+        outstandingMinor: serialized.outstandingMinor,
+        overdueMinor: serialized.overdueMinor,
+        installments: serialized.installments,
+      },
+    };
   }, prisma);
+
+  let emailDelivery = "skipped";
+  if (studentEmail && isEmailConfigured()) {
+    try {
+      await sendFeeReminderEmail(studentEmail, reminderData);
+      emailDelivery = "sent";
+    } catch (error) {
+      console.error({
+        event: "fee_reminder_email_failed",
+        assignmentId: id,
+        code: error?.code || "MAIL_DELIVERY_FAILED",
+      });
+      emailDelivery = "failed";
+    }
+  }
+
+  return { sent: true, emailDelivery };
+}

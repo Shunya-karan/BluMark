@@ -197,3 +197,16 @@ export const ADJUSTMENT_KINDS = [
   { value: "WAIVER", label: "Waiver (-)" },
   { value: "CHARGE", label: "Additional charge (+)" },
 ];
+
+export function reminderFeedback(studentName, response) {
+  const delivery = response?.data?.emailDelivery;
+  if (delivery === "sent") {
+    return { success: `Fee reminder sent to ${studentName} (in-app & email).` };
+  }
+  if (delivery === "failed") {
+    return {
+      success: `In-app reminder sent to ${studentName}, but email delivery failed. Check email settings.`,
+    };
+  }
+  return { success: `In-app fee reminder sent to ${studentName}.` };
+}

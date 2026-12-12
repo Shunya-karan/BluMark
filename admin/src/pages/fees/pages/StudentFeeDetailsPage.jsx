@@ -19,6 +19,7 @@ import {
   formatCalendarDate,
   formatInrMinor,
   formatTimestamp,
+  reminderFeedback,
 } from "../utils/feeFormatters";
 import FeeAdjustmentModal from "../components/FeeAdjustmentModal";
 import FeeBadge from "../components/FeeBadge";
@@ -146,9 +147,9 @@ export default function StudentFeeDetailsPage() {
     setActionBusy(true);
     setActionError("");
     try {
-      await feeService.sendReminder(activeAssignment.id);
+      const res = await feeService.sendReminder(activeAssignment.id);
       setConfirmReminder(false);
-      setFeedback({ success: `Fee reminder sent to ${account?.student?.fullName}.` });
+      setFeedback(reminderFeedback(account?.student?.fullName || "Student", res));
     } catch (err) {
       setActionError(feeErrorMessage(err));
     } finally {
@@ -726,8 +727,8 @@ export default function StudentFeeDetailsPage() {
       {confirmReminder && activeAssignment && (
         <FeeConfirmDialog
           title="Send fee reminder"
-          description={`Send an in-app fee balance reminder to ${student?.fullName} for ${formatInrMinor(activeAssignment.outstandingMinor, activeAssignment.currency)}?`}
-          notice="Reminders are rate-limited to one reminder per student every 24 hours."
+          description={`Send an in-app and email fee balance reminder to ${student?.fullName} for ${formatInrMinor(activeAssignment.outstandingMinor, activeAssignment.currency)}?`}
+          notice="An in-app notification and email reminder will be sent. Reminders are rate-limited to one per student every 24 hours."
           confirmLabel="Send reminder"
           busy={actionBusy}
           error={actionError}

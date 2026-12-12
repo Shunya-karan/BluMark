@@ -11,6 +11,7 @@ import {
   formatCalendarDate,
   formatInrMinor,
   formatTimestamp,
+  reminderFeedback,
 } from "../utils/feeFormatters";
 import FeeBadge from "../components/FeeBadge";
 import FeeConfirmDialog from "../components/FeeConfirmDialog";
@@ -81,8 +82,8 @@ export default function FeeRemindersPage() {
     setBusy(true);
     setActionError("");
     try {
-      await feeService.sendReminder(target.assignmentId);
-      setFeedback({ success: `In-app reminder sent to ${target.studentName}.` });
+      const res = await feeService.sendReminder(target.assignmentId);
+      setFeedback(reminderFeedback(target.studentName, res));
       setTarget(null);
       setRevision((v) => v + 1);
     } catch (err) {
@@ -98,7 +99,7 @@ export default function FeeRemindersPage() {
     <div className="space-y-5">
       <PageHeader
         title="Fee reminders"
-        description="Send manual in-app payment reminders to students with open balances (24-hour per-student cooldown)."
+        description="Send manual in-app and email payment reminders to students with open balances (24-hour per-student cooldown)."
       />
 
       <FeeFeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
@@ -270,8 +271,8 @@ export default function FeeRemindersPage() {
       {target && (
         <FeeConfirmDialog
           title="Send fee reminder"
-          description={`Send an in-app payment reminder to ${target.studentName} for ${formatInrMinor(target.outstandingMinor, target.currency)}?`}
-          notice="Reminders are delivered directly to the student's BluMark notification inbox."
+          description={`Send an in-app and email payment reminder to ${target.studentName} for ${formatInrMinor(target.outstandingMinor, target.currency)}?`}
+          notice="Reminders are delivered to the student's BluMark notification inbox and registered email address."
           confirmLabel="Send reminder"
           busy={busy}
           error={actionError}

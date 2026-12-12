@@ -6,7 +6,12 @@ import { ErrorState, Loading } from "../../../components/common/DataState";
 import SimpleTable from "../../../components/tables/SimpleTable";
 import { adminService } from "../../../services/adminService";
 import { feeService } from "../../../services/feeService";
-import { feeErrorMessage, formatCalendarDate, formatInrMinor } from "../utils/feeFormatters";
+import {
+  feeErrorMessage,
+  formatCalendarDate,
+  formatInrMinor,
+  reminderFeedback,
+} from "../utils/feeFormatters";
 import FeeBadge from "../components/FeeBadge";
 import FeeConfirmDialog from "../components/FeeConfirmDialog";
 import FeeFeedbackBanner from "../components/FeeFeedbackBanner";
@@ -77,8 +82,8 @@ export default function OutstandingFeesPage() {
     setBusy(true);
     setActionError("");
     try {
-      await feeService.sendReminder(remindTarget.assignmentId);
-      setFeedback({ success: `Fee reminder sent to ${remindTarget.studentName}.` });
+      const res = await feeService.sendReminder(remindTarget.assignmentId);
+      setFeedback(reminderFeedback(remindTarget.studentName, res));
       setRemindTarget(null);
       setRevision((v) => v + 1);
     } catch (err) {
@@ -313,8 +318,8 @@ export default function OutstandingFeesPage() {
       {remindTarget && (
         <FeeConfirmDialog
           title="Send fee reminder"
-          description={`Send an in-app payment reminder to ${remindTarget.studentName} for ${formatInrMinor(remindTarget.outstandingMinor, remindTarget.currency)}?`}
-          notice="An in-app notification will be delivered to the student. A 24-hour cooldown applies after sending."
+          description={`Send an in-app and email payment reminder to ${remindTarget.studentName} for ${formatInrMinor(remindTarget.outstandingMinor, remindTarget.currency)}?`}
+          notice="An in-app notification and email reminder will be sent to the student. A 24-hour cooldown applies after sending."
           confirmLabel="Send reminder"
           busy={busy}
           error={actionError}
