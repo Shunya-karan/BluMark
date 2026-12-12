@@ -1863,6 +1863,7 @@ export async function remindFees(user, id) {
         event: "fee_reminder_email_failed",
         assignmentId: id,
         code: error?.code || "MAIL_DELIVERY_FAILED",
+        ...(error?.reason && { reason: error.reason }),
       });
       emailDelivery = "failed";
     }

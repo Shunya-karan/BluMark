@@ -49,10 +49,10 @@ function statusPillStyle(status) {
 
 export function isEmailConfigured() {
   return Boolean(
-    process.env.GMAIL_CLIENT_ID &&
-    process.env.GMAIL_CLIENT_SECRET &&
-    process.env.GMAIL_REFRESH_TOKEN &&
-    process.env.GMAIL_SENDER_EMAIL,
+    process.env.GMAIL_CLIENT_ID?.trim() &&
+    process.env.GMAIL_CLIENT_SECRET?.trim() &&
+    process.env.GMAIL_REFRESH_TOKEN?.trim() &&
+    process.env.GMAIL_SENDER_EMAIL?.trim(),
   );
 }
 
@@ -64,23 +64,35 @@ export function assertEmailConfigured() {
 
 export function createEmailTransport() {
   assertEmailConfigured();
+  const clientId = process.env.GMAIL_CLIENT_ID.trim();
+  const clientSecret = process.env.GMAIL_CLIENT_SECRET.trim();
+  const refreshToken = process.env.GMAIL_REFRESH_TOKEN.trim();
+  const senderEmail = process.env.GMAIL_SENDER_EMAIL.trim();
+  const senderName = process.env.GMAIL_SENDER_NAME?.trim() || "BluMark";
+
   return { async sendMail(message) {
     const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ client_id: process.env.GMAIL_CLIENT_ID, client_secret: process.env.GMAIL_CLIENT_SECRET, refresh_token: process.env.GMAIL_REFRESH_TOKEN, grant_type: "refresh_token" }),
+      body: new URLSearchParams({
+        client_id: clientId,
+        client_secret: clientSecret,
+        refresh_token: refreshToken,
+        grant_type: "refresh_token",
+      }),
       signal: AbortSignal.timeout(15000),
     });
     if (!tokenResponse.ok) {
       const details = await tokenResponse.json().catch(() => ({}));
       const error = new Error("Gmail authorization failed.");
       error.code = details.error === "invalid_grant" ? "GMAIL_INVALID_GRANT" : `GMAIL_AUTH_HTTP_${tokenResponse.status}`;
+      if (details.error_description) error.reason = String(details.error_description);
       throw error;
     }
     const { access_token: token } = await tokenResponse.json();
     if (!token) throw new Error("Gmail authorization returned no access token.");
     const composer = nodemailer.createTransport({ streamTransport: true, buffer: true, newline: "windows" });
-    const compiled = await composer.sendMail({ ...message, from: { name: process.env.GMAIL_SENDER_NAME || "BluMark", address: process.env.GMAIL_SENDER_EMAIL } });
+    const compiled = await composer.sendMail({ ...message, from: { name: senderName, address: senderEmail } });
     const response = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
