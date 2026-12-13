@@ -41,6 +41,10 @@ export function findActiveDepartmentById(id, institutionId) {
   });
 }
 
+export function findActiveClassById(id, institutionId) {
+  return prisma.schoolClass.findFirst({ where: { id, institutionId, isActive: true }, select: { id: true } });
+}
+
 export function findProfileByInstitutionAndEmail(institutionId, email) {
   return prisma.profile.findFirst({
     where: { institutionId, email: { equals: email, mode: "insensitive" } },
@@ -59,8 +63,12 @@ export function countProfilesInInstitution(institutionId) {
   return prisma.profile.count({ where: { institutionId } });
 }
 
-export function createProfileWithCredential({ profileId, institutionId, actorId, input, emailNormalized, passwordHash, activatedAt }) {
+export function createProfileWithCredential({ profileId, institutionId, actorId, input, emailNormalized, passwordHash, activatedAt, classId }) {
   return prisma.$transaction(async (tx) => {
+    if (classId) {
+      const selected = await tx.$queryRaw`SELECT id FROM classes WHERE id = ${classId}::uuid AND institution_id = ${institutionId}::uuid AND is_active = true FOR SHARE`;
+      if (!selected.length) { const error = new Error("Class unavailable"); error.code = "INVALID_CLASS"; throw error; }
+    }
     const profile = await tx.profile.create({
       data: {
         id: profileId, institutionId, fullName: input.fullName, email: emailNormalized,
@@ -75,6 +83,7 @@ export function createProfileWithCredential({ profileId, institutionId, actorId,
       await tx.studentDetail.create({
         data: { profileId, institutionId, studentNumber: input.studentNumber },
       });
+      if (classId) await tx.enrollment.create({ data: { institutionId, studentId: profileId, classId } });
     } else {
       throw new Error("Unsupported provisioned role.");
     }

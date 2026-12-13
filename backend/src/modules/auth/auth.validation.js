@@ -44,6 +44,7 @@ export const provisionUserSchema = z.discriminatedUnion("role", [
 export const provisionSchema = provisionUserSchema;
 export const provisionBulkSchema = z.object({
   users: z.array(z.unknown()).min(1).max(100),
+  classId: z.uuid().optional(),
 }).strict();
 
 export const changePasswordSchema = z.object({

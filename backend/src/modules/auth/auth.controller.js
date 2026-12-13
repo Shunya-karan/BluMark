@@ -61,7 +61,7 @@ export const provision = catchAsync(async (req, res) =>
 );
 
 export const provisionBulk = catchAsync(async (req, res) =>
-  sendResponse(res, 200, "Provisioning batch processed", await service.provisionUsers(req.user, req.body.users)),
+  sendResponse(res, 200, "Provisioning batch processed", await service.provisionUsers(req.user, req.body.users, { classId: req.body.classId, bulk: true })),
 );
 
 export const resendCredentials = catchAsync(async (req, res) =>

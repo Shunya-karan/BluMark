@@ -1,18 +1,45 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Modal from "./Modal";
 import { errorMessage } from "../../services/api";
+import { adminService } from "../../services/adminService";
 
 export default function BulkProvisionModal({ isStudent, service, onClose, onComplete }) {
   const [rows, setRows] = useState([{ fullName: "", email: "", identifier: "", phone: "" }]);
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [classes, setClasses] = useState([]);
+  const [classId, setClassId] = useState("");
+  const [classLoading, setClassLoading] = useState(isStudent);
+  const [classError, setClassError] = useState("");
+  const [preview, setPreview] = useState(false);
+  useEffect(() => {
+    if (!isStudent) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const all = []; let page = 1; let pages = 1;
+        do {
+          const response = await adminService.classes.list({ page, limit: 50, isActive: "true" });
+          if (!Array.isArray(response.data?.classes)) throw new Error("Unexpected classes response");
+          all.push(...response.data.classes); pages = response.data.pagination?.totalPages ?? 1; page++;
+        } while (page <= pages);
+        if (!cancelled) setClasses(all);
+      } catch (err) { if (!cancelled) setClassError(errorMessage(err)); }
+      finally { if (!cancelled) setClassLoading(false); }
+    })();
+    return () => { cancelled = true; };
+  }, [isStudent]);
+  const selectedClass = classes.find((item) => item.id === classId);
+  const validRows = rows.every((row) => row.fullName.trim() && row.email.trim() && row.identifier.trim());
 
   const update = (index, field, value) =>
     setRows((current) => current.map((row, i) => (i === index ? { ...row, [field]: value } : row)));
   const submit = async (event) => {
     event.preventDefault();
     setError("");
+    if (isStudent && !selectedClass) { setError("Select a class."); return; }
+    if (!preview) { setPreview(true); return; }
     setBusy(true);
     const users = rows.map((row) => ({
       fullName: row.fullName.trim(),
@@ -22,7 +49,7 @@ export default function BulkProvisionModal({ isStudent, service, onClose, onComp
       ...(row.phone.trim() ? { phone: row.phone.trim() } : {}),
     }));
     try {
-      const response = await service.provisionBulk(users);
+      const response = await service.provisionBulk(users, classId);
       setResult(response.data);
       onComplete();
     } catch (err) {
@@ -64,9 +91,17 @@ export default function BulkProvisionModal({ isStudent, service, onClose, onComp
         ) : (
           <form onSubmit={submit} className="space-y-4">
             <p className="text-sm text-slate-500">
-              Add up to 100 accounts. Sign-in instructions are sent by email. Student
-              class enrollment can be assigned after creation.
+              Add up to 100 accounts. Sign-in instructions are sent by email.
             </p>
+            {isStudent && <div>
+              <label className="text-sm font-semibold" htmlFor="bulk-class">Select Class</label>
+              {classLoading ? <p>Loading classes…</p> : classError ? <p role="alert">Could not load classes: {classError}</p> : !classes.length ? <p>No active classes are available.</p> :
+                <select id="bulk-class" className="input" required value={classId} disabled={preview} onChange={(e) => setClassId(e.target.value)}>
+                  <option value="">Select Class</option>
+                  {classes.map((item) => <option key={item.id} value={item.id}>{item.name}{item.division ? ` — ${item.division}` : ""} ({item.academicYear})</option>)}
+                </select>}
+            </div>}
+            {preview && <div className="rounded-lg bg-slate-50 p-3 text-sm"><button type="button" className="float-right text-teal-700" onClick={() => setPreview(false)}>Edit</button><strong>Confirm import:</strong> {rows.length} {isStudent ? "students" : "teachers"}{selectedClass ? ` into ${selectedClass.name}${selectedClass.division ? ` — ${selectedClass.division}` : ""} (${selectedClass.academicYear})` : ""}. Review the rows below before confirming.</div>}
             {rows.map((row, index) => (
               <fieldset key={index} className="space-y-2 rounded-xl border border-slate-200 p-3">
                 <div className="flex justify-between text-sm font-semibold">
@@ -75,7 +110,7 @@ export default function BulkProvisionModal({ isStudent, service, onClose, onComp
                     <button
                       type="button"
                       className="text-rose-600"
-                      onClick={() => setRows(rows.filter((_, i) => i !== index))}
+                      onClick={() => { setPreview(false); setRows(rows.filter((_, i) => i !== index)); }}
                     >
                       Remove
                     </button>
@@ -87,7 +122,7 @@ export default function BulkProvisionModal({ isStudent, service, onClose, onComp
                   aria-label={`Account ${index + 1} full name`}
                   required
                   value={row.fullName}
-                  onChange={(e) => update(index, "fullName", e.target.value)}
+                  onChange={(e) => { setPreview(false); update(index, "fullName", e.target.value); }}
                 />
                 <input
                   className="input"
@@ -96,7 +131,7 @@ export default function BulkProvisionModal({ isStudent, service, onClose, onComp
                   aria-label={`Account ${index + 1} email`}
                   required
                   value={row.email}
-                  onChange={(e) => update(index, "email", e.target.value)}
+                  onChange={(e) => { setPreview(false); update(index, "email", e.target.value); }}
                 />
                 <input
                   className="input"
@@ -104,14 +139,14 @@ export default function BulkProvisionModal({ isStudent, service, onClose, onComp
                   aria-label={`Account ${index + 1} identifier`}
                   required
                   value={row.identifier}
-                  onChange={(e) => update(index, "identifier", e.target.value)}
+                  onChange={(e) => { setPreview(false); update(index, "identifier", e.target.value); }}
                 />
                 <input
                   className="input"
                   placeholder="Phone (optional)"
                   aria-label={`Account ${index + 1} phone`}
                   value={row.phone}
-                  onChange={(e) => update(index, "phone", e.target.value)}
+                  onChange={(e) => { setPreview(false); update(index, "phone", e.target.value); }}
                 />
               </fieldset>
             ))}
@@ -121,15 +156,15 @@ export default function BulkProvisionModal({ isStudent, service, onClose, onComp
               className="btn-secondary w-full"
               disabled={busy || rows.length >= 100}
               onClick={() =>
-                setRows([...rows, { fullName: "", email: "", identifier: "", phone: "" }])
+                (setPreview(false), setRows([...rows, { fullName: "", email: "", identifier: "", phone: "" }]))
               }
             >
               Add another account
             </button>
-            <button className="btn-primary w-full" disabled={busy}>
+            <button className="btn-primary w-full" disabled={busy || !validRows || (isStudent && !selectedClass)}>
               {busy
                 ? "Creating accountsâ€¦"
-                : `Create ${rows.length} account${rows.length === 1 ? "" : "s"}`}
+                : preview ? `Confirm creation of ${rows.length} account${rows.length === 1 ? "" : "s"}` : `Review ${rows.length} account${rows.length === 1 ? "" : "s"}`}
             </button>
           </form>
         )}

@@ -10,6 +10,7 @@ import {
   createPasswordResetRequest,
   createProfileWithCredential,
   findActiveDepartmentById,
+  findActiveClassById,
   findActiveInstitutionById,
   findCredentialByProfileId,
   findProfileByEmail,
@@ -291,7 +292,7 @@ export async function resetPassword(token, newPassword) {
   return { reset: true, sessionsRevoked: true };
 }
 
-export async function provisionUsers(admin, records) {
+export async function provisionUsers(admin, records, { classId, bulk = false } = {}) {
   if (admin.role !== "INSTITUTION_ADMIN") {
     throw new AppError("You do not have permission to perform this action", 403);
   }
@@ -303,6 +304,10 @@ export async function provisionUsers(admin, records) {
   const institution = await findActiveInstitutionById(institutionId);
   if (!institution) throw new AppError("Institution not found or inactive", 404);
 
+  const hasStudents = records.some((record) => record?.role === "STUDENT");
+  if (bulk && hasStudents && !classId) throw new AppError("Select a class for student import", 422);
+  if (classId && (!hasStudents || records.some((record) => record?.role !== "STUDENT"))) throw new AppError("A class can only be assigned to a student-only batch", 422);
+  if (classId && !(await findActiveClassById(classId, institutionId))) throw new AppError("Class not found or inactive", 404);
   const parsed = records.map((record) => provisionUserSchema.safeParse(record));
   const emailCounts = new Map();
   for (const item of parsed) {
@@ -352,6 +357,7 @@ export async function provisionUsers(admin, records) {
         input,
         emailNormalized: email,
         passwordHash: hashedTempPassword,
+        classId: input.role === "STUDENT" ? classId : undefined,
         activatedAt: new Date() // Mark the account as active and ready to log in immediately
       });
 
@@ -382,8 +388,8 @@ export async function provisionUsers(admin, records) {
       results.push({
         index,
         status: "failed",
-        code: duplicate ? "DUPLICATE" : "DATABASE_ERROR",
-        message: duplicate ? "Email or identifier is already in use" : "Account could not be created",
+        code: duplicate ? "DUPLICATE" : error?.code === "INVALID_CLASS" ? "INVALID_CLASS" : "DATABASE_ERROR",
+        message: duplicate ? "Email or identifier is already in use" : error?.code === "INVALID_CLASS" ? "Class not found or inactive" : "Account could not be created",
       });
     }
   }
