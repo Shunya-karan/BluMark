@@ -3,7 +3,7 @@ import { teacherRiskRoutes } from "./teacher.risk.js";
 import { teacherCorrections } from "../attendanceCorrections/correction.routes.js";
 
 import { Router } from "express";
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "express-rate-limit";
 import { notificationsSchema, notificationParamSchema } from "../students/student.validation.js";
 
 import * as controller from "./teacher.controller.js";

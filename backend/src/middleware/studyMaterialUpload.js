@@ -1,6 +1,6 @@
 import path from "node:path";
 import multer from "multer";
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "express-rate-limit";
 import AppError from "../utils/AppError.js";
 
 const allowedMimeTypes = new Set([

@@ -10,7 +10,7 @@ describe("deployment configuration", () => {
   });
   it("permits direct development requests without trusting forwarding headers", () => {
     expect(readDeployment({ APP_ENV: "development" })).toEqual({
-      name: "development", requireHttps: false, trustedProxies: [],
+      name: "development", requireHttps: false, trustedProxies: [], renderPublicIngress: false,
     });
   });
   it("requires a proxy allowlist for hosted development as well as staging and production", () => {

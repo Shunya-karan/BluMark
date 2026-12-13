@@ -9,8 +9,17 @@ import { readDeployment } from "./config/deployment.js";
 if (!process.env.DATABASE_URL) throw new Error("Missing DATABASE_URL.");
 assertJwtConfig();
 const deployment = readDeployment();
-getFrontendOrigins();
-if (deployment.requireHttps) assertEmailConfigured();
+const frontendOrigins = getFrontendOrigins();
+if (deployment.requireHttps) {
+  if (frontendOrigins.some((origin) => !origin.startsWith("https://"))) {
+    throw new Error("FRONTEND_URL must contain HTTPS origins for this deployment.");
+  }
+  try {
+    assertEmailConfigured();
+  } catch {
+    throw new Error("Hosted email requires EMAIL_PROVIDER=gmail and valid GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, GMAIL_REFRESH_TOKEN and GMAIL_SENDER_EMAIL settings.");
+  }
+}
 
 const PORT = process.env.PORT || 5000;
 const server = app.listen(PORT,'0.0.0.0', () =>

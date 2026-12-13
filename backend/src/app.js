@@ -1,7 +1,8 @@
 import express from "express";
 import { readDeployment } from "./config/deployment.js";
 import { randomUUID } from "node:crypto";
-import rateLimit from "express-rate-limit";
+import { isIP } from "node:net";
+import { rateLimit } from "express-rate-limit";
 import helmet from "helmet";
 import swaggerUi from "swagger-ui-express";
 import { checkApplicationSchema, checkDatabaseConnection } from "./repositories/database.repository.js";
@@ -23,13 +24,32 @@ import errorHandler from "./middleware/error-handler.js";
 const app = express();
 
 const deployment = readDeployment();
-app.set("trust proxy", deployment.trustedProxies.length ? deployment.trustedProxies : false);
+app.set("trust proxy", deployment.renderPublicIngress
+  ? 1
+  : deployment.trustedProxies.length ? deployment.trustedProxies : false);
+const live = (_req, res) => res.set("Cache-Control", "no-store")
+  .status(200).json({ success: true, message: "API available" });
 app.use((req, res, next) => {
   req.id = randomUUID();
   res.setHeader("X-Request-ID", req.id);
   next();
 });
 app.use(helmet());
+if (deployment.renderPublicIngress) {
+  // Render's internal HTTP probe needs no client identity or database access.
+  app.get("/api/health/live", live);
+  app.use((req, res, next) => {
+    // Public-only ingress is an operator-verified boundary. Cloudflare rejects
+    // caller-supplied CF-Connecting-IP on this path. Ignore the incoming XFF chain.
+    const clientIp = req.get("CF-Connecting-IP")?.trim();
+    if (!clientIp || !isIP(clientIp)) {
+      return res.status(400).json({ success: false, message: "Valid Render ingress client IP required" });
+    }
+    req.headers["x-forwarded-for"] = clientIp;
+    delete req.headers["x-forwarded-host"];
+    next();
+  });
+}
 app.use((req, res, next) => {
   if (deployment.requireHttps && (!req.secure || (req.get("x-forwarded-proto") && req.get("x-forwarded-proto").trim() !== "https"))) {
     return res.status(426).json({ success: false, message: "HTTPS is required" });
@@ -60,9 +80,7 @@ app.use("/api/health", (_req, res, next) => {
   res.setHeader("Cache-Control", "no-store");
   next();
 });
-app.get("/api/health/live", (_req, res) => {
-  return res.status(200).json({ success: true, message: "API available" });
-});
+if (!deployment.renderPublicIngress) app.get("/api/health/live", live);
 app.get("/api/health/ready", async (_req, res) => {
   try {
     await checkApplicationSchema();

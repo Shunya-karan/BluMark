@@ -5,8 +5,22 @@ export function readDeployment(env = process.env) {
   if (!["development", "staging", "production"].includes(name)) {
     throw new Error("Set APP_ENV to development, staging, or production.");
   }
-  const requireHttps = env.NODE_ENV === "production" || name !== "development";
-  const trustedProxies = env.TRUSTED_PROXY_ADDRESSES?.split(",").map((value) => value.trim()) ?? [];
+  const renderWeb = env.RENDER === "true" && env.RENDER_SERVICE_TYPE === "web";
+  const requireHttps = renderWeb || env.NODE_ENV === "production" || name !== "development";
+  const publicIngress = env.RENDER_PUBLIC_INGRESS_ONLY;
+  if (publicIngress && !["true", "false"].includes(publicIngress)) {
+    throw new Error("RENDER_PUBLIC_INGRESS_ONLY must be true or false.");
+  }
+  const renderPublicIngress = publicIngress === "true";
+  if (renderPublicIngress && !renderWeb) {
+    throw new Error("RENDER_PUBLIC_INGRESS_ONLY is supported only on a Render web service.");
+  }
+  const trustedProxies = env.TRUSTED_PROXY_ADDRESSES?.trim()
+    ? env.TRUSTED_PROXY_ADDRESSES.split(",").map((value) => value.trim())
+    : [];
+  if (renderPublicIngress && trustedProxies.length) {
+    throw new Error("Choose either RENDER_PUBLIC_INGRESS_ONLY or TRUSTED_PROXY_ADDRESSES.");
+  }
   for (const address of trustedProxies) {
     const [ip, bits, extra] = address.split("/");
     const family = isIP(ip);
@@ -14,8 +28,10 @@ export function readDeployment(env = process.env) {
       throw new Error("TRUSTED_PROXY_ADDRESSES must contain explicit IP addresses or nonzero CIDR ranges.");
     }
   }
-  if (requireHttps && !trustedProxies.length) {
-    throw new Error("Configure TRUSTED_PROXY_ADDRESSES for the verified deployment proxy chain.");
+  if (requireHttps && !trustedProxies.length && !renderPublicIngress) {
+    throw new Error(renderWeb
+      ? "Set RENDER_PUBLIC_INGRESS_ONLY=true after confirming all application traffic enters through Render public ingress, or configure TRUSTED_PROXY_ADDRESSES."
+      : "Configure TRUSTED_PROXY_ADDRESSES for the verified deployment proxy chain.");
   }
-  return { name, requireHttps, trustedProxies };
+  return { name, requireHttps, trustedProxies, renderPublicIngress };
 }
