@@ -6,7 +6,7 @@ const _channel = MethodChannel('blumark/attendance_device_key');
 Future<Map<String, String>> attendanceDeviceRegistration(
   String identifier,
 ) async {
-  if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return {};
+  if (kIsWeb) return {};
   final result = await _channel.invokeMapMethod<String, String>('registerKey', {
     'deviceIdentifier': identifier,
   });

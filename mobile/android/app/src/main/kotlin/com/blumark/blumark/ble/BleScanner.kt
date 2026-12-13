@@ -263,9 +263,19 @@ class BleScanner(private val context: Context, private val events: BleEventEmitt
                 scanRecord?.getServiceData(serviceUuid) != null
             val logKey = "${result.device.address}|uuid"
             if (!uuidMatched) return
-            val raw = scanRecord?.getServiceData(serviceUuid) ?: return
-            val extension = scanRecord.getServiceData(ParcelUuid(BleConstants.CODE_EXTENSION_UUID))
-            val sessionCode = BleSessionCode.decode(raw, extension) ?: run { malformed++; return }
+            val raw = scanRecord?.getServiceData(serviceUuid)
+            val sessionCode = if (raw != null) {
+                val extension = scanRecord.getServiceData(ParcelUuid(BleConstants.CODE_EXTENSION_UUID))
+                BleSessionCode.decode(raw, extension)
+            } else {
+                scanRecord?.deviceName
+                    ?.removePrefix("BluMark Attendance|")
+                    ?.takeIf { it.isNotBlank() }
+                    ?: result.device.name
+                        ?.removePrefix("BluMark Attendance|")
+                        ?.takeIf { it.isNotBlank() }
+            }
+            if (sessionCode == null) return
             recognized++
             val samples = signals.getOrPut("$logKey|$sessionCode") { mutableListOf() }
             samples.add(result.rssi)
