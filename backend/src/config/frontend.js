@@ -25,7 +25,7 @@ export function getFrontendOrigins() {
       throw new Error(
         "FRONTEND_URL must contain only http(s) origins, without credentials, paths, queries, or fragments.",
       );
-    if (process.env.NODE_ENV === "production" && url.protocol !== "https:")
+    if ((process.env.NODE_ENV === "production" || ["staging", "production"].includes(process.env.APP_ENV)) && url.protocol !== "https:")
       throw new Error("FRONTEND_URL must use HTTPS in production.");
     return url.origin;
   });

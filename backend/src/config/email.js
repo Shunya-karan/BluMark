@@ -2,6 +2,7 @@ import "dotenv/config";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import nodemailer from "nodemailer";
+import { getPasswordRedirect } from "./frontend.js";
 import AppError from "../utils/AppError.js";
 
 const LOGO_PATH = fileURLToPath(new URL("../assets/logo.png", import.meta.url));
@@ -48,12 +49,10 @@ function statusPillStyle(status) {
 }
 
 export function isEmailConfigured() {
-  return Boolean(
-    process.env.GMAIL_CLIENT_ID?.trim() &&
-    process.env.GMAIL_CLIENT_SECRET?.trim() &&
-    process.env.GMAIL_REFRESH_TOKEN?.trim() &&
-    process.env.GMAIL_SENDER_EMAIL?.trim(),
-  );
+  const settings = [process.env.GMAIL_CLIENT_ID, process.env.GMAIL_CLIENT_SECRET, process.env.GMAIL_REFRESH_TOKEN];
+  return (process.env.EMAIL_PROVIDER ?? "gmail") === "gmail" &&
+    settings.every((value) => value?.trim() && !/^(replace-me|change_me)/i.test(value.trim())) &&
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(process.env.GMAIL_SENDER_EMAIL?.trim() ?? "");
 }
 
 export function assertEmailConfigured() {
@@ -109,10 +108,8 @@ export function createEmailTransport() {
 
 async function sendLink({ email, subject, path, rawToken, intro }) {
   const transport = createEmailTransport();
-  const frontend = process.env.FRONTEND_URL?.split(",")[0]?.trim();
-  if (!frontend) { const error = new Error("FRONTEND_URL is missing."); error.code = "EMAIL_FRONTEND_URL_MISSING"; throw error; }
-  const url = new URL(path, frontend);
-  url.searchParams.set("token", rawToken);
+  const url = new URL(getPasswordRedirect(path));
+  url.hash = new URLSearchParams({ token: rawToken }).toString();
   await transport.sendMail({
     to: email,
     subject,
@@ -141,60 +138,11 @@ export function sendPasswordResetEmail(email, rawToken) {
   });
 }
 
-export async function sendProvisionedUserCredentials(email, { fullName, temporaryPassword }) {
-  const transport = createEmailTransport();
-  const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (character) => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
-  })[character]);
-
-  const text = `Hello ${fullName},
-
-Your institution administrator has created your BluMark account.
-
-Open your BluMark Student or Teacher app and sign in using these credentials:
-
-Email: ${email}
-
-Temporary Password: ${temporaryPassword}
-
-After signing in, change your temporary password when prompted.
-
-Please do not share your credentials with anyone.
-
-Regards,
-BluMark Team`;
-
-  const html = `
-    <div style="margin:0;padding:32px 16px;background:#eaf7f7;font-family:Arial,sans-serif;color:#164e63;line-height:1.6">
-      <div style="max-width:560px;margin:auto;background:#ffffff;border:1px solid #b6e5df;border-radius:14px;overflow:hidden">
-        <div style="background:#0f766e;color:#ffffff;padding:24px 28px">
-          <div style="font-size:22px;font-weight:bold;letter-spacing:.3px">BluMark</div>
-          <div style="font-size:13px;color:#d4f8f4">Your institution attendance account</div>
-        </div>
-        <div style="padding:28px">
-          <h1 style="font-size:22px;line-height:1.3;margin:0 0 16px;color:#164e63">Welcome to BluMark</h1>
-          <p>Hello ${escapeHtml(fullName)},</p>
-          <p>Your institution administrator has created your account. Open your BluMark Student or Teacher app and sign in using the credentials below.</p>
-          <div style="background:#f0fcfa;border:1px solid #b6e5df;border-radius:10px;padding:16px 20px;margin:24px 0">
-            <div style="font-size:12px;color:#526e78;text-transform:uppercase">Email address</div>
-            <div style="font-weight:bold;overflow-wrap:anywhere">${escapeHtml(email)}</div>
-            <div style="font-size:12px;color:#526e78;text-transform:uppercase;margin-top:12px">Temporary password</div>
-            <div style="font-weight:bold;overflow-wrap:anywhere">${escapeHtml(temporaryPassword)}</div>
-          </div>
-          <div style="background:#fff8e8;border-left:4px solid #d97706;padding:12px 16px;color:#713f12">
-            <strong>Change your password:</strong> After signing in, change your temporary password when prompted. Do not share your credentials.
-          </div>
-          <p style="margin-top:24px">Regards,<br><strong>The BluMark team</strong></p>
-        </div>
-        <div style="padding:16px 28px;background:#f0fcfa;color:#526e78;font-size:12px">If you did not expect this account, please contact your institution administrator.</div>
-      </div>
-    </div>`;
-
-  await transport.sendMail({
+export async function sendPasswordChangedEmail(email) {
+  await createEmailTransport().sendMail({
     to: email,
-    subject: "Your BluMark account is ready",
-    text,
-    html,
+    subject: "Your BluMark password was reset",
+    text: "Your account password was reset. If you did not request this change, contact your institution administrator.",
   });
 }
 

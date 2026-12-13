@@ -2,8 +2,8 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import api from "../../services/api";
 
-export default function ResetPasswordPage() {
-  const [token] = useState(() => new URLSearchParams(window.location.search).get("token") || "");
+export default function ResetPasswordPage({ activation = false }) {
+  const [token] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get("token") || new URLSearchParams(window.location.search).get("token") || "");
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [saving, setSaving] = useState(false);
@@ -24,15 +24,15 @@ export default function ResetPasswordPage() {
     setSaving(true);
     setError("");
     try {
-      await api.post("/auth/reset-password", { token, newPassword: password }, { skipAuthRefresh: true });
+      await api.post(activation ? "/auth/activation/complete" : "/auth/reset-password", activation ? { token, password } : { token, newPassword: password }, { skipAuthRefresh: true });
       setPassword("");
       setConfirmation("");
       setComplete(true);
       window.history.replaceState(window.history.state, "", window.location.pathname);
     } catch (err) {
       setError(err.response?.status === 400 || err.response?.status === 422
-        ? "This reset link is invalid or has expired. Please request a new one."
-        : "Unable to reset your password right now. Please try again.");
+        ? "This link is invalid, expired, or already used. Please request a new one."
+        : "Unable to save your password right now. Please try again.");
     } finally {
       setSaving(false);
     }
@@ -45,11 +45,11 @@ export default function ResetPasswordPage() {
           <img src="/images/logo.png" alt="" />
           <div><strong>BluMark</strong><span>Account security</span></div>
         </div>
-        <h1 id="reset-title" className="text-2xl font-bold text-ink">{complete ? "Password updated" : "Choose a new password"}</h1>
+        <h1 id="reset-title" className="text-2xl font-bold text-ink">{complete ? (activation ? "Account activated" : "Password updated") : (activation ? "Create your password" : "Choose a new password")}</h1>
         {complete ? (
           <p className="mt-4" role="status">Your password has been changed. Return to your Student or Teacher app and sign in, or use the admin sign-in page if you are an administrator.</p>
         ) : !token ? (
-          <p className="mt-4" role="alert">This reset link is missing or invalid. Please request a new one from the app or sign-in page.</p>
+          <p className="mt-4" role="alert">This link is missing or invalid. Please request a new one from the app or sign-in page.</p>
         ) : (
           <form onSubmit={submit}>
             <p className="mt-2 text-slate-500">Enter a new password of at least 12 characters.</p>

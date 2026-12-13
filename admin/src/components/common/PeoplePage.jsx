@@ -125,10 +125,10 @@ export default function PeoplePage({ type, service }) {
       setShowAdd(false);
       setForm({ role: isStudent ? "STUDENT" : "TEACHER" });
       if (res.data?.emailDelivery === "sent") {
-        setSuccessMsg(`${isStudent ? "Student" : "Teacher"} created; the email provider accepted the credentials message.`);
+        setSuccessMsg(`${isStudent ? "Student" : "Teacher"} created; the email provider accepted the activation email.`);
         setTimeout(() => setSuccessMsg(""), 4000);
       } else {
-        setError(`${isStudent ? "Student" : "Teacher"} account was created, but credential email delivery failed or could not be confirmed. Do not create the account again.`);
+        setError(`${isStudent ? "Student" : "Teacher"} account was created, but activation email delivery failed or could not be confirmed. Do not create the account again.`);
       }
       load();
     } catch (e) {
@@ -204,16 +204,16 @@ export default function PeoplePage({ type, service }) {
 
   const resend = async (row) => {
     if (resendingId) return;
-    if (!window.confirm(`Send new sign-in credentials to ${row.email}? The previous temporary password will stop working.`)) return;
+    if (!window.confirm(`Send a new account setup link to ${row.email}?`)) return;
     setResendingId(row.id);
     setError("");
     setSuccessMsg("");
     try {
       const response = await authService.resendCredentials(row.id);
       if (response.data.emailDelivery === "sent") {
-        setSuccessMsg("The email provider accepted the new sign-in credentials.");
+        setSuccessMsg("The email provider accepted the new account setup link.");
       } else {
-        setError("The new credentials could not be delivered. The previous temporary password has been replaced. Please try resending.");
+        setError("The account setup link could not be delivered. Please try resending.");
       }
     } catch (err) {
       setError(errorMessage(err));
@@ -271,7 +271,7 @@ export default function PeoplePage({ type, service }) {
           Edit
         </button>
         <button className="btn-secondary py-1 text-xs" disabled={!!resendingId} onClick={() => resend(r)}>
-          {resendingId === r.id ? "Sending…" : "Resend credentials"}
+          {resendingId === r.id ? "Sending…" : "Resend setup link"}
         </button>
         </div>
       ),

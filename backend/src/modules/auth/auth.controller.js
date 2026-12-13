@@ -65,7 +65,7 @@ export const provisionBulk = catchAsync(async (req, res) =>
 );
 
 export const resendCredentials = catchAsync(async (req, res) =>
-  sendResponse(res, 200, "Credentials sent", await service.resendCredentials(req.user, req.params.profileId)),
+  sendResponse(res, 200, "Account setup link processed", await service.resendCredentials(req.user, req.params.profileId)),
 );
 
 export const changePassword = catchAsync(async (req, res) => {

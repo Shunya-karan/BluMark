@@ -2,16 +2,15 @@ import "dotenv/config";
 import app from "./app.js";
 import { disconnectDatabase } from "./repositories/database.repository.js";
 import { assertJwtConfig } from "./config/jwt.js";
-// import { assertEmailConfigured } from "./config/email.js";
+import { assertEmailConfigured } from "./config/email.js";
+import { getFrontendOrigins } from "./config/frontend.js";
+import { readDeployment } from "./config/deployment.js";
 
 if (!process.env.DATABASE_URL) throw new Error("Missing DATABASE_URL.");
 assertJwtConfig();
-if (process.env.NODE_ENV === "production") {
-  // assertEmailConfigured();
-  // if (!process.env.TRUST_PROXY_HOPS || !/^\d+$/.test(process.env.TRUST_PROXY_HOPS)) {
-  //   throw new Error("Set TRUST_PROXY_HOPS to the trusted TLS proxy hop count in production.");
-  // }
-}
+const deployment = readDeployment();
+getFrontendOrigins();
+if (deployment.requireHttps) assertEmailConfigured();
 
 const PORT = process.env.PORT || 5000;
 const server = app.listen(PORT,'0.0.0.0', () =>

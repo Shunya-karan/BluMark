@@ -34,3 +34,8 @@ Thumbs.db
 
 # Local documentation
 /docs/
+
+# Android signing material
+*.jks
+*.keystore
+/mobile/android/key.properties

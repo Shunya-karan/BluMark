@@ -63,7 +63,7 @@ export function countProfilesInInstitution(institutionId) {
   return prisma.profile.count({ where: { institutionId } });
 }
 
-export function createProfileWithCredential({ profileId, institutionId, actorId, input, emailNormalized, passwordHash, activatedAt, classId }) {
+export function createProfileWithCredential({ profileId, institutionId, actorId, input, emailNormalized, invitation, classId }) {
   return prisma.$transaction(async (tx) => {
     if (classId) {
       const selected = await tx.$queryRaw`SELECT id FROM classes WHERE id = ${classId}::uuid AND institution_id = ${institutionId}::uuid AND is_active = true FOR SHARE`;
@@ -88,8 +88,9 @@ export function createProfileWithCredential({ profileId, institutionId, actorId,
       throw new Error("Unsupported provisioned role.");
     }
     await tx.userCredential.create({
-      data: { profileId, emailNormalized, passwordHash, mustChangePassword: true, activatedAt, passwordChangedAt: null },
+      data: { profileId, emailNormalized, mustChangePassword: true },
     });
+    await tx.accountActivationToken.create({ data: { profileId, ...invitation } });
     await tx.auditLog.create({
       data: {
         institutionId, actorId, action: "USER_PROVISIONED", entityType: "PROFILE", entityId: profileId,
@@ -216,17 +217,19 @@ export function rotateRefreshToken({ deviceIdentifier, tokenHash, newTokenHash, 
   });
 }
 
-export function createActivationRequest(emailNormalized, tokenHash, expiresAt) {
+export function createActivationRequest(emailNormalized, tokenHash, expiresAt, scope) {
   return prisma.$transaction(async (tx) => {
     const profiles = await tx.profile.findMany({
-      where: { email: { equals: emailNormalized, mode: "insensitive" }, institution: { isActive: true } },
+      where: { ...(scope ? { id: scope.profileId, institutionId: scope.institutionId } : {}), email: { equals: emailNormalized, mode: "insensitive" }, institution: { isActive: true } },
       select: { id: true, isActive: true },
       take: 2,
     });
     if (profiles.length !== 1) return null;
     const profile = profiles[0];
+    await tx.$queryRaw`SELECT id FROM profiles WHERE id = ${profile.id}::uuid FOR UPDATE`;
+    const active = await tx.profile.findFirst({ where: { id: profile.id, isActive: true, institution: { isActive: true } }, select: { id: true } });
+    if (!active) return null;
     let credential = await tx.userCredential.findUnique({ where: { profileId: profile.id } });
-    if (!profile.isActive && !credential) return null;
     if (credential?.activatedAt) return null;
     if (!credential) {
       try {
@@ -256,7 +259,7 @@ export function consumeActivationToken(tokenHash, passwordHash, now) {
     const rows = await tx.$queryRaw`
       SELECT id, profile_id AS "profileId", expires_at AS "expiresAt",
              used_at AS "usedAt", revoked_at AS "revokedAt"
-      FROM account_activation_tokens WHERE token_hash = ${tokenHash} FOR UPDATE
+      FROM account_activation_tokens WHERE token_hash = ${tokenHash}
     `;
     const token = rows[0];
     if (!token || token.usedAt || token.revokedAt || token.expiresAt <= now) return { kind: "invalid" };
@@ -268,7 +271,9 @@ export function consumeActivationToken(tokenHash, passwordHash, now) {
         credential: { select: { activatedAt: true } },
       },
     });
-    if (!profile?.institution?.isActive || profile.credential?.activatedAt) return { kind: "invalid" };
+    const currentToken = await tx.accountActivationToken.findUnique({ where: { id: token.id } });
+    if (!profile?.isActive || !profile.institution?.isActive || !profile.credential || profile.credential.activatedAt ||
+        !currentToken || currentToken.usedAt || currentToken.revokedAt || currentToken.expiresAt <= now) return { kind: "invalid" };
     await tx.accountActivationToken.update({ where: { id: token.id }, data: { usedAt: now } });
     await tx.userCredential.update({
       where: { profileId: token.profileId },
@@ -277,7 +282,6 @@ export function consumeActivationToken(tokenHash, passwordHash, now) {
         mustChangePassword: false, failedLoginCount: 0, lockedUntil: null,
       },
     });
-    await tx.profile.update({ where: { id: token.profileId }, data: { isActive: true } });
     await tx.accountActivationToken.updateMany({
       where: { profileId: token.profileId, id: { not: token.id }, usedAt: null, revokedAt: null },
       data: { revokedAt: now },
@@ -292,7 +296,7 @@ export function consumeActivationToken(tokenHash, passwordHash, now) {
   });
 }
 
-export function createPasswordResetRequest(emailNormalized, tokenHash, expiresAt) {
+export function createPasswordResetRequest(emailNormalized, tokenHash, expiresAt, scope) {
   return prisma.$transaction(async (tx) => {
     const credential = await tx.userCredential.findUnique({
       where: { emailNormalized },
@@ -303,6 +307,10 @@ export function createPasswordResetRequest(emailNormalized, tokenHash, expiresAt
       },
     });
     if (!credential?.activatedAt || !credential.profile.isActive || !credential.profile.institution.isActive) return null;
+    if (scope && (credential.profileId !== scope.profileId || credential.profile.institutionId !== scope.institutionId)) return null;
+    await tx.$queryRaw`SELECT id FROM profiles WHERE id = ${credential.profileId}::uuid FOR UPDATE`;
+    const active = await tx.profile.findFirst({ where: { id: credential.profileId, isActive: true, institution: { isActive: true }, ...(scope ? { credential: { is: { mustChangePassword: true } } } : {}) }, select: { id: true } });
+    if (!active) return null;
     await tx.passwordResetToken.updateMany({
       where: { profileId: credential.profileId, usedAt: null, revokedAt: null },
       data: { revokedAt: new Date() },
@@ -319,7 +327,7 @@ export function consumePasswordReset(tokenHash, passwordHash, now) {
     const rows = await tx.$queryRaw`
       SELECT id, profile_id AS "profileId", expires_at AS "expiresAt",
              used_at AS "usedAt", revoked_at AS "revokedAt"
-      FROM password_reset_tokens WHERE token_hash = ${tokenHash} FOR UPDATE
+      FROM password_reset_tokens WHERE token_hash = ${tokenHash}
     `;
     const token = rows[0];
     if (!token || token.usedAt || token.revokedAt || token.expiresAt <= now) return { kind: "invalid" };
@@ -327,8 +335,9 @@ export function consumePasswordReset(tokenHash, passwordHash, now) {
     const currentToken = await tx.passwordResetToken.findUnique({ where: { id: token.id } });
     if (!currentToken || currentToken.usedAt || currentToken.revokedAt || currentToken.expiresAt <= now) return { kind: "invalid" };
     const profile = await tx.profile.findUniqueOrThrow({
-      where: { id: token.profileId }, select: { institutionId: true },
+      where: { id: token.profileId }, select: { institutionId: true, isActive: true, institution: { select: { isActive: true } } },
     });
+    if (!profile.isActive || !profile.institution.isActive) return { kind: "invalid" };
     await tx.passwordResetToken.update({ where: { id: token.id }, data: { usedAt: now } });
     await tx.passwordResetToken.updateMany({
       where: { profileId: token.profileId, id: { not: token.id }, usedAt: null, revokedAt: null },
@@ -351,7 +360,8 @@ export function consumePasswordReset(tokenHash, passwordHash, now) {
         action: "PASSWORD_RESET", entityType: "PROFILE", entityId: token.profileId,
       },
     });
-    return { kind: "ok" };
+    const credential = await tx.userCredential.findUnique({ where: { profileId: token.profileId }, select: { emailNormalized: true } });
+    return { kind: "ok", email: credential.emailNormalized };
   });
 }
 

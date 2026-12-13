@@ -1,4 +1,5 @@
 import express from "express";
+import { readDeployment } from "./config/deployment.js";
 import { randomUUID } from "node:crypto";
 import rateLimit from "express-rate-limit";
 import helmet from "helmet";
@@ -21,7 +22,8 @@ import errorHandler from "./middleware/error-handler.js";
 
 const app = express();
 
-app.set("trust proxy", Number(process.env.TRUST_PROXY_HOPS || 0));
+const deployment = readDeployment();
+app.set("trust proxy", deployment.trustedProxies.length ? deployment.trustedProxies : false);
 app.use((req, res, next) => {
   req.id = randomUUID();
   res.setHeader("X-Request-ID", req.id);
@@ -29,7 +31,7 @@ app.use((req, res, next) => {
 });
 app.use(helmet());
 app.use((req, res, next) => {
-  if (process.env.NODE_ENV === "production" && !req.secure) {
+  if (deployment.requireHttps && (!req.secure || (req.get("x-forwarded-proto") && req.get("x-forwarded-proto").trim() !== "https"))) {
     return res.status(426).json({ success: false, message: "HTTPS is required" });
   }
   next();

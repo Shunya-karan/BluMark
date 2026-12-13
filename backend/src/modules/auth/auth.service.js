@@ -19,18 +19,17 @@ import {
   incrementFailedLogin,
   revokeSessionFamily,
   rotateRefreshToken,
-  rotateTemporaryPassword,
 } from "./auth.repository.js";
 import { sanitizeProfile } from "./auth.mapper.js";
 import { getAccessTokenTtl, signAccessToken, verifyAccessToken } from "../../config/jwt.js";
-import { assertEmailConfigured, sendActivationEmail, sendPasswordResetEmail, sendProvisionedUserCredentials } from "../../config/email.js";
+import { assertEmailConfigured, sendActivationEmail, sendPasswordChangedEmail, sendPasswordResetEmail } from "../../config/email.js";
 import { provisionUserSchema } from "./auth.validation.js";
 import { deviceMismatch, verifyStudentDevice } from "./studentDevice.js";
 import { requestDeviceReplacement } from "../students/student.service.js";
 import AppError from "../../utils/AppError.js";
 
 // Import reusable auth utilities
-import { hashPassword, verifyPassword, validatePasswordLength, generateTemporaryPassword } from "../../utils/auth/password.util.js";
+import { hashPassword, verifyPassword, validatePasswordLength } from "../../utils/auth/password.util.js";
 import { generateSecureToken, hashToken, validateTokenFormat } from "../../utils/auth/token.util.js";
 
 const SESSION_ROLES = ["STUDENT", "TEACHER", "INSTITUTION_ADMIN"];
@@ -239,6 +238,14 @@ async function deliverLink(send, email, rawToken, event) {
   }
 }
 
+function activationExpiry() {
+  const minutes = Number(process.env.ACTIVATION_TOKEN_MINUTES ?? 30);
+  if (!Number.isInteger(minutes) || minutes < 5 || minutes > 1440) {
+    throw new Error("ACTIVATION_TOKEN_MINUTES must be between 5 and 1440");
+  }
+  return new Date(Date.now() + minutes * 60_000);
+}
+
 export async function requestActivation(email) {
   assertEmailConfigured();
   const normalizedEmail = normalizeEmail(email);
@@ -246,7 +253,7 @@ export async function requestActivation(email) {
   const profile = await createActivationRequest(
     normalizedEmail,
     hashToken(rawToken),
-    new Date(Date.now() + 30 * 60 * 1000),
+    activationExpiry(),
   );
   if (profile) await deliverLink(sendActivationEmail, profile.email, rawToken, "activation_email_failed");
   return { message: "If an eligible account exists, activation instructions will be sent." };
@@ -289,6 +296,11 @@ export async function resetPassword(token, newPassword) {
     new Date(),
   );
   if (result.kind !== "ok") throw new AppError("Invalid or expired password reset token", 400);
+  try {
+    await sendPasswordChangedEmail(result.email);
+  } catch {
+    console.error({ event: "password_reset_confirmation_failed" });
+  }
   return { reset: true, sessionsRevoked: true };
 }
 
@@ -347,8 +359,7 @@ export async function provisionUsers(admin, records, { classId, bulk = false } =
     }
 
     try {
-      const tempPassword = generateTemporaryPassword();
-      const hashedTempPassword = await hashPassword(tempPassword);
+      const rawToken = generateSecureToken();
 
       const profile = await createProfileWithCredential({
         profileId: randomUUID(),
@@ -356,9 +367,8 @@ export async function provisionUsers(admin, records, { classId, bulk = false } =
         actorId: admin.id,
         input,
         emailNormalized: email,
-        passwordHash: hashedTempPassword,
+        invitation: { tokenHash: hashToken(rawToken), expiresAt: activationExpiry() },
         classId: input.role === "STUDENT" ? classId : undefined,
-        activatedAt: new Date() // Mark the account as active and ready to log in immediately
       });
 
       totalProfiles += 1;
@@ -377,9 +387,8 @@ export async function provisionUsers(admin, records, { classId, bulk = false } =
 
       // Store creation for post-transaction email delivery
       successfulCreations.push({
-        fullName: profile.fullName,
         email,
-        temporaryPassword: tempPassword,
+        rawToken,
         resultRef: successInfo
       });
 
@@ -397,10 +406,7 @@ export async function provisionUsers(admin, records, { classId, bulk = false } =
   // Transaction is complete. Now send emails safely.
   for (const creation of successfulCreations) {
     try {
-      await sendProvisionedUserCredentials(creation.email, {
-        fullName: creation.fullName,
-        temporaryPassword: creation.temporaryPassword
-      });
+      await sendActivationEmail(creation.email, creation.rawToken);
       creation.resultRef.emailDelivery = "sent";
     } catch (error) {
       console.error({ event: "provision_email_failed", code: error?.code || "MAIL_DELIVERY_FAILED" });
@@ -438,24 +444,20 @@ export async function resendCredentials(admin, profileId) {
     throw new AppError("Account not found", 404);
   }
 
-  if (!credential.mustChangePassword && credential.passwordChangedAt !== null) {
-    throw new AppError("Account has already been fully activated by the user and no longer uses a temporary password.", 400);
+  if (!credential.mustChangePassword || !["STUDENT", "TEACHER"].includes(credential.profile.role)) {
+    throw new AppError("This account cannot receive a new invitation", 400);
   }
 
   assertEmailConfigured();
-  const tempPassword = generateTemporaryPassword();
-  const hashedTempPassword = await hashPassword(tempPassword);
-
-  // Re-hash and store new password, and revoke any stray sessions
-  if (!(await rotateTemporaryPassword(profileId, hashedTempPassword, new Date()))) {
-    throw new AppError("The account password has already been changed.", 409);
-  }
-
+  const rawToken = generateSecureToken();
+  const email = credential.emailNormalized;
+  const pending = !credential.activatedAt;
+  const invitation = pending
+    ? await createActivationRequest(email, hashToken(rawToken), activationExpiry(), { profileId, institutionId: admin.institutionId })
+    : await createPasswordResetRequest(email, hashToken(rawToken), new Date(Date.now() + 30 * 60_000), { profileId, institutionId: admin.institutionId });
+  if (!invitation) throw new AppError("The account is no longer eligible", 409);
   try {
-    await sendProvisionedUserCredentials(credential.profile.email, {
-      fullName: credential.profile.fullName,
-      temporaryPassword: tempPassword
-    });
+    await (pending ? sendActivationEmail : sendPasswordResetEmail)(email, rawToken);
     return { status: "resent", emailDelivery: "sent" };
   } catch (error) {
     console.error({ event: "resend_provision_email_failed", code: error?.code || "MAIL_DELIVERY_FAILED" });

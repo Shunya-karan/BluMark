@@ -10,6 +10,11 @@ dependencies {
     implementation("com.google.crypto.tink:tink-android:1.13.0")
 }
 
+val releaseSigning = listOf(
+    "BLUMARK_KEYSTORE", "BLUMARK_STORE_PASSWORD", "BLUMARK_KEY_ALIAS", "BLUMARK_KEY_PASSWORD"
+).associateWith { providers.environmentVariable(it).orNull }
+val hasReleaseSigning = releaseSigning.values.all { !it.isNullOrBlank() }
+
 android {
     namespace = "com.blumark.blumark"
     compileSdk = flutter.compileSdkVersion
@@ -43,11 +48,21 @@ android {
         }
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(releaseSigning.getValue("BLUMARK_KEYSTORE")!!)
+                storePassword = releaseSigning.getValue("BLUMARK_STORE_PASSWORD")
+                keyAlias = releaseSigning.getValue("BLUMARK_KEY_ALIAS")
+                keyPassword = releaseSigning.getValue("BLUMARK_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         debug { manifestPlaceholders["blumarkAllowCleartext"] = "true" }
         release {
-            // Local release APKs use the Android debug signing key.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 }
@@ -60,4 +75,13 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+// Hook packaging and bundle signing rather than configuration so debug and IDE sync still work.
+tasks.configureEach {
+    if (name.contains("Release") && (name.startsWith("package") || name.startsWith("sign"))) {
+        doFirst {
+            check(hasReleaseSigning) { "Configure BLUMARK_KEYSTORE, BLUMARK_STORE_PASSWORD, BLUMARK_KEY_ALIAS and BLUMARK_KEY_PASSWORD for release signing." }
+        }
+    }
 }

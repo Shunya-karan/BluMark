@@ -39,6 +39,7 @@ export default function App() {
     <Routes>
       <Route path="/help" element={<HelpPage />} />
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/auth/activate" element={<ResetPasswordPage key="activate" activation />} />
       <Route path="/auth/reset-password" element={<ResetPasswordPage />} />
       <Route element={<ProtectedRoute />}>
         <Route
