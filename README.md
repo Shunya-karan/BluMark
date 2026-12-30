@@ -1,8 +1,51 @@
 # BluMark
 
-BluMark is a multi-tenant education management system for institutions that track attendance, manage classes, and record student fees. It includes a Student Android app, a Teacher Android app, an Institution Admin website, and a shared REST API. Teachers can run nearby attendance sessions over Bluetooth Low Energy (BLE), then save attendance to the institution’s records.
+**Bluetooth-based smart attendance and institutional management system**
 
-[User roles](#user-roles-and-features) · [Repository map](#repository-map) · [Local setup](#local-development) · [Android builds](#android-builds-and-signing) · [Deployment](#deployment) · [Verification](#verification)
+![Flutter](https://img.shields.io/badge/Flutter-Mobile-02569B?logo=flutter) ![React](https://img.shields.io/badge/React-Admin-61DAFB?logo=react) ![Node.js](https://img.shields.io/badge/Node.js-Backend-339933?logo=node.js) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Database-4169E1?logo=postgresql) ![Prisma](https://img.shields.io/badge/Prisma-ORM-2D3748?logo=prisma) ![Bluetooth LE](https://img.shields.io/badge/Bluetooth-Low%20Energy-0082FC?logo=bluetooth)
+
+[Admin portal (hosted development)](https://blumark-admin.onrender.com) · [Repository](https://github.com/Shunya-karan/BluMark)
+
+## Overview
+
+BluMark is a multi-tenant education management platform designed for universities, colleges and higher education institutions where students commonly have access to smartphones. It combines proximity-based attendance, academic administration and student fee record management through two Android applications and a React administration website connected to a shared REST API.
+
+The project aims to reduce classroom time spent on manual attendance and opportunities for proxy attendance without requiring dedicated biometric hardware. Teachers can also record attendance manually for individual students or the entire class, including students without a compatible phone.
+
+Originally developed for Avishkar, BluMark continued evolving beyond its competition scope after it was not selected to advance.
+
+## Contents
+
+- [Application previews](#application-previews)
+- [User roles and features](#user-roles-and-features)
+- [How attendance works](#how-attendance-works)
+- [System architecture](#system-architecture)
+- [Technology stack](#technology-stack)
+- [Security and data integrity](#security-and-data-integrity)
+- [Repository map](#repository-map)
+- [Local development](#local-development)
+- [Android builds and signing](#android-builds-and-signing)
+- [Deployment](#deployment)
+- [Verification](#verification)
+- [Current limitations](#current-limitations)
+
+## Application previews
+
+<!-- Add sanitized screenshots to assets/screenshots/ before enabling the following Markdown image links. Do not publish real student names, identifiers, active session codes or institutional data without permission.
+
+### Student application
+| Dashboard | Nearby attendance | Device verification |
+| --- | --- | --- |
+| ![Student dashboard](assets/screenshots/student-dashboard.webp) | ![Nearby attendance](assets/screenshots/student-scan.webp) | ![Device verification](assets/screenshots/student-device.webp) |
+
+### Teacher application
+| Dashboard | Live attendance | Attendance history |
+| --- | --- | --- |
+| ![Teacher dashboard](assets/screenshots/teacher-dashboard.webp) | ![Live attendance](assets/screenshots/teacher-session.webp) | ![Attendance history](assets/screenshots/teacher-history.webp) |
+
+### Institution Admin website
+![Admin dashboard](assets/screenshots/admin-dashboard.webp)
+-->
 
 ## User roles and features
 
@@ -31,6 +74,62 @@ The Admin portal also provides an institution dashboard, attendance session and 
 - BluMark manages credentials and JWT sessions in the application. Supabase hosts PostgreSQL in the existing development setup. Browser sessions use cookies, and the mobile apps store their tokens using secure storage.
 - Provisioned students and teachers receive an activation link to set their password. The Admin website hosts the public activation (`/auth/activate`) and reset (`/auth/reset-password`) pages. Sending account links and fee reminders requires Gmail API configuration.
 - Admins can send notifications. Students and teachers can read notifications in their apps. Teachers can upload study materials to S3, and authorized students can download them.
+
+## How attendance works
+
+1. An administrator provisions teacher and student accounts, configures classes and subjects, assigns teachers and enrolls students.
+2. A student registers an attendance device. Device replacement follows the administrator approval workflow.
+3. A teacher starts an attendance session for an assigned class and subject. The Android application advertises the session over BLE.
+4. Nearby students scan for the session and submit check-ins using their approved devices.
+5. The teacher reviews the roster, manually records or corrects attendance where necessary, and saves the final records.
+6. Students review their attendance history and insights, and administrators can review institutional records and reports.
+
+BLE proximity is not proof of physical presence by itself. Device binding and session validation mitigate unauthorized check-ins but do not eliminate all proxy or relay risks.
+
+## System architecture
+
+```mermaid
+flowchart TD
+    S[Student Android app] <-->|BLE session discovery and check-ins| T[Teacher Android app]
+    S -->|HTTPS REST| API[Node.js / Express API]
+    T -->|HTTPS REST| API
+    A[React Admin portal] -->|HTTPS REST| API
+    API --> AUTH[Authentication and authorization]
+    AUTH --> M[Application modules]
+    M --> P[Prisma ORM]
+    P --> DB[(PostgreSQL / Supabase)]
+    M --> S3[Private AWS S3 storage]
+    M --> G[Gmail API]
+```
+
+The backend organizes authentication, institution administration, student, teacher, attendance correction and fees functionality into modules. The shared Flutter project uses separate Student and Teacher Android flavors and Kotlin for native BLE integration. PostgreSQL is the authoritative store for institutional records.
+
+## Technology stack
+
+| Layer | Technologies |
+| --- | --- |
+| Mobile | Flutter, Dart, Kotlin, Android BLE |
+| Web | React, Vite, Tailwind CSS |
+| Backend | Node.js 24, Express, REST APIs |
+| Database | PostgreSQL, Supabase, Prisma ORM |
+| Authentication | Application-managed JWT sessions, RBAC, mobile secure storage, browser cookies |
+| Storage | AWS S3 |
+| Email | Gmail API |
+| Hosting | Render |
+| Documentation and testing | Swagger, Vitest, Supertest, Flutter analysis and tests |
+| Version control | Git, GitHub |
+
+## Security and data integrity
+
+- Institution-scoped access and role-based authorization for administrators, teachers and students.
+- Application-managed credentials and JWT sessions; secure mobile token storage and browser cookie sessions.
+- Student device registration and administrator-managed replacement workflows.
+- Attendance session and enrollment validation, duplicate prevention and optional verified BLE evidence recovery.
+- Private study-material storage with authorized downloads.
+- Financial records with integer paise amounts, payment allocations, transactions, idempotency and reversal history.
+- Administrative audit events, request validation and environment-based configuration.
+
+These are implemented design mechanisms, not a claim of independent security certification or verified production capacity.
 
 ## Repository map
 
@@ -145,3 +244,20 @@ APK output is under `mobile/build/app/outputs/flutter-apk/`. Use `apksigner veri
 - **Admin:** from `admin/`, run `npm run build`. In a browser, check sign-in and protected routes, then exercise bulk enrollment, attendance reports, and fees using test accounts.
 - **Mobile:** from `mobile/`, run `flutter analyze` and build each Android flavor. Use two physical devices to check BLE, device replacement, and offline recovery.
 - **Database:** use disposable PostgreSQL and synthetic accounts in two institutions to verify cross-institution authorization, enrollment rollback, token redemption, attendance duplication, and payment concurrency.
+
+## Current limitations
+
+- The existing hosted environment is a development deployment, not a verified production release.
+- Parent management is unavailable; there is no parent role or parent API.
+- Verified BLE requires matching mobile builds, device configuration and backend settings. Physical-device compatibility and recovery require testing. Initial authentication and server synchronization require API access.
+- Fees record payments collected externally by the institution; no online payment gateway is implied.
+- Account-link and fee-reminder email delivery requires Gmail API configuration.
+- The legacy seed script requires repair and must not be used against hosted data.
+- Local verification commands are provided above; no test pass counts, scalability benchmarks or production-readiness guarantees are asserted here.
+
+## Project resources
+
+- Source: https://github.com/Shunya-karan/BluMark
+- Admin portal: https://blumark-admin.onrender.com
+
+Technical feedback and suggestions are welcome.
