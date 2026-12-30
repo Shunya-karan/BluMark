@@ -13,6 +13,29 @@ BluMark is a multi-tenant education management platform designed for universitie
 The project aims to reduce classroom time spent on manual attendance and opportunities for proxy attendance without requiring dedicated biometric hardware. Teachers can also record attendance manually for individual students or the entire class, including students without a compatible phone.
 
 Originally developed for Avishkar, BluMark continued evolving beyond its competition scope after it was not selected to advance.
+## Application Screenshots
+
+### Student Application
+
+<p align="center">
+  <img src="assets/screenshots/student-dashboard.webp" width="30%" alt="Student Dashboard" />
+  <img src="assets/screenshots/student-scan.webp" width="30%" alt="Bluetooth Attendance" />
+  <img src="assets/screenshots/student-device.webp" width="30%" alt="Device Verification" />
+</p>
+
+### Teacher Application
+
+<p align="center">
+  <img src="assets/screenshots/teacher-dashboard.webp" width="30%" alt="Teacher Dashboard" />
+  <img src="assets/screenshots/teacher-session.webp" width="30%" alt="Live Attendance Session" />
+  <img src="assets/screenshots/teacher-history.webp" width="30%" alt="Attendance History" />
+</p>
+
+### Institution Admin Portal
+
+<p align="center">
+  <img src="assets/screenshots/admin-dashboard.webp" width="100%" alt="Institution Admin Dashboard" />
+</p>
 
 ## Contents
 
