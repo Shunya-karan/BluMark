@@ -39,7 +39,7 @@ Originally developed for Avishkar, BluMark continued evolving beyond its competi
 
 ## Contents
 
-- [Application previews](#application-previews)
+- [Application Screenshots](#application-screenshots)
 - [User roles and features](#user-roles-and-features)
 - [How attendance works](#how-attendance-works)
 - [System architecture](#system-architecture)
